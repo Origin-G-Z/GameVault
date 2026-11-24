@@ -1431,8 +1431,9 @@ mark.hl {
   box-shadow: 0 14px 34px rgba(var(--accent-rgb), 0.45);
 }
 
+/* 骰子在悬浮时轻轻歪一下，像被拨动的样子 */
 .fab-lucky:hover svg {
-  transform: rotate(20deg) scale(1.1);
+  transform: rotate(-16deg) scale(1.1);
 }
 
 /* 悬浮提示气泡 */

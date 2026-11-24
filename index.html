@@ -115,8 +115,14 @@
     <div class="fab-stack">
       <!-- 随机抽一款游戏 -->
       <button id="lucky-btn" class="fab fab-lucky" aria-label="随机推荐一款游戏" title="随机玩一款">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M16 3h5v5M4 20 20.5 3.5M21 16v5h-5M15 15l6 6M4 4l5 5" />
+        <!-- 骰子：随机的隐喻 -->
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="3.5" y="3.5" width="17" height="17" rx="4.5" />
+          <circle cx="8.4" cy="8.4" r="1.15" fill="currentColor" stroke="none" />
+          <circle cx="15.6" cy="8.4" r="1.15" fill="currentColor" stroke="none" />
+          <circle cx="12" cy="12" r="1.15" fill="currentColor" stroke="none" />
+          <circle cx="8.4" cy="15.6" r="1.15" fill="currentColor" stroke="none" />
+          <circle cx="15.6" cy="15.6" r="1.15" fill="currentColor" stroke="none" />
         </svg>
         <span class="fab-tip">今天玩什么</span>
       </button>
@@ -176,7 +182,7 @@
         </p>
 
         <p class="footer-badge">
-          <span class="badge-ver">v5.0.0</span>
+          <span class="badge-ver">v5.1.0</span>
           <span class="badge-sep">·</span>
           <span>纯静态</span>
           <span class="badge-sep">·</span>

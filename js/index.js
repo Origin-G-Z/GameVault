@@ -356,10 +356,31 @@ function resetAllFilters() {
   syncCoverImages();
 }
 
+// 掷骰子：点击时让按钮上的骰子转一圈，强化"抽一次"的反馈
+function spinDice() {
+  const icon = document.querySelector('#lucky-btn svg');
+  if (!icon || typeof icon.animate !== 'function') return;
+
+  const reduceMotion = window.matchMedia &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (reduceMotion) return;
+
+  icon.animate([
+    { transform: 'rotate(0deg) scale(1)' },
+    { transform: 'rotate(200deg) scale(1.18)', offset: 0.55 },
+    { transform: 'rotate(360deg) scale(1)' }
+  ], {
+    duration: 620,
+    easing: 'cubic-bezier(0.34, 1.15, 0.64, 1)'
+  });
+}
+
 // 随机推荐：在当前可见的卡片里抽一款，让它原地上下跳动
 // 注意：这里不重置筛选、不重新渲染列表，
 // 避免整页卡片"消失再重新加载"的观感。
 function rollLuckyGame() {
+  spinDice();
+
   const cards = [...document.querySelectorAll('#game-grid .game-card')];
 
   // 当前没有任何卡片（空状态）时才退回全部游戏
