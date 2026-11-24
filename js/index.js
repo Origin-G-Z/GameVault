@@ -602,6 +602,15 @@ function initLibrary() {
           <span class="stat-label">心头好</span>
         </div>
       </div>
+
+      <!-- 数据看板入口 -->
+      <a class="stats-entry" href="./pages/stats.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>
+        </svg>
+        查看数据看板
+        <span class="stats-entry-arrow">→</span>
+      </a>
     </div>
     
     <div class="filter-wrapper">

@@ -164,6 +164,43 @@
   letter-spacing: 1px;
 }
 
+/* ===== 数据看板入口 ===== */
+.stats-entry {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 18px;
+  padding: 8px 18px;
+  border: 1px solid rgba(var(--accent-rgb), 0.35);
+  border-radius: 999px;
+  background: rgba(var(--accent-rgb), 0.07);
+  color: var(--accent);
+  text-decoration: none !important;
+  font-size: 13.5px;
+  font-weight: 700;
+  transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.stats-entry svg {
+  width: 15px;
+  height: 15px;
+}
+
+.stats-entry-arrow {
+  transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.stats-entry:hover {
+  background: rgba(var(--accent-rgb), 0.14);
+  border-color: var(--accent);
+  transform: translateY(-2px);
+  box-shadow: 0 8px 20px -10px rgba(var(--accent-rgb), 0.55);
+}
+
+.stats-entry:hover .stats-entry-arrow {
+  transform: translateX(3px);
+}
+
 /* ===== 吸顶筛选栏 ===== */
 .filter-wrapper {
   position: sticky;

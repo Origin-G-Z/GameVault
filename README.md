@@ -110,7 +110,19 @@ python -m http.server 8000
 ### 7. 其他
 
 - **SEO 与分享**：`description` / `keywords` / `author` 与 OG、Twitter 分享卡片标签；详情页会根据当前游戏动态注入标题与封面
-- **页脚**：左侧品牌区，中间**游戏平台官网导航**（Steam / Epic / PlayStation / Xbox / Nintendo / GOG，新窗口打开），右侧返回顶部、技术栈标签、**版本徽章**（`v4.9.0 · 纯静态 · 零依赖`）与版权信息
+- **页脚**：左侧品牌区，中间**游戏平台官网导航**（Steam / Epic / PlayStation / Xbox / Nintendo / GOG，新窗口打开），右侧返回顶部、技术栈标签、**版本徽章**（`v5.0.0 · 纯静态 · 零依赖`）与版权信息
+
+### 8. 数据看板
+
+独立页面 `pages/stats.html`，只读取 `registry.js` 的基础信息（不加载 31 篇长文），**不引入任何图表库**，图表全部用 CSS 与 SVG 手绘：
+
+- **四个指标卡**：收录 31 款 / 累计 2077 小时 / 平均评分 8.7 / 覆盖 37 个类型（数字带滚动动画）
+- **游玩时长 Top 10 横向条形图**：按真实比例绘制，并指出「CS2 一款占 49.4%、前三款占 58.3%」
+- **类型分布环形图**：SVG `stroke-dasharray` 实现；因 37 个类型长尾很长，只展示前 6 个高频类型并注明范围
+- **平台占比堆叠条**：PC / PS5 / Xbox / Switch / NS2
+- **时长构成**与**评分 Top 5**
+- 图表配色全部取自 `--accent` / `--accent-aux`，**切换主题时整个看板同步变色**；支持 `prefers-reduced-motion`
+- 入口：首页统计看板下方的「查看数据看板」，以及三个页面的页脚
 
 ## 📂 目录结构
 
@@ -118,12 +130,14 @@ python -m http.server 8000
 GameVault/
 ├── index.html              # 首页（全屏首屏 + 游戏列表 + 页脚）
 ├── pages/
-│   └── detail.html         # 详情页模板（通过 ?id=xxx 动态渲染）
+│   ├── detail.html         # 详情页模板（通过 ?id=xxx 动态渲染）
+│   └── stats.html          # 数据看板页
 ├── css/
 │   ├── style.css           # 全局变量（配色 / 阴影 / 圆角）与基础重置
 │   ├── common.css          # 公共样式（导航栏、主题选择器、返回按钮、页脚）
 │   ├── index.css           # 首页样式（首屏、筛选栏、卡片、骨架屏、空状态、悬浮按钮）
-│   └── detail.css          # 详情页样式（阅读进度条、文章排版、大图、目录）
+│   ├── detail.css          # 详情页样式（阅读进度条、文章排版、大图、目录）
+│   └── stats.css           # 数据看板样式（指标卡、条形图、环形图、堆叠条）
 ├── js/
 │   ├── registry.js         # 游戏基础信息注册表（window.GAMES / GAME_DB / registerGame）
 │   ├── renderer.js         # 渲染引擎：把 blocks 数据转换为 HTML
@@ -131,6 +145,7 @@ GameVault/
 │   ├── theme.js            # 主题色切换与持久化
 │   ├── index.js            # 首页逻辑（筛选、搜索、收藏、视差、随机推荐、空状态）
 │   ├── detail.js           # 详情页逻辑（URL 解析、收藏、阅读进度、返回顶部）
+│   ├── stats.js            # 数据看板：统计计算与 SVG/CSS 图表渲染
 │   └── game/               # 31 款游戏的长文数据（每个文件一款）
 │       ├── cs2.js
 │       ├── pragmata.js
@@ -210,6 +225,7 @@ window.registerGame({
 
 | 版本 | 主要内容 |
 | --- | --- |
+| v5.0.0 | 新增**数据看板**页：指标卡、时长 Top 10 条形图、类型环形图、平台堆叠条、时长构成与评分榜；图表随主题变色 |
 | v4.9.0 | 页脚新增游戏平台官网导航（Steam / Epic / PlayStation / Xbox / Nintendo / GOG），三栏布局并适配移动端 |
 | v4.8.1 | 文档：说明 `content-script-start.js` 报错来自 AdGuard 扩展，并给出去除方法 |
 | v4.8.0 | 排序框改为自定义下拉；新增内联 SVG favicon（消除 404）；改用 IntersectionObserver 自研懒加载（消除 Chrome Intervention 提示） |

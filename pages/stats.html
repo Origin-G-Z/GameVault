@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <title>数据看板 | GameVault 游戏鉴赏库</title>
+
+  <!-- 站点图标：内联 SVG（不额外请求文件，避免 favicon.ico 404） -->
+  <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20100%20100'%3E%3Ctext%20y='.9em'%20font-size='90'%3E%F0%9F%8E%AE%3C/text%3E%3C/svg%3E">
+
+  <!-- ================= SEO 基础信息 ================= -->
+  <meta name="description" content="GameVault 数据看板：收录游戏、累计时长、类型分布、平台占比与时长 Top 10 的可视化统计。">
+  <meta name="keywords" content="GameVault,游戏数据,数据可视化,游戏统计,时长排行,类型分布">
+  <meta name="author" content="高梓源">
+
+  <link rel="stylesheet" href="../css/style.css">
+  <link rel="stylesheet" href="../css/common.css">
+  <link rel="stylesheet" href="../css/stats.css">
+</head>
+
+<body id="top">
+  <!-- 全站氛围极光：与其它页面保持一致的柔化档 -->
+  <div class="page-ambient page-ambient--calm" aria-hidden="true">
+    <span class="amb-blob amb-1"></span>
+    <span class="amb-blob amb-2"></span>
+    <span class="amb-blob amb-3"></span>
+  </div>
+
+  <header class="site-header">
+    <div class="header-left">
+      <a class="brand" href="../index.html">🎮 GameVault</a>
+
+      <!-- GitHub 仓库入口 -->
+      <a class="header-github"
+         href="https://github.com/Origin-G-Z/GameVault"
+         target="_blank"
+         rel="noopener noreferrer"
+         title="查看 GitHub 仓库"
+         aria-label="GitHub 仓库">
+        <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+          <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/>
+        </svg>
+        <span class="github-label">GitHub</span>
+      </a>
+    </div>
+
+    <!-- 右侧操作区：主题色 + 搜索 -->
+    <div class="header-right">
+      <!-- 主题色选择器（由 js/theme.js 渲染色点） -->
+      <div class="theme-picker" id="theme-picker" aria-label="主题色选择"></div>
+
+      <form class="header-search" id="header-search-form" action="../index.html" method="get">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input type="text" id="header-search-input" name="q" placeholder="搜索游戏..." autocomplete="off">
+      </form>
+    </div>
+  </header>
+
+  <main id="app" class="stats-page">
+    <section class="stats-hero">
+      <h1>数据看板</h1>
+      <p>把收录的每一款游戏、每一小时，摊开来看。</p>
+    </section>
+
+    <!-- 图表由 js/stats.js 渲染 -->
+    <div id="stats-root"></div>
+  </main>
+
+  <!-- ================= 页面底部版权页脚 ================= -->
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <!-- 左上角品牌区 -->
+      <div class="footer-brand">
+        <span class="footer-logo">🎮 GameVault</span>
+        <p class="footer-slogan">记录我的游玩足迹，分享深度体验。</p>
+      </div>
+
+      <!-- 中间：各大游戏平台官网 -->
+      <nav class="footer-platforms" aria-label="游戏平台官网">
+        <span class="footer-col-title">游戏平台</span>
+        <div class="fp-links">
+          <a class="fp-link" href="https://store.steampowered.com/" target="_blank" rel="noopener noreferrer" title="Steam 商店（PC）">Steam</a>
+          <a class="fp-link" href="https://store.epicgames.com/" target="_blank" rel="noopener noreferrer" title="Epic Games Store（PC）">Epic</a>
+          <a class="fp-link" href="https://www.playstation.com/" target="_blank" rel="noopener noreferrer" title="PlayStation 官网（PS5）">PlayStation</a>
+          <a class="fp-link" href="https://www.xbox.com/" target="_blank" rel="noopener noreferrer" title="Xbox 官网（Xbox）">Xbox</a>
+          <a class="fp-link" href="https://www.nintendo.com/" target="_blank" rel="noopener noreferrer" title="Nintendo 官网（Switch / NS2）">Nintendo</a>
+          <a class="fp-link" href="https://www.gog.com/" target="_blank" rel="noopener noreferrer" title="GOG 商店（PC）">GOG</a>
+        </div>
+      </nav>
+
+      <!-- 右侧：返回顶部 + 技术栈 + 版权，垂直排列 -->
+      <div class="footer-right">
+        <nav class="footer-links">
+          <a href="#top" class="footer-link" id="footer-top-link">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 19V5M5 12l7-7 7 7" />
+            </svg>
+            返回顶部
+          </a>
+          <a href="../index.html" class="footer-link">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 11l9-8 9 8M5 10v10h14V10" />
+            </svg>
+            回到游戏库
+          </a>
+        </nav>
+
+        <p class="footer-tech">
+          技术栈：<span>HTML5</span><span>CSS3</span><span>原生 JavaScript</span>
+        </p>
+
+        <p class="footer-badge">
+          <span class="badge-ver">v5.0.0</span>
+          <span class="badge-sep">·</span>
+          <span>纯静态</span>
+          <span class="badge-sep">·</span>
+          <span>零依赖</span>
+        </p>
+
+        <p class="footer-copy">© 2026 GameVault · 保留所有权利</p>
+      </div>
+    </div>
+  </footer>
+
+  <!-- ================= 脚本引入区 ================= -->
+
+  <!-- 1. 基础数据（看板只需要 registry 里的基础信息，不必加载 31 篇长文） -->
+  <script src="../js/registry.js"></script>
+
+  <!-- 2. 主题与导航 -->
+  <script src="../js/theme.js"></script>
+  <script src="../js/header.js"></script>
+
+  <!-- 3. 看板渲染 -->
+  <script src="../js/stats.js"></script>
+</body>
+
+</html>
