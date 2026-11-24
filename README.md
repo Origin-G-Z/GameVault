@@ -110,7 +110,7 @@ python -m http.server 8000
 ### 7. 其他
 
 - **SEO 与分享**：`description` / `keywords` / `author` 与 OG、Twitter 分享卡片标签；详情页会根据当前游戏动态注入标题与封面
-- **页脚**：左侧品牌区，右侧返回顶部、技术栈标签、**版本徽章**（`v4.7.0 · 纯静态 · 零依赖`）与版权信息
+- **页脚**：左侧品牌区，中间**游戏平台官网导航**（Steam / Epic / PlayStation / Xbox / Nintendo / GOG，新窗口打开），右侧返回顶部、技术栈标签、**版本徽章**（`v4.9.0 · 纯静态 · 零依赖`）与版权信息
 
 ## 📂 目录结构
 
@@ -210,6 +210,7 @@ window.registerGame({
 
 | 版本 | 主要内容 |
 | --- | --- |
+| v4.9.0 | 页脚新增游戏平台官网导航（Steam / Epic / PlayStation / Xbox / Nintendo / GOG），三栏布局并适配移动端 |
 | v4.8.1 | 文档：说明 `content-script-start.js` 报错来自 AdGuard 扩展，并给出去除方法 |
 | v4.8.0 | 排序框改为自定义下拉；新增内联 SVG favicon（消除 404）；改用 IntersectionObserver 自研懒加载（消除 Chrome Intervention 提示） |
 | v4.7.1 | 修复 `/` 快捷键"按了没反应"：改为聚焦当前可见的搜索框；焦点在筛选栏内时筛选栏不再自动收起 |

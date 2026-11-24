@@ -403,6 +403,70 @@
 
 .footer-slogan { margin: 0; color: var(--muted); font-size: 14px; }
 
+/* ===== 页脚：游戏平台官网 ===== */
+.footer-platforms {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.footer-col-title {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--text);
+  letter-spacing: 0.5px;
+}
+
+.fp-links {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 10px;
+}
+
+.fp-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 5px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.72);
+  color: var(--muted);
+  text-decoration: none !important;
+  font-size: 12.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  transition: color 0.22s, border-color 0.22s, background 0.22s, transform 0.22s;
+}
+
+/* 外链箭头：悬浮时才明显 */
+.fp-link::after {
+  content: '↗';
+  font-size: 10px;
+  line-height: 1;
+  opacity: 0.45;
+  transition: opacity 0.22s, transform 0.22s;
+}
+
+.fp-link:hover {
+  color: var(--accent);
+  border-color: var(--accent);
+  background: rgba(var(--accent-rgb), 0.07);
+  transform: translateY(-1px);
+}
+
+.fp-link:hover::after {
+  opacity: 1;
+  transform: translate(1px, -1px);
+}
+
+.fp-link:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
 /* 右侧：链接 + 技术栈 + 版权，右对齐 */
 .footer-right {
   display: flex;
@@ -508,6 +572,15 @@
   .footer-right { align-items: flex-start; text-align: left; }
   .footer-links, .footer-tech { justify-content: flex-start; }
   .footer-link { padding: 7px 16px; font-size: 13px; }
+  /* 窄屏下平台链接排 3 列，避免占满一屏 */
+  .footer-platforms { width: 100%; }
+  .fp-links { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+/* 中等宽度：缩小列间距，防止三栏挤压 */
+@media (min-width: 769px) and (max-width: 1024px) {
+  .footer-inner { gap: 24px; }
+  .fp-links { grid-template-columns: 1fr; }
 }
 
 /* ========================================= */
