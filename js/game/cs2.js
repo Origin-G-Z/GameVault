@@ -31,6 +31,27 @@ window.registergame({
       ],
     },
 
+    // 国内常用的两个 CS2 对战平台
+    {
+      type: 'links',
+      title: '国内对战平台',
+      note: '除 CS2 官方匹配外，国内玩家更常用这两个平台打天梯与社区服，均需绑定 Steam 账号。',
+      items: [
+        {
+          name: '完美世界竞技平台',
+          desc: '完美世界自研的 CS2 国服对战平台，天梯排位、赛事与自研反作弊，与国服账号打通。',
+          tag: '官方',
+          url: 'https://pvp.wanmei.com/',
+        },
+        {
+          name: '5E 对战平台',
+          desc: '5EPlay 旗下的 CS2 对战平台，国内老牌天梯环境，社区赛事与数据统计较完善。',
+          tag: '第三方',
+          url: 'https://www.5eplay.com/',
+        },
+      ],
+    },
+
     { type: 'h2', text: '二、核心玩法：一切如旧，但“精确”被重新定义' },
     {
       type: 'p',

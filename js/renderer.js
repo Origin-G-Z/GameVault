@@ -52,6 +52,30 @@ function renderBlock(b, toc) {
     }
     case 'hr':
       return '<hr />';
+
+    // 相关平台 / 外链卡片：{ type:'links', title, note, items:[{name, desc, url, tag}] }
+    case 'links': {
+      const items = (b.items || []).map(function (it) {
+        let host = '';
+        try { host = new URL(it.url).hostname.replace(/^www\./, ''); } catch (e) { host = ''; }
+        const tag = it.tag ? `<span class="link-card-tag">${it.tag}</span>` : '';
+        const desc = it.desc ? `<span class="link-card-desc">${inline(it.desc)}</span>` : '';
+        return `<a class="link-card" href="${it.url}" target="_blank" rel="noopener noreferrer">
+            <span class="link-card-head">
+              <span class="link-card-name">${inline(it.name)}</span>
+              ${tag}
+            </span>
+            ${desc}
+            <span class="link-card-url">${host}<span class="link-card-arrow" aria-hidden="true">↗</span></span>
+          </a>`;
+      }).join('');
+
+      const title = b.title ? `<div class="link-cards-title">${inline(b.title)}</div>` : '';
+      const note = b.note ? `<p class="link-cards-note">${inline(b.note)}</p>` : '';
+
+      return `<section class="link-cards">${title}<div class="link-cards-grid">${items}</div>${note}</section>`;
+    }
+
     default:
       console.warn('未知 block 类型：', b.type);
       return '';
