@@ -802,6 +802,19 @@ mark.hl {
   }
 }
 
+/* 首次渲染之后再加 no-anim：切换 Tab / 筛选时不再重播入场动画，
+   否则整片列表会先消失再逐个浮现，看起来像页面在刷新 */
+.game-grid.no-anim .game-card {
+  animation: none;
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* 上面的 transform 归零会盖掉悬停上浮，这里用更高优先级还原 */
+.game-grid.no-anim .game-card:hover {
+  transform: translateY(-8px);
+}
+
 .game-card:hover {
   transform: translateY(-8px);
   border-color: rgba(var(--accent-rgb), 0.5);

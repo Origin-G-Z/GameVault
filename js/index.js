@@ -466,9 +466,16 @@ function animateLuckyCard(card) {
   }
 }
 
+// 只在第一次渲染时播放入场动画；
+// 之后切换 Tab / 筛选 / 搜索都不再重播，否则每次都会"整片列表重新浮现"。
+let gridRenderedOnce = false;
+
 function renderCards() {
   const grid = document.getElementById('game-grid');
   if (!grid) return;
+
+  // 记录渲染前的页面高度，用于判断内容是否变短
+  const prevHeight = document.documentElement.scrollHeight;
 
   const filteredGames = sortGames(GAMES.filter(g => {
     const isFav = favorites.includes(g.id);
@@ -480,9 +487,16 @@ function renderCards() {
   }));
 
   if (filteredGames.length === 0) {
+    grid.classList.toggle('no-anim', gridRenderedOnce);
+    gridRenderedOnce = true;
     grid.innerHTML = renderEmptyState();
+    stabilizeScroll(prevHeight);
     return;
   }
+
+  // 首次渲染播放入场动画，之后（切换 Tab / 筛选 / 搜索）不再重播
+  grid.classList.toggle('no-anim', gridRenderedOnce);
+  gridRenderedOnce = true;
 
   grid.innerHTML = filteredGames.map((g, index) => {
     const isFav = favorites.includes(g.id);
@@ -529,6 +543,27 @@ function renderCards() {
   }).join('');
 
   syncCoverImages();
+  stabilizeScroll(prevHeight);
+}
+
+// 内容变短（例如从 31 款切到 10 款收藏）后，滚动位置可能落到列表之外、
+// 直接停在页脚上。这里在列表已经滚出视口时把它拉回开头。
+function stabilizeScroll(prevHeight) {
+  const grid = document.getElementById('game-grid');
+  if (!grid) return;
+
+  const docH = document.documentElement.scrollHeight;
+  if (docH >= prevHeight - 2) return;          // 内容没有变短，保持用户位置
+  if (window.scrollY <= 0) return;             // 本来就在顶部
+
+  const rect = grid.getBoundingClientRect();
+  // 列表已经缩到视口下半部分之上（用户实际上已经在看列表之后的内容了）
+  if (rect.bottom < window.innerHeight * 0.6) {
+    const top = rect.top + window.pageYOffset;
+    const filter = document.querySelector('.filter-wrapper');
+    const offset = (filter ? filter.offsetHeight : 0) + 85;
+    window.scrollTo({ top: Math.max(0, top - offset), behavior: 'auto' });
+  }
 }
 
 // 绑定骨架屏淡出 + 懒加载封面
@@ -648,8 +683,6 @@ function initLibrary() {
 
     <div class="game-grid" id="game-grid"></div>
   `;
-
-  renderCards();
 
   // 同步顶部搜索框初始值（地址栏可能带 q 参数）
   const headerSearchInput = document.getElementById('header-search-input');
