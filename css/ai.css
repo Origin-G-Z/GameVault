@@ -531,6 +531,99 @@
   margin-top: 18px;
 }
 
+/* 预设与推理等级 */
+.ai-presets {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 12px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.ai-preset {
+  padding: 5px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(var(--accent-rgb), 0.3);
+  background: rgba(var(--accent-rgb), 0.07);
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.18s;
+}
+
+.ai-preset:hover {
+  background: rgba(var(--accent-rgb), 0.15);
+  border-color: var(--accent);
+}
+
+.ai-field-row {
+  display: flex;
+  gap: 10px;
+}
+
+.ai-field-row .ai-field {
+  flex: 1;
+  min-width: 0;
+}
+
+.ai-field select {
+  width: 100%;
+  height: 38px;
+  padding: 0 10px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 12.5px;
+  outline: none;
+  transition: all 0.2s;
+}
+
+.ai-field select:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(var(--accent-rgb), 0.12);
+}
+
+.ai-test-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 2px 0 4px;
+}
+
+.ai-test-row .ai-btn {
+  flex-shrink: 0;
+}
+
+.ai-test-status {
+  flex: 1;
+  min-width: 0;
+  font-size: 11px;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ai-test-status.ok { color: #10b981; }
+.ai-test-status.err { color: #ef4444; white-space: normal; line-height: 1.5; }
+
+.ai-settings-card {
+  max-height: 92vh;
+  overflow-y: auto;
+}
+
+.ai-foot {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .ai-btn {
   padding: 9px 18px;
   border-radius: 10px;

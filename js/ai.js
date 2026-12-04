@@ -693,18 +693,93 @@
     }).join('\n');
   }
 
+  // 推理强度：DeepSeek V4 默认开启思考，必须显式传 reasoning_effort:"none" 才是关闭
+  var REASONING_LEVELS = [
+    { v: 'none', label: '关闭（推荐，最快）' },
+    { v: 'low', label: '低' },
+    { v: 'medium', label: '中' },
+    { v: 'high', label: '高' }
+  ];
+
+  var PRESETS = {
+    deepseek: { base: 'https://api.deepseek.com', model: 'deepseek-chat' },
+    siliconflow: { base: 'https://api.siliconflow.cn/v1', model: 'Qwen/Qwen2.5-7B-Instruct' },
+    openrouter: { base: 'https://openrouter.ai/api/v1', model: 'openrouter/free' }
+  };
+
   function aiConf() {
     return {
       key: localStorage.getItem('gv_ai_key') || '',
       base: localStorage.getItem('gv_ai_base') || 'https://api.deepseek.com',
-      model: localStorage.getItem('gv_ai_model') || 'deepseek-chat'
+      model: localStorage.getItem('gv_ai_model') || 'deepseek-chat',
+      reasoning: localStorage.getItem('gv_ai_reasoning') || 'none'
     };
+  }
+
+  function reasoningLabel(v) {
+    for (var i = 0; i < REASONING_LEVELS.length; i++) {
+      if (REASONING_LEVELS[i].v === v) return REASONING_LEVELS[i].label.replace(/（.*$/, '');
+    }
+    return v;
+  }
+
+  function requestCompletion(conf, msgs, useReasoning, timeoutMs) {
+    var ctrl = window.AbortController ? new AbortController() : null;
+    var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, timeoutMs || 25000) : null;
+
+    var body = {
+      model: conf.model,
+      messages: msgs,
+      temperature: 0.6,
+      max_tokens: 800,
+      stream: false
+    };
+    // 只有用户显式选择了等级才传；DeepSeek 需要 "none" 来关闭思考
+    if (useReasoning && conf.reasoning) body.reasoning_effort = conf.reasoning;
+
+    return fetch(conf.base.replace(/\/+$/, '') + '/chat/completions', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer ' + conf.key
+      },
+      body: JSON.stringify(body),
+      signal: ctrl ? ctrl.signal : undefined
+    }).then(function (res) {
+      return res.text().then(function (raw) {
+        if (!res.ok) {
+          var detail = raw;
+          try {
+            var j = JSON.parse(raw);
+            detail = (j.error && (j.error.message || j.error)) || j.message || raw;
+          } catch (e) { /* 非 JSON 错误体，直接用原文 */ }
+          detail = String(detail || '').replace(/\s+/g, ' ').slice(0, 200);
+
+          var err = new Error('HTTP ' + res.status + (detail ? '：' + detail : ''));
+          err.status = res.status;
+          err.detail = detail;
+
+          // 有些模型不接受 reasoning_effort，报 400 时去掉重试一次
+          var low = String(detail).toLowerCase();
+          err.retryWithoutReasoning = res.status === 400 &&
+            (low.indexOf('reasoning') >= 0 || low.indexOf('unknown') >= 0 ||
+             low.indexOf('unsupported') >= 0 || low.indexOf('invalid') >= 0);
+          throw err;
+        }
+        return JSON.parse(raw);
+      });
+    }).then(function (json) {
+      var msg = json && json.choices && json.choices[0] && json.choices[0].message;
+      var txt = msg && (msg.content || msg.reasoning_content);
+      if (!txt) throw new Error('空响应（模型没有返回内容）');
+      return String(txt).trim();
+    }).finally(function () {
+      if (timer) clearTimeout(timer);
+    });
   }
 
   function askRemote(question) {
     var conf = aiConf();
-    var ctrl = window.AbortController ? new AbortController() : null;
-    var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 25000) : null;
 
     var msgs = [{
       role: 'system',
@@ -713,30 +788,24 @@
       return { role: h.role, content: h.text };
     })).concat([{ role: 'user', content: question }]);
 
-    return fetch(conf.base.replace(/\/+$/, '') + '/chat/completions', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': 'Bearer ' + conf.key
-      },
-      body: JSON.stringify({
-        model: conf.model,
-        messages: msgs,
-        temperature: 0.6,
-        max_tokens: 500,
-        stream: false
-      }),
-      signal: ctrl ? ctrl.signal : undefined
-    }).then(function (res) {
-      if (!res.ok) throw new Error('HTTP ' + res.status);
-      return res.json();
-    }).then(function (json) {
-      var txt = json && json.choices && json.choices[0] &&
-        json.choices[0].message && json.choices[0].message.content;
-      if (!txt) throw new Error('空响应');
-      return String(txt).trim();
-    }).finally(function () {
-      if (timer) clearTimeout(timer);
+    return requestCompletion(conf, msgs, true).catch(function (err) {
+      if (err && err.retryWithoutReasoning) {
+        return requestCompletion(conf, msgs, false);
+      }
+      throw err;
+    });
+  }
+
+  // 设置里的「测试连接」：发一条极短请求，验证 Key / 地址 / 模型 / 推理参数
+  function testConnection(conf) {
+    var msgs = [{ role: 'user', content: '只回复两个字：OK' }];
+    return requestCompletion(conf, msgs, true, 20000).catch(function (err) {
+      if (err && err.retryWithoutReasoning) {
+        return requestCompletion(conf, msgs, false).then(function (txt) {
+          return txt + '（该模型不支持 reasoning_effort，已自动省略）';
+        });
+      }
+      throw err;
     });
   }
 
@@ -792,7 +861,7 @@
           '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4 20-7Z"/></svg>' +
         '</button>' +
       '</form>' +
-      '<div class="ai-foot">本地知识库 · 可离线使用 · 可在设置中接入大模型</div>';
+      '<div class="ai-foot" id="ai-foot">本地知识库 · 可离线使用 · 可在设置中接入大模型</div>';
 
     settingsEl = document.createElement('div');
     settingsEl.className = 'ai-settings';
@@ -800,11 +869,28 @@
     settingsEl.innerHTML =
       '<div class="ai-settings-card">' +
         '<h3>接入大模型（可选）</h3>' +
-        '<p>不填也能用：默认由本地知识库回答。填写后优先调用兼容 OpenAI 格式的接口，请求失败会自动回退本地。<br>' +
+        '<p>不填也能用：默认由本地知识库回答。填写后优先调用兼容 OpenAI 格式的接口，失败会自动回退本地。<br>' +
         'Key 只保存在你本机浏览器，纯静态项目请勿使用重要 Key。</p>' +
+        '<div class="ai-presets">' +
+          '<span>快速填入：</span>' +
+          '<button class="ai-preset" data-preset="deepseek" type="button">DeepSeek</button>' +
+          '<button class="ai-preset" data-preset="siliconflow" type="button">硅基流动</button>' +
+          '<button class="ai-preset" data-preset="openrouter" type="button">OpenRouter</button>' +
+        '</div>' +
         '<div class="ai-field"><label for="ai-key">API Key</label><input id="ai-key" type="password" placeholder="sk-…（留空则只用本地知识库）"></div>' +
         '<div class="ai-field"><label for="ai-base">接口地址</label><input id="ai-base" type="text" placeholder="https://api.deepseek.com"></div>' +
-        '<div class="ai-field"><label for="ai-model">模型名</label><input id="ai-model" type="text" placeholder="deepseek-chat"></div>' +
+        '<div class="ai-field-row">' +
+          '<div class="ai-field"><label for="ai-model">模型名</label><input id="ai-model" type="text" placeholder="deepseek-chat"></div>' +
+          '<div class="ai-field"><label for="ai-reasoning">推理等级</label><select id="ai-reasoning">' +
+            REASONING_LEVELS.map(function (r) {
+              return '<option value="' + r.v + '"' + (r.v === 'none' ? ' selected' : '') + '>' + r.label + '</option>';
+            }).join('') +
+          '</select></div>' +
+        '</div>' +
+        '<div class="ai-test-row">' +
+          '<button class="ai-btn" id="ai-test-btn" type="button">测试连接</button>' +
+          '<span class="ai-test-status" id="ai-test-status"></span>' +
+        '</div>' +
         '<div class="ai-settings-actions">' +
           '<button class="ai-btn" id="ai-settings-cancel" type="button">取消</button>' +
           '<button class="ai-btn primary" id="ai-settings-save" type="button">保存</button>' +
@@ -837,6 +923,17 @@
     });
     settingsEl.querySelector('#ai-settings-cancel').addEventListener('click', closeSettings);
     settingsEl.querySelector('#ai-settings-save').addEventListener('click', saveSettings);
+    settingsEl.querySelector('#ai-test-btn').addEventListener('click', runTestConnection);
+    settingsEl.querySelectorAll('[data-preset]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var p = PRESETS[b.getAttribute('data-preset')];
+        if (!p) return;
+        settingsEl.querySelector('#ai-base').value = p.base;
+        var mi = settingsEl.querySelector('#ai-model');
+        if (!mi.value.trim()) mi.value = p.model;
+        setTestStatus('已填入 ' + b.textContent + ' 的接口地址，填入 Key 后点「测试连接」', 'ok');
+      });
+    });
     settingsEl.addEventListener('click', function (e) {
       if (e.target === settingsEl) closeSettings();
     });
@@ -1033,15 +1130,24 @@
     if (conf.key) {
       askRemote(question).then(function (txt) {
         typing.remove();
-        addAiMessage(txt, ['大模型 · ' + conf.model], answerLocal(question).suggestions, null, false);
+        addAiMessage(
+          txt,
+          ['大模型 · ' + conf.model + ' · 推理' + reasoningLabel(conf.reasoning)],
+          answerLocal(question).suggestions,
+          null,
+          false
+        );
         history.push({ role: 'user', text: question });
         history.push({ role: 'assistant', text: txt });
         busy = false;
         sendBtn.disabled = false;
         inputEl.focus();
-      }).catch(function () {
+      }).catch(function (err) {
         typing.remove();
-        local('（大模型接口不可用，已改用本地知识库回答）');
+        var reason = err && err.name === 'AbortError'
+          ? '请求超时'
+          : ((err && err.message) || '接口异常');
+        local('（大模型调用失败：' + String(reason).slice(0, 120) + '；已改用本地知识库）');
       });
     } else {
       local(null);
@@ -1117,13 +1223,62 @@
   }
 
   // ================= 设置 =================
+  function readFormConf() {
+    return {
+      key: settingsEl.querySelector('#ai-key').value.trim(),
+      base: settingsEl.querySelector('#ai-base').value.trim() || 'https://api.deepseek.com',
+      model: settingsEl.querySelector('#ai-model').value.trim() || 'deepseek-chat',
+      reasoning: settingsEl.querySelector('#ai-reasoning').value || 'none'
+    };
+  }
+
+  function setTestStatus(msg, tone) {
+    var el = settingsEl.querySelector('#ai-test-status');
+    if (!el) return;
+    el.textContent = msg;
+    el.className = 'ai-test-status' + (tone ? ' ' + tone : '');
+  }
+
+  function runTestConnection() {
+    var conf = readFormConf();
+    if (!conf.key) {
+      setTestStatus('请先填 API Key', 'err');
+      return;
+    }
+    var btn = settingsEl.querySelector('#ai-test-btn');
+    btn.disabled = true;
+    setTestStatus('测试中…', '');
+    testConnection(conf).then(function (txt) {
+      setTestStatus('✓ 连接成功：' + String(txt).replace(/\s+/g, ' ').slice(0, 24), 'ok');
+    }).catch(function (err) {
+      var msg = err && err.name === 'AbortError' ? '请求超时' : (err && err.message) || '请求失败';
+      setTestStatus('✗ ' + String(msg).slice(0, 90), 'err');
+    }).finally(function () {
+      btn.disabled = false;
+    });
+  }
+
+  function updateModeText() {
+    var foot = document.getElementById('ai-foot');
+    if (!foot) return;
+    var conf = aiConf();
+    if (!conf.key) {
+      foot.textContent = '本地知识库 · 可离线使用 · 可在设置中接入大模型';
+      return;
+    }
+    var host = conf.base.replace(/^https?:\/\//, '').split('/')[0];
+    foot.textContent = '已接入 · ' + host + ' · ' + conf.model + ' · 推理' + reasoningLabel(conf.reasoning);
+  }
+
   function openSettings() {
     var conf = aiConf();
     settingsEl.querySelector('#ai-key').value = conf.key;
     settingsEl.querySelector('#ai-base').value = localStorage.getItem('gv_ai_base') || '';
     settingsEl.querySelector('#ai-model').value = localStorage.getItem('gv_ai_model') || '';
+    settingsEl.querySelector('#ai-reasoning').value = conf.reasoning;
     settingsEl.querySelector('#ai-base').placeholder = 'https://api.deepseek.com';
     settingsEl.querySelector('#ai-model').placeholder = 'deepseek-chat';
+    setTestStatus('', '');
     settingsEl.classList.add('open');
   }
 
@@ -1132,26 +1287,26 @@
   }
 
   function saveSettings() {
-    var key = settingsEl.querySelector('#ai-key').value.trim();
-    var base = settingsEl.querySelector('#ai-base').value.trim();
-    var model = settingsEl.querySelector('#ai-model').value.trim();
+    var conf = readFormConf();
 
-    if (key) localStorage.setItem('gv_ai_key', key);
+    if (conf.key) localStorage.setItem('gv_ai_key', conf.key);
     else localStorage.removeItem('gv_ai_key');
 
-    if (base) localStorage.setItem('gv_ai_base', base);
-    else localStorage.removeItem('gv_ai_base');
-
-    if (model) localStorage.setItem('gv_ai_model', model);
-    else localStorage.removeItem('gv_ai_model');
+    localStorage.setItem('gv_ai_base', conf.base);
+    localStorage.setItem('gv_ai_model', conf.model);
+    localStorage.setItem('gv_ai_reasoning', conf.reasoning);
 
     closeSettings();
-    toast(key ? '已保存，将优先调用大模型' : '已保存，使用本地知识库');
+    updateModeText();
+    toast(conf.key
+      ? '已保存，将调用大模型（推理' + reasoningLabel(conf.reasoning) + '）'
+      : '已保存，使用本地知识库');
   }
 
   // ================= 启动 =================
   function init() {
     buildUI();
+    updateModeText();
   }
 
   if (document.readyState === 'loading') {
