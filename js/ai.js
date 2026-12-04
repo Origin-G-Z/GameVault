@@ -674,6 +674,12 @@
     '只能依据 <数据> 里的站点数据与正文摘要回答；没有的信息就直说。' +
     '中文回答，2-4 句，简洁，可以用 **加粗** 强调。不要编造价格、评分、日期。';
 
+  // 开启联网搜索时的系统提示：站内数据优先，站外内容允许联网补充
+  var SYS_WEB = '你是 GameVault 网站里的智能助手，并且可以使用联网搜索。' +
+    '回答时优先使用 <数据> 标签里的站内数据；如果站内没有相关内容，或用户问的是站外的东西，' +
+    '可以联网搜索后回答，并说明信息来源。不要编造。' +
+    '中文回答，2-4 句，简洁，可以用 **加粗** 强调；不要用 Markdown 标题。';
+
   function buildContext() {
     if (scope === 'game') {
       var rows = tableRows(data);
@@ -767,6 +773,42 @@
     sel.value = want || '';
   }
 
+  // 联网开关与模型下拉的联动：只有 DeepSeek 支持联网，开启时锁定 deepseek-flash
+  function applyWebUI() {
+    var web = settingsEl.querySelector('#ai-web');
+    if (!web) return false;
+
+    var base = settingsEl.querySelector('#ai-base').value.trim() || 'https://api.deepseek.com';
+    var isDeepSeek = /deepseek\.com/i.test(base);
+    var model = settingsEl.querySelector('#ai-model');
+    var hint = settingsEl.querySelector('#ai-model-hint');
+
+    if (!isDeepSeek) {
+      web.checked = false;
+      web.disabled = true;
+    } else {
+      web.disabled = false;
+    }
+
+    var on = web.checked;
+    if (on) {
+      var opts = [];
+      for (var i = 0; i < model.options.length; i++) opts.push(model.options[i].value);
+      if (opts.indexOf('deepseek-flash') < 0) fillModelSelect(base, 'deepseek-flash');
+      model.value = 'deepseek-flash';
+      model.disabled = true;
+      if (hint) hint.textContent = '联网搜索仅支持 deepseek-flash，已锁定该模型；关闭联网后可切换其他模型。';
+    } else {
+      model.disabled = false;
+      if (hint) {
+        hint.textContent = isDeepSeek
+          ? '模型名从列表中选择，无需手动输入；开启联网搜索需要使用 deepseek-flash。'
+          : '当前接口不是 DeepSeek，无法使用联网搜索；模型从列表中选择。';
+      }
+    }
+    return on;
+  }
+
   var PRESETS = {
     deepseek: { base: 'https://api.deepseek.com', model: DEFAULT_MODEL },
     siliconflow: { base: 'https://api.siliconflow.cn/v1', model: 'Qwen/Qwen2.5-7B-Instruct' },
@@ -777,11 +819,22 @@
     // Key 优先取「记住」的 localStorage，其次取仅本次会话的 sessionStorage
     var key = '';
     try { key = localStorage.getItem('gv_ai_key') || sessionStorage.getItem('gv_ai_key') || ''; } catch (e) { key = ''; }
+
+    var base = localStorage.getItem('gv_ai_base') || 'https://api.deepseek.com';
+    var web = true;
+    try { web = localStorage.getItem('gv_ai_web') !== '0'; } catch (e) { web = true; }
+    // 联网工具只支持 DeepSeek 的 deepseek-flash；其他服务商/模型自动关闭
+    web = web && /deepseek\.com/i.test(base);
+
+    var model = localStorage.getItem('gv_ai_model') || DEFAULT_MODEL;
+    if (web && model !== 'deepseek-flash') model = 'deepseek-flash';
+
     return {
       key: key,
-      base: localStorage.getItem('gv_ai_base') || 'https://api.deepseek.com',
-      model: localStorage.getItem('gv_ai_model') || DEFAULT_MODEL,
-      reasoning: localStorage.getItem('gv_ai_reasoning') || 'none'
+      base: base,
+      model: model,
+      reasoning: localStorage.getItem('gv_ai_reasoning') || 'none',
+      web: web
     };
   }
 
@@ -805,6 +858,15 @@
     };
     // 只有用户显式选择了等级才传；DeepSeek 需要 "none" 来关闭思考
     if (useReasoning && conf.reasoning) body.reasoning_effort = conf.reasoning;
+
+    // 联网搜索：服务端工具，只有 deepseek-flash 支持（v4-pro 会返回 400）
+    var webOn = !!conf.web && conf.model === 'deepseek-flash';
+    if (webOn) {
+      body.tools = [
+        { type: 'deepseek_web_search', name: 'deepseek_web_search' },
+        { type: 'deepseek_read_url', name: 'deepseek_read_url' }
+      ];
+    }
 
     return fetch(conf.base.replace(/\/+$/, '') + '/chat/completions', {
       method: 'POST',
@@ -843,6 +905,11 @@
               .filter(Boolean);
           }
 
+          // 联网工具只在 deepseek-flash 上可用，报错里会提示改用 flash
+          if (res.status === 400 && /use deepseek-flash instead/i.test(detail)) {
+            err.webModelFallback = 'deepseek-flash';
+          }
+
           throw err;
         }
         return JSON.parse(raw);
@@ -851,7 +918,19 @@
       var msg = json && json.choices && json.choices[0] && json.choices[0].message;
       var txt = msg && (msg.content || msg.reasoning_content);
       if (!txt) throw new Error('空响应（模型没有返回内容）');
-      return String(txt).trim();
+
+      // 联网搜索的引用：message.annotations[].url_citation
+      var citations = [];
+      (msg.annotations || []).forEach(function (a) {
+        var c = a && a.url_citation;
+        if (c && c.url) citations.push({ url: c.url, title: c.title || c.url });
+      });
+
+      var su = (json.usage && json.usage.server_tool_use) || {};
+      var searched = (Number(su.tool_search) || 0) + (Number(su.tool_fetch) || 0) +
+        (Number(su.tool_image_search) || 0) > 0;
+
+      return { text: String(txt).trim(), citations: citations, searched: searched };
     }).finally(function () {
       if (timer) clearTimeout(timer);
     });
@@ -865,7 +944,8 @@
       model: conf.model,
       useReasoning: true,
       modelTried: false,
-      reasoningTried: false
+      reasoningTried: false,
+      webModelTried: false
     };
 
     return requestCompletion(conf, msgs, state.useReasoning).catch(function (err) {
@@ -882,7 +962,17 @@
         }
       }
 
-      // 2) 推理参数不被支持：去掉 reasoning_effort 重试
+      // 2) 联网工具只在 deepseek-flash 可用：自动切模型重试
+      if (err && err.webModelFallback && !state.webModelTried) {
+        state.webModelTried = true;
+        state.model = err.webModelFallback;
+        state.notes.push('联网搜索需要「' + err.webModelFallback + '」，已自动切换模型');
+        try { localStorage.setItem('gv_ai_model', err.webModelFallback); } catch (e) { /* 忽略 */ }
+        updateModeText();
+        return complete(Object.assign({}, conf, { model: err.webModelFallback }), msgs, state);
+      }
+
+      // 3) 推理参数不被支持：去掉 reasoning_effort 重试
       if (err && err.retryWithoutReasoning && !state.reasoningTried) {
         state.reasoningTried = true;
         state.useReasoning = false;
@@ -891,19 +981,30 @@
       }
 
       throw err;
-    }).then(function (txt) {
-      // 递归重试时内层已经返回了 { text, model, notes }，这里直接透传
-      if (txt && typeof txt === 'object' && typeof txt.text === 'string') return txt;
-      return { text: txt, model: state.model, notes: state.notes };
+    }).then(function (res) {
+      // 递归重试时内层已经返回了 { text, ... }，这里补上状态信息
+      if (res && typeof res === 'object' && typeof res.text === 'string') {
+        return {
+          text: res.text,
+          citations: res.citations || [],
+          searched: !!res.searched,
+          model: state.model,
+          notes: state.notes
+        };
+      }
+      return { text: res, citations: [], searched: false, model: state.model, notes: state.notes };
     });
   }
 
   function askRemote(question) {
     var conf = aiConf();
+    var sys = conf.web
+      ? SYS_WEB
+      : (scope === 'game' ? SYS_GAME : SYS_LIB);
 
     var msgs = [{
       role: 'system',
-      content: (scope === 'game' ? SYS_GAME : SYS_LIB) + '\n\n<数据>\n' + buildContext() + '\n</数据>'
+      content: sys + '\n\n<数据>\n' + buildContext() + '\n</数据>'
     }].concat(history.slice(-4).map(function (h) {
       return { role: h.role, content: h.text };
     })).concat([{ role: 'user', content: question }]);
@@ -1000,6 +1101,7 @@
           '</select></div>' +
         '</div>' +
         '<div class="ai-hint" id="ai-model-hint">模型名从列表中选择，无需手动输入；选错会被服务商拒绝。</div>' +
+        '<label class="ai-check"><input type="checkbox" id="ai-web" checked> 联网搜索（可查站外资料；仅 deepseek-flash 支持，搜索本身不计费）</label>' +
         '<div class="ai-test-row">' +
           '<button class="ai-btn" id="ai-test-btn" type="button">测试连接</button>' +
           '<span class="ai-test-status" id="ai-test-status"></span>' +
@@ -1046,6 +1148,7 @@
         if (!p) return;
         settingsEl.querySelector('#ai-base').value = p.base;
         fillModelSelect(p.base, p.model);
+        applyWebUI();
         setTestStatus('已填入 ' + b.textContent + ' 的接口地址与模型，填入 Key 后点「测试连接」', 'ok');
       });
     });
@@ -1053,7 +1156,11 @@
     // 接口地址变化时，按服务商刷新可选模型列表
     settingsEl.querySelector('#ai-base').addEventListener('input', function () {
       fillModelSelect(this.value.trim(), settingsEl.querySelector('#ai-model').value);
+      applyWebUI();
     });
+
+    // 联网开关：只有 DeepSeek 支持，开启时锁定 deepseek-flash
+    settingsEl.querySelector('#ai-web').addEventListener('change', applyWebUI);
     settingsEl.addEventListener('click', function (e) {
       if (e.target === settingsEl) closeSettings();
     });
@@ -1145,6 +1252,11 @@
     var finish = function () {
       if (sources && sources.length) {
         metaRow.innerHTML = sources.map(function (s) {
+          if (s && typeof s === 'object' && s.url) {
+            return '<a class="ai-source ai-source-link" href="' + esc(s.url) +
+              '" target="_blank" rel="noopener noreferrer" title="' + esc(s.url) + '">' +
+              esc(s.text) + ' ↗</a>';
+          }
           return '<span class="ai-source">' + esc(s) + '</span>';
         }).join('');
       }
@@ -1251,9 +1363,21 @@
       askRemote(question).then(function (res) {
         typing.remove();
         var note = (res.notes && res.notes.length) ? '\n\n（' + res.notes.join('；') + '）' : '';
+
+        // 来源：模型信息 + 联网引用（按 URL 去重，最多 4 条）
+        var sources = ['大模型 · ' + res.model + ' · 推理' + reasoningLabel(conf.reasoning) +
+          (res.searched ? ' · 联网' : '')];
+        var seenUrl = {};
+        (res.citations || []).forEach(function (c) {
+          if (sources.length >= 5) return;
+          if (!c || !c.url || seenUrl[c.url]) return;
+          seenUrl[c.url] = 1;
+          sources.push({ text: c.title || c.url, url: c.url });
+        });
+
         addAiMessage(
           res.text + note,
-          ['大模型 · ' + res.model + ' · 推理' + reasoningLabel(conf.reasoning)],
+          sources,
           answerLocal(question).suggestions,
           null,
           false
@@ -1345,11 +1469,13 @@
 
   // ================= 设置 =================
   function readFormConf() {
+    var webEl = settingsEl.querySelector('#ai-web');
     return {
       key: settingsEl.querySelector('#ai-key').value.trim(),
       base: settingsEl.querySelector('#ai-base').value.trim() || 'https://api.deepseek.com',
       model: settingsEl.querySelector('#ai-model').value || DEFAULT_MODEL,
-      reasoning: settingsEl.querySelector('#ai-reasoning').value || 'none'
+      reasoning: settingsEl.querySelector('#ai-reasoning').value || 'none',
+      web: !!(webEl && webEl.checked)
     };
   }
 
@@ -1391,6 +1517,7 @@
     localStorage.setItem('gv_ai_base', conf.base);
     localStorage.setItem('gv_ai_model', conf.model);
     localStorage.setItem('gv_ai_reasoning', conf.reasoning);
+    localStorage.setItem('gv_ai_web', conf.web ? '1' : '0');
     updateModeText();
     updateKeyStatus();
   }
@@ -1450,11 +1577,12 @@
       return;
     }
     var host = conf.base.replace(/^https?:\/\//, '').split('/')[0];
-    foot.textContent = '已接入 · ' + host + ' · ' + conf.model + ' · 推理' + reasoningLabel(conf.reasoning);
+    foot.textContent = '已接入 · ' + host + ' · ' + conf.model + ' · 推理' + reasoningLabel(conf.reasoning) +
+      (conf.web ? ' · 联网' : '');
   }
 
   function clearStoredKey() {
-    ['gv_ai_key', 'gv_ai_base', 'gv_ai_model', 'gv_ai_reasoning'].forEach(function (k) {
+    ['gv_ai_key', 'gv_ai_base', 'gv_ai_model', 'gv_ai_reasoning', 'gv_ai_web'].forEach(function (k) {
       try { localStorage.removeItem(k); } catch (e) { /* 忽略隐私模式异常 */ }
       try { sessionStorage.removeItem(k); } catch (e) { /* 忽略 */ }
     });
@@ -1481,6 +1609,8 @@
 
     // 按当前接口地址填充模型下拉框，并选中已保存的模型
     fillModelSelect(localStorage.getItem('gv_ai_base') || 'https://api.deepseek.com', conf.model);
+    settingsEl.querySelector('#ai-web').checked = conf.web;
+    applyWebUI();
 
     setTestStatus('', '');
     updateKeyStatus();
@@ -1498,7 +1628,7 @@
     persistConf(conf, remember);
     closeSettings();
     toast(conf.key
-      ? '已保存（' + (remember ? '记住 Key' : '仅本次会话') + '，推理' + reasoningLabel(conf.reasoning) + '）'
+      ? '已保存（' + (remember ? '记住 Key' : '仅本次会话') + '，推理' + reasoningLabel(conf.reasoning) + (conf.web ? '，联网开' : '，联网关') + '）'
       : '已保存，使用本地知识库');
   }
 
