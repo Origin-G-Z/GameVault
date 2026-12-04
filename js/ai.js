@@ -701,8 +701,12 @@
     { v: 'high', label: '高' }
   ];
 
+  // DeepSeek 当前可用模型（2026）：deepseek-flash 快、deepseek-v4-pro 强
+  var DEFAULT_MODEL = 'deepseek-flash';
+  var KNOWN_MODELS = ['deepseek-flash', 'deepseek-v4-pro'];
+
   var PRESETS = {
-    deepseek: { base: 'https://api.deepseek.com', model: 'deepseek-chat' },
+    deepseek: { base: 'https://api.deepseek.com', model: DEFAULT_MODEL },
     siliconflow: { base: 'https://api.siliconflow.cn/v1', model: 'Qwen/Qwen2.5-7B-Instruct' },
     openrouter: { base: 'https://openrouter.ai/api/v1', model: 'openrouter/free' }
   };
@@ -714,7 +718,7 @@
     return {
       key: key,
       base: localStorage.getItem('gv_ai_base') || 'https://api.deepseek.com',
-      model: localStorage.getItem('gv_ai_model') || 'deepseek-chat',
+      model: localStorage.getItem('gv_ai_model') || DEFAULT_MODEL,
       reasoning: localStorage.getItem('gv_ai_reasoning') || 'none'
     };
   }
@@ -767,6 +771,16 @@
           err.retryWithoutReasoning = res.status === 400 &&
             (low.indexOf('reasoning') >= 0 || low.indexOf('unknown') >= 0 ||
              low.indexOf('unsupported') >= 0 || low.indexOf('invalid') >= 0);
+
+          // 模型名不受支持时，DeepSeek 会在报错里列出可用模型，解析出来用于自动重试
+          var modelMatch = detail.match(/supported API model names are\s+(.+?)(?:,\s*but|\.\s|$)/i);
+          if (res.status === 400 && modelMatch) {
+            err.modelChoices = modelMatch[1]
+              .split(/,|\band\b/i)
+              .map(function (s) { return s.trim().replace(/^['"`]|['"`]$/g, ''); })
+              .filter(Boolean);
+          }
+
           throw err;
         }
         return JSON.parse(raw);
@@ -781,6 +795,47 @@
     });
   }
 
+  // 统一完成一次调用：自动处理「模型名不可用」和「不支持 reasoning_effort」两种 400
+  // 返回 { text, model, notes:[自动修正说明] }
+  function complete(conf, msgs, state) {
+    state = state || {
+      notes: [],
+      model: conf.model,
+      useReasoning: true,
+      modelTried: false,
+      reasoningTried: false
+    };
+
+    return requestCompletion(conf, msgs, state.useReasoning).catch(function (err) {
+      // 1) 模型名填错：用报错里给出的可用模型重试
+      if (err && err.modelChoices && err.modelChoices.length && !state.modelTried) {
+        var next = err.modelChoices.filter(function (m) { return m && m !== conf.model; })[0];
+        if (next) {
+          state.modelTried = true;
+          state.model = next;
+          state.notes.push('模型名「' + conf.model + '」不可用，已自动改用「' + next + '」');
+          try { localStorage.setItem('gv_ai_model', next); } catch (e) { /* 忽略 */ }
+          updateModeText();
+          return complete(Object.assign({}, conf, { model: next }), msgs, state);
+        }
+      }
+
+      // 2) 推理参数不被支持：去掉 reasoning_effort 重试
+      if (err && err.retryWithoutReasoning && !state.reasoningTried) {
+        state.reasoningTried = true;
+        state.useReasoning = false;
+        state.notes.push('该模型不支持 reasoning_effort，已自动省略');
+        return complete(conf, msgs, state);
+      }
+
+      throw err;
+    }).then(function (txt) {
+      // 递归重试时内层已经返回了 { text, model, notes }，这里直接透传
+      if (txt && typeof txt === 'object' && typeof txt.text === 'string') return txt;
+      return { text: txt, model: state.model, notes: state.notes };
+    });
+  }
+
   function askRemote(question) {
     var conf = aiConf();
 
@@ -791,24 +846,14 @@
       return { role: h.role, content: h.text };
     })).concat([{ role: 'user', content: question }]);
 
-    return requestCompletion(conf, msgs, true).catch(function (err) {
-      if (err && err.retryWithoutReasoning) {
-        return requestCompletion(conf, msgs, false);
-      }
-      throw err;
-    });
+    return complete(conf, msgs);
   }
 
   // 设置里的「测试连接」：发一条极短请求，验证 Key / 地址 / 模型 / 推理参数
   function testConnection(conf) {
     var msgs = [{ role: 'user', content: '只回复两个字：OK' }];
-    return requestCompletion(conf, msgs, true, 20000).catch(function (err) {
-      if (err && err.retryWithoutReasoning) {
-        return requestCompletion(conf, msgs, false).then(function (txt) {
-          return txt + '（该模型不支持 reasoning_effort，已自动省略）';
-        });
-      }
-      throw err;
+    return complete(conf, msgs).then(function (res) {
+      return res;
     });
   }
 
@@ -884,13 +929,14 @@
         '<label class="ai-check"><input type="checkbox" id="ai-remember"> 在这台电脑上记住 Key（不勾选：关闭浏览器标签页后失效）</label>' +
         '<div class="ai-field"><label for="ai-base">接口地址</label><input id="ai-base" type="text" placeholder="https://api.deepseek.com"></div>' +
         '<div class="ai-field-row">' +
-          '<div class="ai-field"><label for="ai-model">模型名</label><input id="ai-model" type="text" placeholder="deepseek-chat"></div>' +
+          '<div class="ai-field"><label for="ai-model">模型名</label><input id="ai-model" type="text" list="ai-model-list" placeholder="deepseek-flash"><datalist id="ai-model-list"><option value="deepseek-flash"></option><option value="deepseek-v4-pro"></option><option value="deepseek-chat"></option></datalist></div>' +
           '<div class="ai-field"><label for="ai-reasoning">推理等级</label><select id="ai-reasoning">' +
             REASONING_LEVELS.map(function (r) {
               return '<option value="' + r.v + '"' + (r.v === 'none' ? ' selected' : '') + '>' + r.label + '</option>';
             }).join('') +
           '</select></div>' +
         '</div>' +
+        '<div class="ai-hint">DeepSeek 当前可用：deepseek-flash（快）/ deepseek-v4-pro（强）。模型名填错会自动纠正并记住。</div>' +
         '<div class="ai-test-row">' +
           '<button class="ai-btn" id="ai-test-btn" type="button">测试连接</button>' +
           '<span class="ai-test-status" id="ai-test-status"></span>' +
@@ -1135,17 +1181,18 @@
     };
 
     if (conf.key) {
-      askRemote(question).then(function (txt) {
+      askRemote(question).then(function (res) {
         typing.remove();
+        var note = (res.notes && res.notes.length) ? '\n\n（' + res.notes.join('；') + '）' : '';
         addAiMessage(
-          txt,
-          ['大模型 · ' + conf.model + ' · 推理' + reasoningLabel(conf.reasoning)],
+          res.text + note,
+          ['大模型 · ' + res.model + ' · 推理' + reasoningLabel(conf.reasoning)],
           answerLocal(question).suggestions,
           null,
           false
         );
         history.push({ role: 'user', text: question });
-        history.push({ role: 'assistant', text: txt });
+        history.push({ role: 'assistant', text: res.text });
         busy = false;
         sendBtn.disabled = false;
         inputEl.focus();
@@ -1255,8 +1302,14 @@
     var btn = settingsEl.querySelector('#ai-test-btn');
     btn.disabled = true;
     setTestStatus('测试中…', '');
-    testConnection(conf).then(function (txt) {
-      setTestStatus('✓ 连接成功：' + String(txt).replace(/\s+/g, ' ').slice(0, 24), 'ok');
+    testConnection(conf).then(function (res) {
+      var extra = (res.notes && res.notes.length) ? '（' + res.notes.join('；') + '）' : '';
+      var head = '✓ 连接成功：' + String(res.text).replace(/\s+/g, ' ').slice(0, 20);
+      setTestStatus((head + extra).slice(0, 110), 'ok');
+      // 若发生过模型名自动纠正，把输入框同步成可用的模型
+      if (res.model && res.model !== settingsEl.querySelector('#ai-model').value.trim()) {
+        settingsEl.querySelector('#ai-model').value = res.model;
+      }
     }).catch(function (err) {
       var msg = err && err.name === 'AbortError' ? '请求超时' : (err && err.message) || '请求失败';
       setTestStatus('✗ ' + String(msg).slice(0, 90), 'err');
@@ -1302,7 +1355,7 @@
     settingsEl.querySelector('#ai-model').value = localStorage.getItem('gv_ai_model') || '';
     settingsEl.querySelector('#ai-reasoning').value = conf.reasoning;
     settingsEl.querySelector('#ai-base').placeholder = 'https://api.deepseek.com';
-    settingsEl.querySelector('#ai-model').placeholder = 'deepseek-chat';
+    settingsEl.querySelector('#ai-model').placeholder = DEFAULT_MODEL;
     setTestStatus('', '');
     settingsEl.classList.add('open');
   }

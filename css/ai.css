@@ -632,6 +632,13 @@
   cursor: pointer;
 }
 
+.ai-hint {
+  margin: -4px 0 10px;
+  font-size: 10.5px;
+  line-height: 1.6;
+  color: var(--muted);
+}
+
 .ai-warn {
   margin: 10px 0 0;
   padding: 9px 11px;
