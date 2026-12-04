@@ -708,8 +708,11 @@
   };
 
   function aiConf() {
+    // Key 优先取「记住」的 localStorage，其次取仅本次会话的 sessionStorage
+    var key = '';
+    try { key = localStorage.getItem('gv_ai_key') || sessionStorage.getItem('gv_ai_key') || ''; } catch (e) { key = ''; }
     return {
-      key: localStorage.getItem('gv_ai_key') || '',
+      key: key,
       base: localStorage.getItem('gv_ai_base') || 'https://api.deepseek.com',
       model: localStorage.getItem('gv_ai_model') || 'deepseek-chat',
       reasoning: localStorage.getItem('gv_ai_reasoning') || 'none'
@@ -870,7 +873,7 @@
       '<div class="ai-settings-card">' +
         '<h3>接入大模型（可选）</h3>' +
         '<p>不填也能用：默认由本地知识库回答。填写后优先调用兼容 OpenAI 格式的接口，失败会自动回退本地。<br>' +
-        'Key 只保存在你本机浏览器，纯静态项目请勿使用重要 Key。</p>' +
+        '<b>Key 不会跟着项目文件或网站分发</b>，只存在你当前这台电脑的浏览器里。</p>' +
         '<div class="ai-presets">' +
           '<span>快速填入：</span>' +
           '<button class="ai-preset" data-preset="deepseek" type="button">DeepSeek</button>' +
@@ -878,6 +881,7 @@
           '<button class="ai-preset" data-preset="openrouter" type="button">OpenRouter</button>' +
         '</div>' +
         '<div class="ai-field"><label for="ai-key">API Key</label><input id="ai-key" type="password" placeholder="sk-…（留空则只用本地知识库）"></div>' +
+        '<label class="ai-check"><input type="checkbox" id="ai-remember"> 在这台电脑上记住 Key（不勾选：关闭浏览器标签页后失效）</label>' +
         '<div class="ai-field"><label for="ai-base">接口地址</label><input id="ai-base" type="text" placeholder="https://api.deepseek.com"></div>' +
         '<div class="ai-field-row">' +
           '<div class="ai-field"><label for="ai-model">模型名</label><input id="ai-model" type="text" placeholder="deepseek-chat"></div>' +
@@ -891,7 +895,9 @@
           '<button class="ai-btn" id="ai-test-btn" type="button">测试连接</button>' +
           '<span class="ai-test-status" id="ai-test-status"></span>' +
         '</div>' +
+        '<p class="ai-warn">注意：纯前端无法把 Key 变成"绝对看不见"。同一台电脑上，别人打开开发者工具仍可能看到正在使用的 Key；公共电脑用完请点「清除 Key」。</p>' +
         '<div class="ai-settings-actions">' +
+          '<button class="ai-btn danger" id="ai-clear-btn" type="button">清除 Key</button>' +
           '<button class="ai-btn" id="ai-settings-cancel" type="button">取消</button>' +
           '<button class="ai-btn primary" id="ai-settings-save" type="button">保存</button>' +
         '</div>' +
@@ -924,6 +930,7 @@
     settingsEl.querySelector('#ai-settings-cancel').addEventListener('click', closeSettings);
     settingsEl.querySelector('#ai-settings-save').addEventListener('click', saveSettings);
     settingsEl.querySelector('#ai-test-btn').addEventListener('click', runTestConnection);
+    settingsEl.querySelector('#ai-clear-btn').addEventListener('click', clearStoredKey);
     settingsEl.querySelectorAll('[data-preset]').forEach(function (b) {
       b.addEventListener('click', function () {
         var p = PRESETS[b.getAttribute('data-preset')];
@@ -1270,9 +1277,27 @@
     foot.textContent = '已接入 · ' + host + ' · ' + conf.model + ' · 推理' + reasoningLabel(conf.reasoning);
   }
 
+  function clearStoredKey() {
+    ['gv_ai_key', 'gv_ai_base', 'gv_ai_model', 'gv_ai_reasoning'].forEach(function (k) {
+      try { localStorage.removeItem(k); } catch (e) { /* 忽略隐私模式异常 */ }
+      try { sessionStorage.removeItem(k); } catch (e) { /* 忽略 */ }
+    });
+    var keyInput = settingsEl.querySelector('#ai-key');
+    if (keyInput) keyInput.value = '';
+    var remember = settingsEl.querySelector('#ai-remember');
+    if (remember) remember.checked = false;
+    setTestStatus('已清除本机保存的 Key', 'ok');
+    updateModeText();
+    toast('已清除 Key，当前只用本地知识库');
+  }
+
   function openSettings() {
     var conf = aiConf();
+    var remembered = false;
+    try { remembered = !!localStorage.getItem('gv_ai_key'); } catch (e) { /* 忽略 */ }
+
     settingsEl.querySelector('#ai-key').value = conf.key;
+    settingsEl.querySelector('#ai-remember').checked = remembered;
     settingsEl.querySelector('#ai-base').value = localStorage.getItem('gv_ai_base') || '';
     settingsEl.querySelector('#ai-model').value = localStorage.getItem('gv_ai_model') || '';
     settingsEl.querySelector('#ai-reasoning').value = conf.reasoning;
@@ -1288,9 +1313,17 @@
 
   function saveSettings() {
     var conf = readFormConf();
+    var remember = settingsEl.querySelector('#ai-remember').checked;
 
-    if (conf.key) localStorage.setItem('gv_ai_key', conf.key);
-    else localStorage.removeItem('gv_ai_key');
+    // Key 只存一处：勾选「记住」用 localStorage，否则用 sessionStorage（关标签页即失效）
+    try { localStorage.removeItem('gv_ai_key'); } catch (e) { /* 忽略 */ }
+    try { sessionStorage.removeItem('gv_ai_key'); } catch (e) { /* 忽略 */ }
+    if (conf.key) {
+      try {
+        if (remember) localStorage.setItem('gv_ai_key', conf.key);
+        else sessionStorage.setItem('gv_ai_key', conf.key);
+      } catch (e) { /* 隐私模式下可能写入失败 */ }
+    }
 
     localStorage.setItem('gv_ai_base', conf.base);
     localStorage.setItem('gv_ai_model', conf.model);
@@ -1299,7 +1332,7 @@
     closeSettings();
     updateModeText();
     toast(conf.key
-      ? '已保存，将调用大模型（推理' + reasoningLabel(conf.reasoning) + '）'
+      ? '已保存（' + (remember ? '记住 Key' : '仅本次会话') + '，推理' + reasoningLabel(conf.reasoning) + '）'
       : '已保存，使用本地知识库');
   }
 
