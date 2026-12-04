@@ -705,6 +705,68 @@
   var DEFAULT_MODEL = 'deepseek-flash';
   var KNOWN_MODELS = ['deepseek-flash', 'deepseek-v4-pro'];
 
+  // 各服务商的模型清单（只让用户下拉选择，不手输）
+  var PROVIDERS = [
+    {
+      key: 'deepseek',
+      name: 'DeepSeek',
+      match: /deepseek\.com/i,
+      base: 'https://api.deepseek.com',
+      models: ['deepseek-flash', 'deepseek-v4-pro']
+    },
+    {
+      key: 'siliconflow',
+      name: '硅基流动',
+      match: /siliconflow\.cn/i,
+      base: 'https://api.siliconflow.cn/v1',
+      models: [
+        'Qwen/Qwen2.5-7B-Instruct',
+        'Qwen/Qwen2.5-72B-Instruct',
+        'deepseek-ai/DeepSeek-V3',
+        'THUDM/glm-4-9b-chat'
+      ]
+    },
+    {
+      key: 'openrouter',
+      name: 'OpenRouter',
+      match: /openrouter\.ai/i,
+      base: 'https://openrouter.ai/api/v1',
+      models: [
+        'openrouter/free',
+        'google/gemma-4-26b-a4b-it:free',
+        'inclusionai/ling-3.2-flash:free',
+        'baidu/ernie-5.5-flash-preview:free'
+      ]
+    }
+  ];
+
+  function providerFor(base) {
+    var b = String(base || '');
+    for (var i = 0; i < PROVIDERS.length; i++) {
+      if (PROVIDERS[i].match.test(b)) return PROVIDERS[i];
+    }
+    return null;
+  }
+
+  // 根据接口地址填充模型下拉框；旧配置里的模型若不在列表，追加进去保证兼容
+  function fillModelSelect(base, current) {
+    var sel = settingsEl.querySelector('#ai-model');
+    if (!sel) return;
+    var p = providerFor(base);
+    var list = p ? p.models.slice() : [];
+    if (!list.length) {
+      PROVIDERS.forEach(function (x) { list = list.concat(x.models); });
+    }
+    if (current && list.indexOf(current) < 0) list.unshift(current);
+
+    sel.innerHTML = list.map(function (m) {
+      return '<option value="' + esc(m) + '">' + esc(m) + '</option>';
+    }).join('');
+
+    var want = current && list.indexOf(current) >= 0 ? current : list[0];
+    sel.value = want || '';
+  }
+
   var PRESETS = {
     deepseek: { base: 'https://api.deepseek.com', model: DEFAULT_MODEL },
     siliconflow: { base: 'https://api.siliconflow.cn/v1', model: 'Qwen/Qwen2.5-7B-Instruct' },
@@ -926,17 +988,18 @@
           '<button class="ai-preset" data-preset="openrouter" type="button">OpenRouter</button>' +
         '</div>' +
         '<div class="ai-field"><label for="ai-key">API Key</label><input id="ai-key" type="password" placeholder="sk-…（留空则只用本地知识库）"></div>' +
+        '<div class="ai-key-status" id="ai-key-status"></div>' +
         '<label class="ai-check"><input type="checkbox" id="ai-remember"> 在这台电脑上记住 Key（不勾选：关闭浏览器标签页后失效）</label>' +
         '<div class="ai-field"><label for="ai-base">接口地址</label><input id="ai-base" type="text" placeholder="https://api.deepseek.com"></div>' +
         '<div class="ai-field-row">' +
-          '<div class="ai-field"><label for="ai-model">模型名</label><input id="ai-model" type="text" list="ai-model-list" placeholder="deepseek-flash"><datalist id="ai-model-list"><option value="deepseek-flash"></option><option value="deepseek-v4-pro"></option><option value="deepseek-chat"></option></datalist></div>' +
+          '<div class="ai-field"><label for="ai-model">模型名</label><select id="ai-model"></select></div>' +
           '<div class="ai-field"><label for="ai-reasoning">推理等级</label><select id="ai-reasoning">' +
             REASONING_LEVELS.map(function (r) {
               return '<option value="' + r.v + '"' + (r.v === 'none' ? ' selected' : '') + '>' + r.label + '</option>';
             }).join('') +
           '</select></div>' +
         '</div>' +
-        '<div class="ai-hint">DeepSeek 当前可用：deepseek-flash（快）/ deepseek-v4-pro（强）。模型名填错会自动纠正并记住。</div>' +
+        '<div class="ai-hint" id="ai-model-hint">模型名从列表中选择，无需手动输入；选错会被服务商拒绝。</div>' +
         '<div class="ai-test-row">' +
           '<button class="ai-btn" id="ai-test-btn" type="button">测试连接</button>' +
           '<span class="ai-test-status" id="ai-test-status"></span>' +
@@ -982,10 +1045,14 @@
         var p = PRESETS[b.getAttribute('data-preset')];
         if (!p) return;
         settingsEl.querySelector('#ai-base').value = p.base;
-        var mi = settingsEl.querySelector('#ai-model');
-        if (!mi.value.trim()) mi.value = p.model;
-        setTestStatus('已填入 ' + b.textContent + ' 的接口地址，填入 Key 后点「测试连接」', 'ok');
+        fillModelSelect(p.base, p.model);
+        setTestStatus('已填入 ' + b.textContent + ' 的接口地址与模型，填入 Key 后点「测试连接」', 'ok');
       });
+    });
+
+    // 接口地址变化时，按服务商刷新可选模型列表
+    settingsEl.querySelector('#ai-base').addEventListener('input', function () {
+      fillModelSelect(this.value.trim(), settingsEl.querySelector('#ai-model').value);
     });
     settingsEl.addEventListener('click', function (e) {
       if (e.target === settingsEl) closeSettings();
@@ -1281,7 +1348,7 @@
     return {
       key: settingsEl.querySelector('#ai-key').value.trim(),
       base: settingsEl.querySelector('#ai-base').value.trim() || 'https://api.deepseek.com',
-      model: settingsEl.querySelector('#ai-model').value.trim() || 'deepseek-chat',
+      model: settingsEl.querySelector('#ai-model').value || DEFAULT_MODEL,
       reasoning: settingsEl.querySelector('#ai-reasoning').value || 'none'
     };
   }
@@ -1293,26 +1360,82 @@
     el.className = 'ai-test-status' + (tone ? ' ' + tone : '');
   }
 
+  // 显示 Key 当前保存位置（脱敏），避免「以为存了其实没存」
+  function updateKeyStatus() {
+    var el = settingsEl.querySelector('#ai-key-status');
+    if (!el) return;
+    var local = '', session = '';
+    try { local = localStorage.getItem('gv_ai_key') || ''; } catch (e) { /* 忽略 */ }
+    try { session = sessionStorage.getItem('gv_ai_key') || ''; } catch (e) { /* 忽略 */ }
+    var key = local || session;
+    if (!key) {
+      el.className = 'ai-key-status warn';
+      el.textContent = '当前未保存 Key：点「保存」后才会用于请求';
+      return;
+    }
+    var masked = key.length > 10 ? key.slice(0, 5) + '••••' + key.slice(-4) : '••••';
+    el.className = 'ai-key-status ok';
+    el.textContent = '已保存：' + masked + '（' + (local ? '长期保存' : '仅本次会话，关标签页失效') + '）';
+  }
+
+  function persistConf(conf, remember) {
+    // Key 只存一处：勾选「记住」用 localStorage，否则用 sessionStorage（关标签页即失效）
+    try { localStorage.removeItem('gv_ai_key'); } catch (e) { /* 忽略 */ }
+    try { sessionStorage.removeItem('gv_ai_key'); } catch (e) { /* 忽略 */ }
+    if (conf.key) {
+      try {
+        if (remember) localStorage.setItem('gv_ai_key', conf.key);
+        else sessionStorage.setItem('gv_ai_key', conf.key);
+      } catch (e) { /* 隐私模式下可能写入失败 */ }
+    }
+    localStorage.setItem('gv_ai_base', conf.base);
+    localStorage.setItem('gv_ai_model', conf.model);
+    localStorage.setItem('gv_ai_reasoning', conf.reasoning);
+    updateModeText();
+    updateKeyStatus();
+  }
+
+  // 把 HTTP 状态翻译成可操作的建议
+  function explainError(err) {
+    var m = String((err && err.message) || '');
+    if (err && err.name === 'AbortError') return '请求超时：检查网络或接口地址是否可访问';
+    if (/\b401\b/.test(m)) return '401 = Key 无效或已失效，请重新复制（不要带空格/换行）';
+    if (/\b402\b/.test(m)) return '402 = 账户余额不足，需要先充值';
+    if (/\b403\b/.test(m)) return '403 = 没有权限，确认 Key 属于该平台';
+    if (/\b400\b/.test(m)) return '400 = 参数或模型不被支持，请在上方重新选择模型';
+    if (/Failed to fetch|NetworkError/i.test(m)) return '网络请求失败：可能断网、代理拦截或跨域限制';
+    return '';
+  }
+
   function runTestConnection() {
     var conf = readFormConf();
     if (!conf.key) {
-      setTestStatus('请先填 API Key', 'err');
+      setTestStatus('请先填写 API Key', 'err');
       return;
     }
     var btn = settingsEl.querySelector('#ai-test-btn');
+    var remember = settingsEl.querySelector('#ai-remember').checked;
     btn.disabled = true;
     setTestStatus('测试中…', '');
+
     testConnection(conf).then(function (res) {
-      var extra = (res.notes && res.notes.length) ? '（' + res.notes.join('；') + '）' : '';
-      var head = '✓ 连接成功：' + String(res.text).replace(/\s+/g, ' ').slice(0, 20);
-      setTestStatus((head + extra).slice(0, 110), 'ok');
-      // 若发生过模型名自动纠正，把输入框同步成可用的模型
-      if (res.model && res.model !== settingsEl.querySelector('#ai-model').value.trim()) {
-        settingsEl.querySelector('#ai-model').value = res.model;
+      // 自动把纠正后的模型同步到下拉框
+      if (res.model) {
+        var sel = settingsEl.querySelector('#ai-model');
+        if (sel.value !== res.model && [].some.call(sel.options, function (o) { return o.value === res.model; })) {
+          sel.value = res.model;
+        }
       }
+      // 测试通过即保存，避免「填了 Key 但忘记点保存」
+      persistConf(readFormConf(), remember);
+
+      var extra = (res.notes && res.notes.length) ? '（' + res.notes.join('；') + '）' : '';
+      var head = '✓ 连接成功：' + String(res.text).replace(/\s+/g, ' ').slice(0, 16);
+      setTestStatus((head + '，已保存' + extra).slice(0, 120), 'ok');
     }).catch(function (err) {
       var msg = err && err.name === 'AbortError' ? '请求超时' : (err && err.message) || '请求失败';
-      setTestStatus('✗ ' + String(msg).slice(0, 90), 'err');
+      var hint = explainError(err);
+      setTestStatus(('✗ ' + String(msg).slice(0, 80) + (hint ? ' ｜ ' + hint : '')).slice(0, 160), 'err');
     }).finally(function () {
       btn.disabled = false;
     });
@@ -1341,6 +1464,7 @@
     if (remember) remember.checked = false;
     setTestStatus('已清除本机保存的 Key', 'ok');
     updateModeText();
+    updateKeyStatus();
     toast('已清除 Key，当前只用本地知识库');
   }
 
@@ -1352,11 +1476,14 @@
     settingsEl.querySelector('#ai-key').value = conf.key;
     settingsEl.querySelector('#ai-remember').checked = remembered;
     settingsEl.querySelector('#ai-base').value = localStorage.getItem('gv_ai_base') || '';
-    settingsEl.querySelector('#ai-model').value = localStorage.getItem('gv_ai_model') || '';
-    settingsEl.querySelector('#ai-reasoning').value = conf.reasoning;
     settingsEl.querySelector('#ai-base').placeholder = 'https://api.deepseek.com';
-    settingsEl.querySelector('#ai-model').placeholder = DEFAULT_MODEL;
+    settingsEl.querySelector('#ai-reasoning').value = conf.reasoning;
+
+    // 按当前接口地址填充模型下拉框，并选中已保存的模型
+    fillModelSelect(localStorage.getItem('gv_ai_base') || 'https://api.deepseek.com', conf.model);
+
     setTestStatus('', '');
+    updateKeyStatus();
     settingsEl.classList.add('open');
   }
 
@@ -1368,22 +1495,8 @@
     var conf = readFormConf();
     var remember = settingsEl.querySelector('#ai-remember').checked;
 
-    // Key 只存一处：勾选「记住」用 localStorage，否则用 sessionStorage（关标签页即失效）
-    try { localStorage.removeItem('gv_ai_key'); } catch (e) { /* 忽略 */ }
-    try { sessionStorage.removeItem('gv_ai_key'); } catch (e) { /* 忽略 */ }
-    if (conf.key) {
-      try {
-        if (remember) localStorage.setItem('gv_ai_key', conf.key);
-        else sessionStorage.setItem('gv_ai_key', conf.key);
-      } catch (e) { /* 隐私模式下可能写入失败 */ }
-    }
-
-    localStorage.setItem('gv_ai_base', conf.base);
-    localStorage.setItem('gv_ai_model', conf.model);
-    localStorage.setItem('gv_ai_reasoning', conf.reasoning);
-
+    persistConf(conf, remember);
     closeSettings();
-    updateModeText();
     toast(conf.key
       ? '已保存（' + (remember ? '记住 Key' : '仅本次会话') + '，推理' + reasoningLabel(conf.reasoning) + '）'
       : '已保存，使用本地知识库');

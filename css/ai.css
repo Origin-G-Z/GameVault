@@ -639,6 +639,15 @@
   color: var(--muted);
 }
 
+.ai-key-status {
+  margin: -6px 0 10px;
+  font-size: 10.5px;
+  line-height: 1.5;
+}
+
+.ai-key-status.ok { color: #10b981; }
+.ai-key-status.warn { color: #b45309; }
+
 .ai-warn {
   margin: 10px 0 0;
   padding: 9px 11px;
