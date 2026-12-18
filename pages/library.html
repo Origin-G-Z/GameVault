@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <link rel="icon" href="../image/vault.svg" type="image/svg+xml">
+
+  <title>游戏库 | GameVault</title>
+
+  <!-- ================= SEO 基础信息 ================= -->
+  <meta name="description" content="GameVault 是一个纯前端的个人游戏鉴赏库，收录 31 款游戏，包含简单评测长文、平台与类型多维筛选、关键词搜索与收藏功能。">
+  <meta name="keywords" content="GameVault,游戏鉴赏,游戏评测,游戏库,单机游戏,FPS,模拟经营,竞速,Web前端">
+  <meta name="author" content="高梓源">
+
+  <!-- ================= 社交分享卡片（OG / Twitter） ================= -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="GameVault">
+  <meta property="og:title" content="GameVault 游戏鉴赏库">
+  <meta property="og:description" content="记录我的游玩足迹，分享游戏体验。收录 31 款游戏的简单评测。">
+  <meta property="og:image" content="../image/hero-bg.jpg">
+  <meta property="og:locale" content="zh_CN">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="GameVault 游戏鉴赏库">
+  <meta name="twitter:description" content="记录我的游玩足迹，分享游戏体验。">
+  <meta name="twitter:image" content="../image/hero-bg.jpg">
+
+  <script src="../js/motion.js"></script>
+  <script src="../js/theme.js"></script>
+  <link rel="stylesheet" href="../css/style.css">
+  <link rel="stylesheet" href="../css/common.css">
+  <link rel="stylesheet" href="../css/library.css">
+  <link rel="stylesheet" href="../css/ai.css">
+  <link rel="stylesheet" href="../css/motion.css">
+  <link rel="stylesheet" href="../css/terminal.css">
+</head>
+
+<body id="top" class="page-library">
+  <header class="site-header">
+    <div class="header-inner frame">
+      <a class="brand" href="../index.html">GameVault</a>
+      <nav class="site-nav" id="site-nav" aria-label="主导航">
+        <a href="../index.html">首页</a>
+        <a href="./library.html" aria-current="page">游戏库</a>
+        <a href="./stats.html" data-page="stats">数据看板</a>
+      </nav>
+      <div class="header-right">
+        <button type="button" class="search-toggle header-icon" aria-label="搜索游戏" aria-controls="header-search" aria-expanded="false" title="搜索游戏 (/)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10.6" cy="10.6" r="7.5"/><path d="m16 16 5.2 5.2"/></svg>
+        </button>
+        <form class="header-search" id="header-search" action="./library.html" method="get" role="search" hidden>
+          <input type="search" id="header-search-input" name="q" placeholder="搜索游戏名称" autocomplete="off" aria-label="在游戏库中搜索">
+          <button type="submit" class="header-icon" aria-label="查看搜索结果">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 12h17m-7-7 7 7-7 7"/></svg>
+          </button>
+        </form>
+        <div class="theme-picker" id="theme-picker"></div>
+        <a class="header-github"
+           href="https://github.com/Origin-G-Z/GameVault"
+           target="_blank"
+           rel="noopener noreferrer"
+           title="查看 GitHub 仓库"
+           aria-label="GitHub 仓库">
+          <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+            <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/>
+          </svg>
+        </a>
+        <button type="button" class="menu-toggle header-icon" aria-label="主菜单" aria-controls="site-nav" aria-expanded="false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M2 5h20M2 12h20M2 19h20"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="summary" aria-label="个人游戏档案">
+      <div class="library-heading frame">
+        <h1><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M2 4h6v16H2zM11 4h3v16h-3zM16 5l3-1 3 15-3 1Z"/></svg>游戏库</h1>
+        <div class="stats-board">
+          <div class="stat-item">
+            <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M10 8c-4 0-5.5 2-6.5 7L2 22c-.6 3.5 2.4 5.3 5.2 3.1l4.3-4.1h9l4.3 4.1c2.8 2.2 5.8.4 5.2-3.1l-1.5-7C27.5 10 26 8 22 8H10Z"/><path d="M7.5 14.5h6M10.5 11.5v6M20 15.6h.1M24 13h.1" stroke-linecap="round"/></svg>
+            <div><span class="stat-num" id="board-games"></span><span class="stat-label">收录游戏</span></div>
+          </div>
+          <div class="stat-item">
+            <svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="12"/><path d="M16 8v9l6 3"/></svg>
+            <div><span class="stat-num" id="board-hours"></span><span class="stat-label">游玩时长</span></div>
+          </div>
+          <div class="stat-item">
+            <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 27 5 16C-1 9 8 0 15 7l1 1 1-1C24 0 33 9 27 16Z"/></svg>
+            <div><span class="stat-num" id="board-fav-count"></span><span class="stat-label">我喜欢的</span></div>
+          </div>
+          <a class="stats-entry" href="./stats.html" data-page="stats" aria-label="查看数据看板">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18M8 16v-5m5 5V4m5 12V8"/></svg>
+            <span><span class="stats-verb">查看</span>数据看板</span>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M6 5h13v13"/></svg>
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <section id="content-section" aria-label="游戏库">
+      <div id="app" class="frame"></div>
+    </section>
+
+    <!-- 右下角悬浮操作区 -->
+    <div class="fab-stack">
+      <!-- 随机抽一款游戏 -->
+      <button id="lucky-btn" class="fab fab-lucky visible" aria-label="随机推荐一款游戏" title="随机玩一款">
+        <!-- 骰子：随机的隐喻 -->
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="3.5" y="3.5" width="17" height="17" rx="4.5" />
+          <circle cx="8.4" cy="8.4" r="1.15" fill="currentColor" stroke="none" />
+          <circle cx="15.6" cy="8.4" r="1.15" fill="currentColor" stroke="none" />
+          <circle cx="12" cy="12" r="1.15" fill="currentColor" stroke="none" />
+          <circle cx="8.4" cy="15.6" r="1.15" fill="currentColor" stroke="none" />
+          <circle cx="15.6" cy="15.6" r="1.15" fill="currentColor" stroke="none" />
+        </svg>
+        <span class="fab-tip">今天玩什么</span>
+      </button>
+
+      <!-- 返回游戏列表 -->
+      <button id="explore-btn" class="explore-fab fab" aria-label="返回游戏列表">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"
+          stroke-linejoin="round">
+          <!-- 向上箭头 -->
+          <path d="M12 19V5M5 12l7-7 7 7" />
+        </svg>
+      </button>
+    </div>
+  </main>
+
+  <!-- ================= 页面底部版权页脚 ================= -->
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <!-- 左上角品牌区 -->
+      <div class="footer-brand">
+        <span class="footer-logo">GameVault</span>
+        <p class="footer-slogan">记录我的游玩足迹，分享深度体验。</p>
+      </div>
+
+      <!-- 中间：各大游戏平台官网 -->
+      <nav class="footer-platforms" aria-label="游戏平台官网">
+        <span class="footer-col-title">游戏平台</span>
+        <div class="fp-links">
+          <a class="fp-link" href="https://store.steampowered.com/" target="_blank" rel="noopener noreferrer" title="Steam 商店（PC）">Steam</a>
+          <a class="fp-link" href="https://store.epicgames.com/" target="_blank" rel="noopener noreferrer" title="Epic Games Store（PC）">Epic</a>
+          <a class="fp-link" href="https://www.playstation.com/" target="_blank" rel="noopener noreferrer" title="PlayStation 官网（PS5）">PlayStation</a>
+          <a class="fp-link" href="https://www.xbox.com/" target="_blank" rel="noopener noreferrer" title="Xbox 官网（Xbox）">Xbox</a>
+          <a class="fp-link" href="https://www.nintendo.com/" target="_blank" rel="noopener noreferrer" title="Nintendo 官网（Switch / NS2）">Nintendo</a>
+          <a class="fp-link" href="https://www.gog.com/" target="_blank" rel="noopener noreferrer" title="GOG 商店（PC）">GOG</a>
+        </div>
+      </nav>
+
+      <!-- 右侧：返回顶部 + 技术栈 + 版权，垂直排列 -->
+      <div class="footer-right">
+        <nav class="footer-links">
+          <a href="#top" class="footer-link" id="footer-top-link">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 19V5M5 12l7-7 7 7" />
+            </svg>
+            返回顶部
+          </a>
+          <a href="./stats.html" data-page="stats" class="footer-link">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4 20V10M10 20V4M16 20v-7M22 20H2" />
+            </svg>
+            数据看板
+          </a>
+        </nav>
+
+        <p class="footer-tech">
+          技术栈：<span>HTML5</span><span>CSS3</span><span>原生 JavaScript</span>
+        </p>
+
+        <p class="footer-badge">
+          <span class="badge-ver">v5.6.0</span>
+          <span class="badge-sep">·</span>
+          <span>纯静态</span>
+          <span class="badge-sep">·</span>
+          <span>零依赖</span>
+        </p>
+
+        <p class="footer-copy">© 2026 GameVault · 保留所有权利</p>
+      </div>
+    </div>
+  </footer>
+
+  <!-- ================= 脚本引入区 ================= -->
+
+  <script src="../js/registry.js"></script>
+
+  <script src="../js/header.js"></script>
+  <script src="../js/terminal.js"></script>
+  <script src="../js/library.js"></script>
+  <script src="../js/ai.js"></script>
+</body>
+
+</html>

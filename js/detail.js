@@ -33,14 +33,17 @@ function init() {
   // 3. 获取当前收藏状态
   const isFav = GV_FAVORITES.read().includes(id);
 
+  const fromFeature = params.get('from') === 'featured';
+  const back = fromFeature ? '../index.html?featured=' + encodeURIComponent(id) + '#featured' : GV_LINKS.library;
+
   // 4. 渲染页面结构
   appEl.innerHTML = `
     <div class="detail-top-bar">
-      <a href="../index.html#content-section" class="back-btn">
+      <a href="${escapeHtml(back)}" class="back-btn">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
           <path d="M19 12H5M12 19l-7-7 7-7"/>
         </svg>
-        返回游戏库
+        ${fromFeature ? '返回精选评测' : '返回游戏库'}
       </a>
       <span class="file-number" lang="en">ARCHIVE / ${String(GAMES.indexOf(meta) + 1).padStart(3, '0')}</span>
       <button type="button" id="detail-fav-btn" class="detail-fav-btn ${isFav ? 'is-fav' : ''}" aria-pressed="${isFav}">
@@ -62,17 +65,11 @@ function init() {
     favBtn.querySelector('span').textContent = on ? '已加入喜欢' : '加入喜欢';
   }
   favBtn.addEventListener('click', () => {
-    const favorites = GV_FAVORITES.read();
-    const index = favorites.indexOf(id);
-    if (index > -1) favorites.splice(index, 1);
-    else favorites.push(id);
-    GV_FAVORITES.save(favorites);
-    updateFavorite(index === -1);
-    GV_MOTION.favorite(favBtn, index === -1);
+    const liked = GV_FAVORITES.toggle(id).includes(id);
+    updateFavorite(liked);
+    GV_MOTION.favorite(favBtn, liked);
   });
-  window.addEventListener('pageshow', event => {
-    if (event.persisted) updateFavorite(GV_FAVORITES.read().includes(id));
-  });
+  GV_FAVORITES.watch(favorites => updateFavorite(favorites.includes(id)));
 
   // 6. 记录到「最近浏览」
   recordRecentView(id);
@@ -90,7 +87,7 @@ function init() {
 }
 
 // ================= 最近浏览 =================
-// 与首页共用 gv_recent：最近看过的排在最前，最多保留 5 条
+// 与游戏库共用 gv_recent：最近看过的排在最前，最多保留 5 条
 function recordRecentView(id) {
   try {
     var list = JSON.parse(localStorage.getItem('gv_recent') || '[]');
@@ -116,7 +113,7 @@ function renderDetailNav(id) {
   var next = idx < GAMES.length - 1 ? GAMES[idx + 1] : null;
 
   var prevHtml = prev
-    ? `<a class="dv-link prev" href="detail.html?id=${prev.id}">
+    ? `<a class="dv-link prev" href="${escapeHtml(GV_LINKS.review(prev.id))}">
          <img class="dv-cover" src="${coverSrc(prev.cover)}" alt="" loading="lazy">
          <span class="dv-text">
            <span class="dv-dir">← 上一款</span>
@@ -126,7 +123,7 @@ function renderDetailNav(id) {
     : '<span class="dv-link is-empty"></span>';
 
   var nextHtml = next
-    ? `<a class="dv-link next" href="detail.html?id=${next.id}">
+    ? `<a class="dv-link next" href="${escapeHtml(GV_LINKS.review(next.id))}">
          <img class="dv-cover" src="${coverSrc(next.cover)}" alt="" loading="lazy">
          <span class="dv-text">
            <span class="dv-dir">下一款 →</span>
@@ -158,7 +155,7 @@ function renderRelated(id) {
 
   var items = related.map(function (g) {
     return `
-      <a class="related-card" href="detail.html?id=${g.id}">
+      <a class="related-card" href="${escapeHtml(GV_LINKS.review(g.id))}">
         <img src="${coverSrc(g.cover)}" alt="" loading="lazy">
         <div class="related-info">
           <span class="related-name">${escapeHtml(g.title)}</span>

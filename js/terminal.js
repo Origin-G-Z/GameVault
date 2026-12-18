@@ -1,10 +1,12 @@
-// 自绘导航图标在首页、游戏评测和看板复用。
+// 一级页面导航指向首页的三个大场景，转盘在所有页面都能进入游戏库。
 (() => {
   'use strict';
   const icons = {
     home: '<path d="M3 10 12 3l9 7v10H3Z"/><path d="M10 20v-6h4v6"/>',
     library: '<path d="M2 4h6v16H2zM11 4h3v16h-3zM16 5l3-1 3 15-3 1Z"/>',
     stats: '<path d="M3 2v19h19M8 16V9m5 7V3m5 13V7"/>',
+    featured: '<path d="m12 2 3 6.7 7 .9-5.2 5 .9 7-5.7-3.5-5.9 3.5.9-7-5-5 7-.9Z"/>',
+    journey: '<path d="m2 6 7-3 6 3 7-3v15l-7 3-6-3-7 3ZM9 3v15m6-12v15"/>',
     search: '<circle cx="10.5" cy="10.5" r="7.4"/><path d="m16 16 5.5 5.5"/>',
     fav: '<path d="M12 21 3.8 12.9C-1 7.5 5.4 1 10.9 5.6L12 6.7l1.1-1.1C18.6 1 25 7.5 20.2 12.9Z"/>',
     lucky: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M7 7h.5m9 0h.5M12 12h.5M7 17h.5m9 0h.5"/>',
@@ -14,20 +16,21 @@
   const icon = name => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2.2" aria-hidden="true">${icons[name]}</svg>`;
   const nav = document.querySelector('.site-nav');
   const links = [...nav.querySelectorAll('a')];
-  links.forEach((link,index) => link.insertAdjacentHTML('afterbegin', icon(['home','library','stats'][index])));
+  links.forEach((link,index) => link.insertAdjacentHTML('afterbegin', icon(link.dataset.icon || ['home','library','stats'][index])));
   nav.insertAdjacentHTML('afterbegin', `<button type="button" class="dial-toggle" aria-haspopup="dialog" aria-label="栏目导航">${icon('compass')}导航</button>`);
 
   const home = document.body.classList.contains('page-home');
+  const library = document.body.classList.contains('page-library');
   const base = home ? './' : '../';
   const opener = nav.querySelector('.dial-toggle');
   const signal = () => document.dispatchEvent(new Event('gv-overlay'));
   const number = i => String(i + 1).padStart(2, '0');
   const actions = [
     { icon: 'home', label: '首页', href: links[0].getAttribute('href') },
-    { icon: 'library', label: '游戏库', href: links[1].getAttribute('href') },
-    { icon: 'fav', label: '我喜欢的', href: base + 'index.html?tab=fav#content-section' },
-    { icon: 'stats', label: '数据看板', href: links[2].getAttribute('href') },
-    { icon: 'lucky', label: '随机推荐', run: () => home ? document.getElementById('hero-lucky').click() : draw(GAMES) },
+    { icon: 'library', label: '游戏库', href: base + 'pages/library.html' },
+    { icon: 'fav', label: '我喜欢的', href: base + 'pages/library.html?tab=fav' },
+    { icon: 'stats', label: '数据看板', get href() { return GV_LINKS.stats; } },
+    { icon: 'lucky', label: '随机推荐', run: () => library ? browsePosters() : random() },
     { icon: 'search', label: '搜索游戏', run: () => document.querySelector('.search-toggle').click() }
   ];
 
@@ -158,8 +161,15 @@
       const slot = (Math.round(Math.atan2(x,-y) * 3 / Math.PI) + 6) % 6;
       if (slot !== active) select(slot,true);
     });
-    wheel.addEventListener('pointercancel', () => { drag = null; });
+    wheel.addEventListener('pointercancel', () => { drag = null; dragged = true; });
     wheel.addEventListener('pointerup', () => { drag = null; });
+    // 拖动后再次轻触中心，部分触屏浏览器会吞掉合成的 click。
+    // 仅确认单指轻触，并取消随后可能生成的点击，避免重复进入。
+    wheel.querySelector('.dial-map').addEventListener('touchend', event => {
+      if (dragged || event.touches.length || event.changedTouches.length !== 1 || !event.cancelable) return;
+      event.preventDefault();
+      items[active].click();
+    }, { passive: false });
     wheel.addEventListener('dragstart', event => event.preventDefault());
     wheel.addEventListener('pointerover', event => { if (!dragged || !drag) pointAtOption(event); });
     wheel.addEventListener('focusin', pointAtOption);
@@ -192,8 +202,11 @@
       select(active + Math.sign(event.deltaY), true);
     }, {passive:true});
     return () => {
-      const i = links.findIndex(link => link.hasAttribute('aria-current'));
-      const inFavorites = home && i === 1 && document.querySelector('[data-tab="fav"].active');
+      items.forEach((item, index) => {
+        if (actions[index].href) item.href = actions[index].href;
+      });
+      const i = home ? 0 : links.findIndex(link => link.hasAttribute('aria-current'));
+      const inFavorites = library && i === 1 && document.querySelector('[data-tab="fav"].active');
       select(inFavorites ? 2 : i === 2 ? 3 : Math.max(i, 0));
       dialog.showModal();
       items[active].focus({preventScroll:true});
@@ -286,7 +299,7 @@
       copy.querySelector('.draw-data span').textContent = game.hours + ' 小时';
       copy.querySelector('.draw-data span:last-child').textContent = game.genres.slice(0, 3).join(' · ');
       copy.querySelector('p').textContent = game.desc;
-      dialog.querySelector('.draw-read').href = base + 'pages/detail.html?id=' + encodeURIComponent(game.id);
+      dialog.querySelector('.draw-read').href = GV_LINKS.review(game.id);
       serial.innerHTML = `<b>${number(position)}</b> / ${String(pack.length).padStart(2, '0')}`;
       const meter = dialog.querySelector('.draw-track i');
       meter.style.transform = `scaleX(${(position + 1) / pack.length})`;
@@ -402,5 +415,9 @@
     signal();
   }
 
-  window.GV_TERMINAL = {draw};
+  function random() {
+    draw(GAMES, id => { location.href = base + 'pages/library.html?pick=' + encodeURIComponent(id); });
+  }
+
+  window.GV_TERMINAL = { draw, random };
 })();

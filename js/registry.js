@@ -11,7 +11,7 @@ window.registerGame = function(gameData) {
 // 兼容报错中全小写的调用方式
 window.registergame = window.registerGame;
 
-// 首页、详情和离线问答共用收藏状态。部分本地文件预览环境禁止访问存储，
+// 首页、游戏库、详情和离线问答共用收藏状态。部分本地文件预览环境禁止访问存储，
 // 此时在当前页面保留更改，避免收藏读取失败导致整页无法渲染。
 window.GV_FAVORITES = (() => {
   const key = 'gv_favorites';
@@ -32,7 +32,21 @@ window.GV_FAVORITES = (() => {
     } catch { /* 浏览器禁止存储或旧记录无法解析时，使用预设收藏。 */ }
     return defaults;
   }
-  return { read, save };
+
+  // 每次点击从最新集合切换，避免另一个标签页刚收藏的游戏被旧列表覆盖。
+  function toggle(id) {
+    const ids = read();
+    const next = ids.includes(id) ? ids.filter(item => item !== id) : [...ids, id];
+    save(next);
+    return next;
+  }
+  function watch(refresh) {
+    window.addEventListener('pageshow', event => { if (event.persisted) refresh(read()); });
+    window.addEventListener('storage', event => {
+      if (event.key === key || !event.key) refresh(read());
+    });
+  }
+  return { read, save, toggle, watch };
 })();
 
 // 挂载到 window，以便 detail.js 可以直接访问

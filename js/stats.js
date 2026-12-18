@@ -97,7 +97,7 @@
     var w = pct(num(g.hours), maxHours);
     return `<li class="bar-row">
         <span class="bar-rank">${String(i + 1).padStart(2, '0')}</span>
-        <a class="bar-name" href="detail.html?id=${g.id}" title="${escapeHtml(g.title)}">
+        <a class="bar-name" href="${escapeHtml(GV_LINKS.review(g.id))}" title="${escapeHtml(g.title)}">
           <img src=".${g.cover}" alt=""><span>${escapeHtml(g.title)}</span>
         </a>
         <span class="bar-track"><span class="bar-fill" data-w="${w.toFixed(2)}" style="width:${w.toFixed(2)}%"></span></span>
@@ -129,7 +129,7 @@
   var platformsHtml = platformList.map(function (p) {
     var w = pct(p.count, PLATFORM_TOTAL);
     return `<li>
-        <a class="platform-name" href="../index.html?platform=${encodeURIComponent(p.name)}#content-section">${escapeHtml(p.name)}</a>
+        <a class="platform-name" href="./library.html?platform=${encodeURIComponent(p.name)}">${escapeHtml(p.name)}</a>
         <span class="bar-track"><span class="bar-fill" data-w="${w.toFixed(2)}" style="width:${w.toFixed(2)}%"></span></span>
         <b>${p.count} 款</b>
         <span class="platform-percent">${w.toFixed(0)}%</span>
@@ -140,7 +140,7 @@
   var ratingHtml = topRating.map(function (g, i) {
     return `<li class="rating-row">
         <span class="rating-rank">${String(i + 1).padStart(2, '0')}</span>
-        <a class="rating-name" href="detail.html?id=${g.id}" title="${escapeHtml(g.title)}">${escapeHtml(g.title)}</a>
+        <a class="rating-name" href="${escapeHtml(GV_LINKS.review(g.id))}" title="${escapeHtml(g.title)}">${escapeHtml(g.title)}</a>
         <span class="rating-score">★ ${num(g.rating).toFixed(1)}</span>
         <span class="rating-hours">${fmtHours(num(g.hours))} h</span>
       </li>`;
@@ -239,7 +239,7 @@
       center.removeAttribute('aria-label');
     } else {
       const genre = donutData[pinned].name;
-      center.href = '../index.html?genre=' + encodeURIComponent(genre) + '#content-section';
+      center.href = './library.html?genre=' + encodeURIComponent(genre);
       center.setAttribute('aria-label', donutData[pinned].count + ' ' + genre + '，查看对应游戏');
     }
     select(pinned);

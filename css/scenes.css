@@ -168,6 +168,7 @@
 .hero-inner { position: relative; display: flex; align-items: center; height: 100%; pointer-events: none; }
 .hero-content { margin-top: -2.5%; }
 .hero-title {
+  width: max-content;
   margin: 0 0 .16em -.033em;
   font: 860 clamp(70px, 8.1vw, 158px)/.94 var(--display);
   letter-spacing: -.044em;
@@ -198,7 +199,7 @@
   padding-left: clamp(14px, 1.28vw, 24px);
 }
 .hero-actions { display: flex; gap: 14px; margin-top: clamp(40px, 6.6svh, 88px); pointer-events: auto; width: max-content; }
-.hero-actions button {
+.hero-actions :is(a,button) {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -211,15 +212,15 @@
   animation: lift .68s .2s var(--ease) backwards;
 }
 .hero-actions svg { width: 1.3em; height: 1.3em; transition: transform .42s var(--ease); }
-.scroll-hint {
+.library-entry {
   position: relative;
   padding-inline: 1.4em;
   background: var(--accent);
   clip-path: polygon(0 0,100% 0,100% 72%,calc(100% - 16px) 100%,0 100%);
 }
-.scroll-hint:focus-visible { outline-offset: -5px; }
+.library-entry:focus-visible { outline-offset: -5px; }
 .action-arrow { margin-left: 1.25em; }
-.scroll-hint::after {
+.library-entry::after {
   content: "";
   position: absolute;
   inset: 0 0 0 70%;
@@ -232,10 +233,10 @@
   padding-inline: 1.36em;
   animation-delay: .265s;
 }
-.hero-actions button:hover { background: var(--ink); color: var(--accent); }
-.hero-actions button:active { transform: translateY(2px) scale(.975); }
-.scroll-hint:hover .action-arrow { transform: translateX(4px); }
-.scroll-hint:hover svg:first-child path + path { stroke: var(--ink); }
+.hero-actions :is(a,button):hover { background: var(--ink); color: var(--accent); }
+.hero-actions :is(a,button):active { transform: translateY(2px) scale(.975); }
+.library-entry:hover .action-arrow { transform: translateX(4px); }
+.library-entry:hover svg:first-child path + path { stroke: var(--ink); }
 .random-pick:hover svg { transform: rotate(68deg); }
 .record-plot { position: absolute; bottom: 6%; width: min(20vw, 308px); pointer-events: auto; }
 .record-plot svg { width: 100%; opacity: .8; overflow: visible; }
@@ -387,7 +388,7 @@
   .hero-ident { font-size: 19px; }
   .hero-ident span + span { font-size: 10px; }
   .hero-actions { margin-top: 4.4vw; gap: 10px; }
-  .hero-actions button { min-height: 50px; font-size: 14px; gap: 8px; padding-inline: 1.1em; }
+  .hero-actions :is(a,button) { min-height: 50px; font-size: 14px; gap: 8px; padding-inline: 1.1em; }
   .action-arrow { margin-left: .65em; }
   .scene-route { width: 58%; }
   .scene-route button { font-size: 13px; }
@@ -426,8 +427,8 @@
   .hero-ident { gap: 10px; font-size: clamp(16px,3.7vw,19px); }
   .hero-ident span + span { display: inline; padding-left: 10px; font-size: 10px; letter-spacing: .06em; }
   .hero-actions { margin-top: clamp(22px,5.7vw,32px); width: 100%; }
-  .hero-actions button { min-height: 46px; gap: 9px; padding-inline: 9px; }
-  .scroll-hint { flex: 1.31; }
+  .hero-actions :is(a,button) { min-height: 46px; gap: 9px; padding-inline: 9px; }
+  .library-entry { flex: 1.31; }
   .random-pick { flex: 1; }
   .scene-pager { gap: 4px; position: absolute; right: max(0px, (100% - 510px) / 2); bottom: calc(var(--console) + var(--info-h) / 2 + 36px); }
   .scene-pager button { width: 34px; height: 36px; background: transparent; border: 1px solid #16181c33; }
@@ -440,6 +441,6 @@
 @media (max-width: 360px) {
   .scene-pager { gap: 2px; }
   .scene-pager button { width: 28px; }
-  .hero-actions button { gap: 6px; font-size: 13px; }
+  .hero-actions :is(a,button) { gap: 6px; font-size: 13px; }
   .hero-ident span + span { font-size: 9px; }
 }

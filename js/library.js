@@ -1,3 +1,4 @@
+// 游戏库的筛选、排序和卡片交互。
 const appEl = document.getElementById('app');
 const heartIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" aria-hidden="true"><path d="M12 21 3.8 12.9C-1 7.5 5.4 1 10.9 5.6L12 6.7l1.1-1.1C18.6 1 25 7.5 20.2 12.9Z"/></svg>';
 const clockIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></svg>';
@@ -31,7 +32,7 @@ function readUrlState() {
   activeSort = ['hours', 'rating', 'title'].indexOf(sort) > -1 ? sort : 'default';
 }
 
-function syncUrlState() {
+function libraryParams() {
   const p = new URLSearchParams();
   if (searchQuery) p.set('q', searchQuery);
   if (activePlatform !== '全部') p.set('platform', activePlatform);
@@ -39,7 +40,11 @@ function syncUrlState() {
   if (activeTab === 'fav') p.set('tab', 'fav');
   if (activeSort !== 'default') p.set('sort', activeSort);
 
-  const qs = p.toString();
+  return p;
+}
+
+function syncUrlState() {
+  const qs = libraryParams().toString();
   try {
     history.replaceState(null, '', window.location.pathname + (qs ? '?' + qs : ''));
   } catch (e) {
@@ -112,8 +117,8 @@ function renderRecentStrip() {
   const items = ids.map(function (id) {
     const g = GAMES.filter(function (x) { return x.id === id; })[0];
     return `
-      <a class="recent-item" href="./pages/detail.html?id=${g.id}" title="${escapeHtml(g.title)}">
-        <img src="${g.cover}" alt="" loading="lazy">
+      <a class="recent-item" data-id="${g.id}" href="${escapeHtml(GV_LINKS.review(g.id))}" title="${escapeHtml(g.title)}">
+        <img src=".${g.cover}" alt="" loading="lazy">
         <span class="recent-name">${escapeHtml(g.title)}</span>
       </a>`;
   }).join('');
@@ -201,7 +206,7 @@ function renderHeaderControls() {
         </div>
       </div>
       <div class="view-switch" role="group" aria-label="游戏库工具">
-        <button type="button" class="toolbar-lucky" title="随机推荐" aria-label="随机推荐游戏">${document.querySelector('#hero-lucky svg').outerHTML}</button>
+        <button type="button" class="toolbar-lucky" title="随机推荐" aria-label="随机推荐游戏">${document.querySelector('#lucky-btn svg').outerHTML}</button>
         <button type="button" data-view="grid" aria-label="网格视图" title="网格视图" aria-pressed="${viewMode === 'grid'}">
           <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 3h8v8H3zM13 3h8v8h-8zM3 13h8v8H3zM13 13h8v8h-8z"/></svg>
         </button>
@@ -364,7 +369,7 @@ function resetAllFilters() {
 
 // 掷骰子：点击时让按钮上的骰子转一圈，强化"抽一次"的反馈
 function spinDice() {
-  const trigger = document.activeElement?.closest('#hero-lucky, #lucky-btn, .toolbar-lucky');
+  const trigger = document.activeElement?.closest('#lucky-btn, .toolbar-lucky');
   const icon = (trigger || document.getElementById('lucky-btn')).querySelector('svg');
   if (!icon || typeof icon.animate !== 'function') return;
 
@@ -414,7 +419,7 @@ let luckyTimer = null;
 // 让指定卡片上下跳动：只添加一个高亮 class，位移交给 Web Animations API
 // 这样做的好处是完全不触碰 CSS 的 animation 属性，
 // 不会顶掉卡片自身的入场动画，也就不会出现"消失再重新加载"的闪烁。
-function animateLuckyCard(card) {
+function animateLuckyCard(card, instant = false) {
   if (!card) return;
 
   // 清理上一轮
@@ -434,7 +439,7 @@ function animateLuckyCard(card) {
   const bottomLimit = window.innerHeight - 20;
   if (rect.top < topLimit || rect.bottom > bottomLimit) {
     const y = window.scrollY + rect.top - Math.max(topLimit + 12, (window.innerHeight + topLimit - rect.height) / 2);
-    window.scrollTo({ top: y, behavior: GV_MOTION.reduce ? 'instant' : 'smooth' });
+    window.scrollTo({ top: y, behavior: instant || GV_MOTION.reduce ? 'instant' : 'smooth' });
   }
 
   card.classList.add('lucky-bounce');
@@ -512,6 +517,7 @@ function settleCards(grid, before, mode) {
 }
 
 function renderCards(mode = 'update') {
+  GV_LINKS.update(libraryParams());
   const grid = document.getElementById('game-grid');
   if (!grid) return;
   coverObserver?.disconnect();
@@ -542,11 +548,11 @@ function renderCards(mode = 'update') {
       <article class="game-card" data-game="${g.id}">
         <div class="card-cover">
           <div class="skeleton"></div>
-          <img ${index < 9 ? `src="${g.cover}"` : ''} alt="" class="cover-img is-loading" data-src="${g.cover}">
+          <img ${index < 9 ? `src=".${g.cover}"` : ''} alt="" class="cover-img is-loading" data-src=".${g.cover}">
         </div>
         <div class="card-content">
           <div class="card-heading">
-            <h2 class="card-title"><a class="card-link" href="./pages/detail.html?id=${g.id}">${highlightMatch(g.title, searchQuery)}</a></h2>
+            <h2 class="card-title"><a class="card-link" href="${escapeHtml(GV_LINKS.review(g.id))}">${highlightMatch(g.title, searchQuery)}</a></h2>
             <div class="card-en" lang="en">${escapeHtml(g.en)}</div>
           </div>
           <div class="card-meta">
@@ -906,11 +912,7 @@ function clearOneCondition(kind) {
 
 // 收藏 / 取消收藏
 function toggleFavorite(id) {
-  const index = favorites.indexOf(id);
-  if (index > -1) favorites.splice(index, 1);
-  else favorites.push(id);
-
-  GV_FAVORITES.save(favorites);
+  favorites = GV_FAVORITES.toggle(id);
 
   const fc = document.getElementById('fav-count');
   const bc = document.getElementById('board-fav-count');
@@ -1063,27 +1065,24 @@ function browsePosters(startId) {
   if (!appEl.querySelector('.game-card')) resetAllFilters();
   const catalog = new Map(GAMES.map(game => [game.id, game]));
   const games = [...appEl.querySelectorAll('.game-card')].map(card => catalog.get(card.dataset.game));
-  GV_TERMINAL.draw(games, id => {
-    // 浏览器返回时，收藏和最近浏览可能已经导致列表重绘。
-    const chosen = appEl.querySelector(`.game-card[data-game="${CSS.escape(id)}"]`);
-    if (!chosen) { scrollToGames(); return; }
-    chosen.querySelector('.card-link').focus({preventScroll:true});
-    animateLuckyCard(chosen);
-  }, startId);
+  GV_TERMINAL.draw(games, locateGame, startId);
+}
+
+
+function locateGame(id, instant = false) {
+  const chosen = [...appEl.querySelectorAll('.game-card')].find(card => card.dataset.game === id);
+  if (!chosen) { scrollToGames(); return; }
+  chosen.querySelector('.card-link').focus({ preventScroll: true });
+  animateLuckyCard(chosen, instant);
 }
 
 function initScrollEffects() {
-  const lucky = document.getElementById('lucky-btn');
   const explore = document.getElementById('explore-btn');
-  const random = document.getElementById('hero-lucky');
   function exploreLibrary(event) {
     scrollToGames();
     if (event.detail === 0) appEl.querySelector('.tab-btn.active').focus({ preventScroll: true });
   }
-  document.getElementById('scroll-down-btn').addEventListener('click', exploreLibrary);
   explore.addEventListener('click', exploreLibrary);
-
-  random.addEventListener('click', () => { spinDice(); browsePosters(); });
 
   let pending = false;
   let previousY = window.scrollY;
@@ -1092,7 +1091,6 @@ function initScrollEffects() {
     const distance = y - getContentStartY();
     const panel = document.querySelector('.filter-wrapper');
     explore.classList.toggle('visible', distance > 100);
-    lucky.classList.toggle('visible', random.getBoundingClientRect().bottom < 60);
     // 列表下滑时让位给卡片，向上滚动、聚焦输入或展开菜单时恢复。
     if (distance < 110 || previousY - y > 4 || panel.matches(':focus-within') || filtersOpen) {
       panel.classList.remove('hide');
@@ -1108,24 +1106,32 @@ function initScrollEffects() {
   update();
 }
 
-// 从详情页通过浏览器后退时，页面可能直接从缓存恢复而不重新执行初始化。
-window.addEventListener('pageshow', event => {
-  if (!event.persisted) return;
-  favorites = GV_FAVORITES.read();
+// 浏览器后退和跨标签页收藏都要更新计数和当前筛选。
+GV_FAVORITES.watch(ids => {
+  favorites = ids;
   document.getElementById('fav-count').textContent = favorites.length;
   document.getElementById('board-fav-count').textContent = favorites.length;
-  appEl.querySelector('.recent-strip')?.remove();
-  document.getElementById('game-grid').insertAdjacentHTML('beforebegin', renderRecentStrip());
   renderCards();
 });
+
+function refreshRecent() {
+  appEl.querySelector('.recent-strip')?.remove();
+  document.getElementById('game-grid').insertAdjacentHTML('beforebegin', renderRecentStrip());
+}
+window.addEventListener('pageshow', event => { if (event.persisted) refreshRecent(); });
+window.addEventListener('storage', event => { if (event.key === RECENT_KEY || !event.key) refreshRecent(); });
 
 document.addEventListener('DOMContentLoaded', () => {
   readUrlState();
   initLibrary();
   initScrollEffects();
   GV_MOTION.watch(document.querySelectorAll('.stat-item, .stats-entry'));
-  // 从详情或看板搜索后直接展示结果，浏览器前进、后退时保留滚动位置。
-  if (location.search && !location.hash && performance.getEntriesByType('navigation')[0]?.type === 'navigate') {
+  // 跨页抽取后直接定位目标卡片，后退时交给浏览器恢复滚动位置。
+  if (performance.getEntriesByType('navigation')[0]?.type === 'back_forward') return;
+  const pick = new URLSearchParams(location.search).get('pick');
+  if (pick) {
+    document.fonts.ready.then(() => locateGame(pick, true));
+  } else if (location.search && !location.hash) {
     window.scrollTo({ top: getContentStartY(), behavior: 'instant' });
   }
 });

@@ -2,7 +2,7 @@
 // 默认走「本地知识库」：从 registry / GAME_DB 里检索并组织答案，完全离线。
 // 如果用户在设置里填了 API Key，则优先调用兼容 OpenAI 的大模型接口，失败自动回退本地。
 //
-// 首页：问全库（推荐 / 统计 / 收藏 / 筛选）
+// 首页、游戏库：问全库（推荐 / 统计 / 收藏 / 筛选）
 // 详情页：问当前游戏（收费 / 平台 / 玩法 / 适合人群 / 值得买吗）
 
 (function () {
@@ -18,6 +18,23 @@
   var data = gameId ? DB[gameId] : null;
   var scope = (isDetail && meta && data) ? 'game' : 'library';
 
+
+  // 首页和游戏库无需正文即可显示。首次打开助手时再从本地脚本读取问答资料。
+  var scriptUrl = document.currentScript.src;
+  var articles;
+  function loadArticles() {
+    if (!articles) {
+      articles = Promise.all(GAMES.filter(function (game) { return !DB[game.id]; }).map(function (game) {
+        return new Promise(function (resolve) {
+          var script = document.createElement('script');
+          script.onload = script.onerror = function () { resolve(); };
+          script.src = new URL(game.file, scriptUrl).href;
+          document.head.appendChild(script);
+        });
+      }));
+    }
+    return articles;
+  }
 
   // ================= 工具函数 =================
   function esc(s) {
@@ -276,7 +293,7 @@
     // 2. 随机抽
     if (hasAny(n, ['随机', '抽一', '抽个', '来一个', '随便来', '今天玩什么', '掷骰'])) {
       return {
-        text: '好，掷骰子。\n我从当前列表里随机抽一款——骰子转起来的那张就是答案，页面会自动滚过去。',
+        text: document.getElementById('content-section') ? '从当前列表里随机抽一款，看看高亮的游戏。' : '从游戏库里抽一款，翻动海报可以换一款。',
         sources: ['随机推荐 · 当前筛选结果'],
         actions: [{ label: '抽一个', type: 'lucky' }],
         suggestions: ['再抽一次', '换一批推荐']
@@ -1190,6 +1207,7 @@
   }
 
   function openPanel() {
+    loadArticles();
     panel.inert = false;
     document.body.classList.add('ai-open');
     document.dispatchEvent(new Event('gv-overlay'));
@@ -1379,7 +1397,7 @@
     var local = function (note) {
       var delay = GV_MOTION.reduce ? 0 : 320 + Math.random() * 320;
       setTimeout(function () {
-        respond(answerLocal(question), note);
+        loadArticles().then(function () { respond(answerLocal(question), note); });
       }, delay);
     };
 
@@ -1427,6 +1445,13 @@
   function applyAction(a) {
     if (!a) return;
 
+    if ((a.type === 'filter' || a.type === 'tab') && !document.getElementById('content-section')) {
+      var params = new URLSearchParams();
+      params.set(a.type === 'tab' ? 'tab' : a.kind, a.value);
+      location.href = (document.body.classList.contains('page-home') ? 'pages/' : './') + 'library.html?' + params;
+      return;
+    }
+
     if (a.type === 'filter') {
       var sel = '.filter-btn[data-type="' + a.kind + '"][data-val="' +
         (window.CSS && CSS.escape ? CSS.escape(a.value) : a.value) + '"]';
@@ -1437,6 +1462,7 @@
         btn = document.querySelector(sel);
       }
       if (btn) {
+        closePanel();
         btn.click();
         toast('已筛选：' + a.value);
         scrollToResults();
@@ -1449,6 +1475,7 @@
     if (a.type === 'tab') {
       var tab = document.querySelector('.tab-btn[data-tab="' + a.value + '"]');
       if (tab) {
+        closePanel();
         tab.click();
         toast(a.value === 'fav' ? '已切到「我喜欢的」' : '已切回全部游戏');
         scrollToResults();
@@ -1458,20 +1485,19 @@
 
     if (a.type === 'lucky') {
       var lucky = document.getElementById('lucky-btn');
-      if (lucky) {
-        closePanel();
-        lucky.click();
-      }
+      closePanel();
+      if (lucky) lucky.click();
+      else GV_TERMINAL.random();
       return;
     }
 
     if (a.type === 'open') {
-      location.href = (isDetail ? '' : 'pages/') + 'detail.html?id=' + encodeURIComponent(a.id);
+      location.href = GV_LINKS.review(a.id);
       return;
     }
 
     if (a.type === 'home') {
-      location.href = (isDetail ? '../' : '') + 'index.html' + (a.query || '');
+      location.href = (document.body.classList.contains('page-home') ? '' : '../') + 'index.html' + (a.query || '');
     }
   }
 

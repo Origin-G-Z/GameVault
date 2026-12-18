@@ -1,4 +1,29 @@
-// 三页共用的搜索、配色和窄屏导航。菜单彼此互斥，支持键盘关闭。
+
+// 跨页只传递游戏库的筛选字段。目标始终是站内固定页面，离线打开也能返回原列表。
+window.GV_LINKS = (() => {
+  const home = document.body.classList.contains('page-home');
+  const pages = home ? './pages/' : './';
+  const context = new URLSearchParams();
+  const link = page => pages + page + '.html' + (context.size ? '?' + context : '');
+
+  function review(id) {
+    return pages + 'detail.html?id=' + encodeURIComponent(id) + (context.size ? '&' + context : '');
+  }
+
+  function update(params) {
+    for (const key of ['q', 'platform', 'genre', 'tab', 'sort']) {
+      if (params.get(key)) context.set(key, params.get(key));
+      else context.delete(key);
+    }
+    document.querySelectorAll('a[data-page]').forEach(a => { a.href = link(a.dataset.page); });
+    document.querySelectorAll('.recent-item').forEach(a => { a.href = review(a.dataset.id); });
+  }
+
+  if (!home) update(new URLSearchParams(location.search));
+  return { review, update, get library() { return link('library'); }, get stats() { return link('stats'); } };
+})();
+
+// 全站共用的搜索、配色和窄屏导航。菜单彼此互斥，支持键盘关闭。
 (function () {
   'use strict';
 
@@ -43,7 +68,7 @@
     document.addEventListener('keydown', event => {
       if (document.querySelector('dialog[open]')) return;
       if (event.key === 'Escape' && active) {
-        // 首页搜索框的清空和结果同步由 index.js 处理。
+        // 游戏库搜索框的清空和结果同步由 library.js 处理。
         const button = active;
         show(null);
         button.focus({ preventScroll: true });
@@ -56,21 +81,10 @@
       }
     });
 
-    // 同步吸顶栏高度和主导航定位。
-    const library = document.getElementById('content-section');
-    const pages = header.querySelectorAll('.site-nav a');
-    let activeSection = null;
+    // 吸顶栏的真实高度同时用于页面锚点和筛选栏定位。
     let pending = false;
     function update() {
       header.classList.toggle('scrolled', window.scrollY > 10);
-      if (library) {
-        const section = library.getBoundingClientRect().top <= header.offsetHeight + 10 ? 1 : 0;
-        if (section !== activeSection) {
-          pages[1 - section].removeAttribute('aria-current');
-          pages[section].setAttribute('aria-current', 'location');
-          activeSection = section;
-        }
-      }
       pending = false;
     }
     function syncHeight() {

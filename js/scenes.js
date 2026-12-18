@@ -268,9 +268,9 @@
   buildTrain();
   syncPlayback();
   if ('IntersectionObserver' in window) new IntersectionObserver(([entry]) => {
-    visible = entry.isIntersecting;
+    visible = entry.intersectionRatio >= .01;
     syncPlayback();
-  }).observe(hero);
+  }, { threshold: .01 }).observe(panel);
   document.addEventListener('visibilitychange', syncPlayback);
   document.addEventListener('gv-motion', syncPlayback);
   document.addEventListener('gv-overlay', syncPlayback);

@@ -29,14 +29,14 @@
       <a class="brand" href="../index.html">GameVault</a>
       <nav class="site-nav" id="site-nav" aria-label="主导航">
         <a href="../index.html">首页</a>
-        <a href="../index.html#content-section">游戏库</a>
-        <a href="stats.html" aria-current="page">数据看板</a>
+        <a href="./library.html" data-page="library">游戏库</a>
+        <a href="./stats.html" data-page="stats" aria-current="page">数据看板</a>
       </nav>
       <div class="header-right">
         <button type="button" class="search-toggle header-icon" aria-label="搜索游戏" aria-controls="header-search" aria-expanded="false" title="搜索游戏 (/)">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10.6" cy="10.6" r="7.5"/><path d="m16 16 5.2 5.2"/></svg>
         </button>
-        <form class="header-search" id="header-search" action="../index.html" method="get" role="search" hidden>
+        <form class="header-search" id="header-search" action="./library.html" method="get" role="search" hidden>
           <input type="search" id="header-search-input" name="q" placeholder="搜索游戏名称" autocomplete="off" aria-label="在游戏库中搜索">
           <button type="submit" class="header-icon" aria-label="查看搜索结果">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 12h17m-7-7 7 7-7 7"/></svg>
@@ -66,7 +66,7 @@
         <div class="eyebrow" lang="en">Game Statistics</div>
         <h1>数据看板</h1>
       </div>
-      <a class="back-btn" href="../index.html#content-section">返回游戏库
+      <a class="back-btn" href="./library.html" data-page="library">返回游戏库
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 12h17m-7-7 7 7-7 7"/></svg>
       </a>
     </section>

@@ -1,0 +1,580 @@
+/* 首页的两个展区与首屏共用边距、强调色和顶栏，正常滚动即可逐段浏览。 */
+.scroll-next {
+  position: absolute;
+  bottom: 6%;
+  left: min(22vw, 344px);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 42px;
+  padding-inline: 14px;
+  font-size: 13px;
+  font-weight: 650;
+  letter-spacing: .06em;
+  pointer-events: auto;
+  background: #ffffffc4;
+  transition: background .2s;
+}
+.scroll-next span {
+  font: 700 20px/1 var(--mono);
+  animation: scroll-cue 2.2s ease-in-out infinite;
+}
+.scroll-next:hover { background: var(--accent); }
+.idle .scroll-next span { animation-play-state: paused; }
+@keyframes scroll-cue { 50% { transform: translateY(4px); } }
+
+.chapter {
+  --chapter-line: #181c213c;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  color: var(--ink);
+  background: var(--paper);
+}
+.chapter-layout {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  min-height: clamp(640px, 100svh - var(--header-h), 1100px);
+}
+.chapter-head, .chapter-foot, .chapter-head h2, .chapter-link,
+.chapter-actions, .chapter-actions > *, .feature-meta, .feature-meta strong,
+.feature-picker, .feature-tabs { display: flex; align-items: center; }
+.chapter-head, .chapter-foot {
+  position: relative;
+  z-index: 1;
+  justify-content: space-between;
+  min-height: clamp(84px, 11svh, 128px);
+}
+.chapter-head { padding-top: clamp(14px, 3svh, 36px); }
+.chapter-head h2 {
+  gap: .38em;
+  font-size: clamp(26px, 2.38vw, 44px);
+  letter-spacing: .025em;
+  margin: 0;
+  line-height: 1.15;
+}
+.chapter-head h2 svg {
+  background: var(--accent);
+  width: 1.04em;
+  color: var(--ink);
+  padding: .18em;
+  clip-path: polygon(0 0,100% 0,100% 78%,78% 100%,0 100%);
+}
+.chapter-link {
+  min-height: 44px;
+  gap: 12px;
+  font-weight: 690;
+  font-size: clamp(14px, 1.1vw, 19px);
+  letter-spacing: .04em;
+}
+.chapter-link span, .chapter-cta span[aria-hidden] {
+  font: 550 1.4em/1 var(--sans);
+  transition: transform .36s var(--ease);
+}
+.chapter-link:is(:hover,:focus-visible) span,
+.chapter-cta:is(:hover,:focus-visible) span[aria-hidden] { transform: translate(3px,-3px); }
+.chapter-foot {
+  border-top: 1px solid var(--chapter-line);
+  min-height: clamp(98px, 12svh, 142px);
+}
+.chapter-foot::before {
+  content: "";
+  position: absolute;
+  top: -2px;
+  height: 3px;
+  width: min(110px, 9%);
+  background: repeating-linear-gradient(-60deg, currentColor 0 3px, transparent 3px 6px);
+}
+.chapter-actions { margin-top: clamp(32px, 4.5svh, 62px); gap: 14px; }
+.chapter-actions > * {
+  justify-content: center;
+  min-height: clamp(52px, 4.1vw, 68px);
+  gap: 10px;
+  padding-inline: 1.45em;
+  font-size: clamp(15px, 1.17vw, 20px);
+  font-weight: 700;
+  letter-spacing: .04em;
+  transition: background .23s, color .23s, transform .2s var(--ease), border-color .2s;
+}
+.chapter-actions > *:active, .feature-picker button:active { transform: scale(.95); }
+.chapter-actions .chapter-cta { clip-path: var(--cut); gap: 1.75em; }
+.chapter-cta:focus-visible { outline-offset: -5px; }
+.chapter-head h2.arrived { animation: type-in .7s var(--ease) backwards; }
+.chapter-actions.arrived { animation: lift .68s .22s var(--ease) backwards; }
+
+/* 精选评测。游戏封套与光盘为两层独立物体，图像沿用库中的游戏封面。 */
+.featured {
+  --chapter-line: #e2e8ee4a;
+  color: #f7f8f6;
+  background:
+    radial-gradient(ellipse 52% 74% at 73% 50%, #43494e, #202429 69%, transparent),
+    linear-gradient(110deg, #121417 12%, #1a1d21);
+}
+.featured::before, .featured::after, .journey::before, .journey::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: -1;
+}
+.featured::before {
+  background: url('../image/terrain.svg') 46vw 36% / max(76vw, 780px) auto no-repeat;
+  filter: invert();
+  opacity: .14;
+  mask-image: linear-gradient(90deg, transparent 45%, black 97%);
+}
+.featured::after {
+  background:
+    linear-gradient(90deg,#ffffff15 1px, transparent 1px) center / 88px 88px,
+    linear-gradient(#ffffff15 1px, transparent 1px) center / 88px 88px,
+    radial-gradient(#ffffff33 .75px, transparent .9px) center / 6px 6px;
+  mask-image: linear-gradient(110deg, #0003, transparent 25% 35%, #0009 77%, #0002);
+}
+.featured .chapter-link:hover, .featured .chapter-link:focus-visible { color: var(--accent); }
+.feature-show {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 44% 56%;
+  padding-block: clamp(20px, 3.5svh, 60px);
+}
+.feature-info { padding-right: 1.7vw; z-index: 1; }
+.feature-info.arrived, .journey-info.arrived { animation: lift .68s .1s var(--ease) backwards; }
+.feature-en, .journey-data h3 {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font: 630 clamp(14px, 1.18vw, 22px)/1.3 var(--display);
+  text-transform: uppercase;
+  letter-spacing: .1em;
+  color: var(--accent);
+}
+.feature-en::before, .journey-data h3::before {
+  content: "";
+  width: 2.2em;
+  height: .85em;
+  transform: skew(-18deg);
+  background: repeating-linear-gradient(-55deg,var(--accent) 0 3px, transparent 3px 6px);
+}
+.feature-copy h3 {
+  margin: .2em 0 .34em -.036em;
+  font: 850 clamp(46px,5.55vw,96px)/1.15 var(--display);
+  letter-spacing: -.038em;
+}
+.feature-meta { gap: 1em; font: 600 clamp(14px,1.08vw,19px)/1.3 var(--display); }
+.feature-meta strong {
+  gap: .32em;
+  letter-spacing: .02em;
+  background: var(--accent);
+  color: var(--ink);
+  padding: .28em .66em;
+  font-weight: 800;
+}
+.feature-meta svg { width: 1.1em; }
+.feature-genres { border-left: 1px solid #ffffff50; padding-left: 1em; }
+.feature-copy p {
+  margin: clamp(18px, 2.8svh, 40px) 0 0;
+  color: #c9cdd2;
+  max-width: 24em;
+  min-height: 3.8em;
+  line-height: 1.9;
+  font-size: clamp(15px, 1.16vw, 20px);
+  letter-spacing: .04em;
+}
+.read-feature { color: var(--ink); background: var(--accent); }
+.read-feature:hover { background: white; }
+.feature-fav { border: 1px solid #ffffff6b; position: relative; }
+.feature-fav span { min-width: 4.2em; }
+.feature-fav svg { width: 1.23em; }
+.feature-fav:hover, .feature-fav[aria-pressed=true] { border-color: var(--accent); color: var(--accent); }
+.feature-fav[aria-pressed=true] svg { fill: currentColor; }
+.feature-fav .favorite-flash { left: 2.07em; }
+
+.edition {
+  display: block;
+  position: relative;
+  width: min(100%, max(490px, 88svh));
+  aspect-ratio: 1.54;
+  justify-self: center;
+  touch-action: pan-y pinch-zoom;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.change-edition { position: absolute; inset: 0; cursor: grab; }
+.change-edition:active { cursor: grabbing; }
+.edition::before {
+  content: "";
+  position: absolute;
+  width: 88%;
+  aspect-ratio: 1;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%,-50%);
+  border: 1px solid #fff4;
+  border-radius: 50%;
+  background: repeating-conic-gradient(#ffffff7a 0 .11deg, transparent .11deg 1.6deg);
+  mask-image: radial-gradient(closest-side, transparent 97%, black 97%);
+}
+.disc-set {
+  position: absolute;
+  width: 61%;
+  aspect-ratio: 1;
+  top: 5%;
+  left: 4.2%;
+  transform: rotate(-7deg);
+  pointer-events: none;
+  filter: drop-shadow(4px 28px 18px #05070a68);
+}
+.edition.arrived .disc-set { animation: insert-sleeve .9s .09s var(--ease) backwards; }
+@keyframes insert-sleeve {
+  from { transform: translate(7%,13%) rotate(9deg); opacity: .1; }
+}
+.disc {
+  position: absolute;
+  width: 97%;
+  top: 1.5%;
+  left: 53%;
+  aspect-ratio: 1;
+  display: block;
+  border-radius: 50%;
+  overflow: hidden;
+  box-shadow: inset 0 0 0 1px #b4b9bf, inset 0 0 0 3px #363e45;
+  background:
+    radial-gradient(circle, #151618 8%, #eef1f1 8.6%, #202326 9%, #2d3034 18%, #8e969c 18.5%, transparent 19%),
+    repeating-radial-gradient(circle, transparent 0 1.2px, #0002 1.5px 2px),
+    conic-gradient(from 28deg,#1d2025, #43474a 4%,#e0e0e0 9%,#68686a 14%,#26292c 18%,#16191b 24%, #3b4146 30%, #888c91 38%, #202327 45%, #151719 50%, #7a7c7f 55%, #c1c3c4 60%,#292b2d 68%,#24282c 76%,#6a6d6f 84%,#212325 95%,#1d2025);
+  transition: translate .56s var(--ease);
+}
+.disc::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: conic-gradient(from -20deg, #c0c6c8,white 16%,#c9cbcc 23%,#fdfbe3 30%,#e8e9eb 41%,#b4b7bc 47%,#fff 60%,#d1d3d5 67%,#f0eef1 83%,#b3b8bd);
+  mask-image: radial-gradient(closest-side, transparent 82%, #000 82.4% 98.3%, transparent 98.6%);
+}
+.disc svg { width: 100%; font-family: var(--display); position: relative; animation: turn 38s linear infinite; }
+.edition:not(.playing) .disc svg { animation-play-state: paused; }
+.edition.arrived .disc { animation: release-disc 1s .24s var(--ease) backwards; }
+@keyframes release-disc { from { transform: translateX(-51%) rotate(-150deg); } }
+@media (hover: hover) {
+  .edition:hover .disc { translate: 6% 0; }
+  .edition:hover .sleeve { translate: -2% 0; }
+}
+
+.sleeve {
+  display: grid;
+  position: absolute;
+  inset: 0;
+  grid-template-rows: 12% 58% 20% 10%;
+  overflow: hidden;
+  color: #17191c;
+  font-family: var(--display);
+  background: #f5f4ea;
+  border: 1px solid #d6d6d0;
+  box-shadow: -2px 3px #9ea1a1, -3px 6px #44474a, 11px 8px 18px #0305048a;
+  container-type: inline-size;
+  transition: translate .6s var(--ease);
+}
+.sleeve::before, .sleeve::after { content: ""; position: absolute; inset: 0; pointer-events: none; }
+.sleeve::before { background: linear-gradient(93deg, #20232721, #ffffff35 1%, #0001 1.4%, transparent 4%, #fff0 70%, #ffffff29 78%, transparent 93%); }
+.sleeve::after { background: radial-gradient(#16191c16 .57px, transparent .7px) 0 0 / 3px 3px; }
+.sleeve-label, .sleeve-base { display: flex; gap: 2.2cqw; margin-inline: 4cqw; align-items: center; }
+.sleeve-label { font: 850 5cqw/1 var(--display); letter-spacing: -.04em; }
+.sleeve-label i { width: 1.08em; height: 1em; background: url('../image/vault.svg') center / contain no-repeat; }
+.sleeve-label b, .sleeve-base b { font: 700 2.9cqw/1 var(--mono); letter-spacing: -.02em; }
+.sleeve-label b { margin-left: auto; }
+.sleeve-cover { width: 100%; height: 100%; object-fit: cover; }
+.sleeve-cover:is([src$="titanfall2.jpg"], [src$="stardew-valley.jpg"]) { object-position: right; }
+.sleeve-headline {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  line-height: 1;
+  font-weight: 890;
+  text-transform: uppercase;
+  letter-spacing: -.052em;
+  white-space: nowrap;
+}
+.sleeve-base { border-top: .36cqw solid currentColor; justify-content: space-between; }
+.sleeve-base i {
+  width: 24%;
+  height: 56%;
+  background: repeating-linear-gradient(90deg, #161619 0 .3cqw, transparent .3cqw .65cqw, #161619 .65cqw 1.6cqw, transparent 1.6cqw 2cqw, #161619 2cqw 2.22cqw, transparent 2.22cqw 3cqw);
+}
+.sleeve-base em { width: 12%; height: 50%; transform: skew(-26deg); background: repeating-linear-gradient(90deg, currentColor 0 2.55cqw, transparent 2.55cqw 4cqw); }
+
+.feature-picker { gap: 12px; }
+.feature-picker button, .journey-next {
+  display: grid;
+  place-items: center;
+  height: 44px;
+  min-width: 44px;
+  border: 1px solid #ffffff47;
+  color: currentColor;
+  font: 500 23px/1 var(--mono);
+  transition: color .18s, background .18s, transform .2s var(--ease);
+}
+.feature-picker button:hover { color: var(--ink); background: var(--accent); }
+.feature-index { font: 600 15px/1 var(--display); white-space: pre; font-variant-numeric: tabular-nums; }
+.feature-index b { color: var(--accent); font-size: 19px; }
+.feature-tabs { gap: clamp(8px, .85vw, 16px); }
+.feature-tabs button { position: relative; }
+.feature-tabs button::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 4px;
+  background: var(--accent);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform .44s var(--ease);
+}
+.feature-tabs button[aria-pressed=true]::after { transform: none; }
+.feature-tabs img {
+  width: clamp(70px, 7vw, 130px);
+  display: block;
+  aspect-ratio: 1.94;
+  object-fit: cover;
+  opacity: .53;
+  filter: grayscale(.85);
+  transition: opacity .32s, filter .36s;
+}
+.feature-tabs button:is([aria-pressed=true],:hover,:focus-visible) img { opacity: 1; filter: none; }
+.featured .chapter-foot .chapter-link:hover span { transform: translateY(3px); }
+
+/* 游玩足迹。各站与铁路线共用同一张方形地形图的坐标。 */
+.journey {
+  background:
+    linear-gradient(#38465b0c 1px, transparent 1px) center / 84px 84px,
+    linear-gradient(90deg, #38465b0c 1px, transparent 1px) center / 84px 84px,
+    linear-gradient(100deg, #f8f9f6 20%, #edf0f0);
+}
+.journey::before {
+  background: url('../image/terrain.svg') -19vw -12vw / max(56vw, 850px) auto no-repeat;
+  mask-image: radial-gradient(ellipse 52% 72% at 0 5%, black, transparent);
+  opacity: .23;
+}
+.journey::after {
+  background: radial-gradient(#4c505556 .75px, transparent .9px) center / 5px 5px;
+  mask-image: linear-gradient(115deg, transparent 23%, black 97%);
+}
+.atlas { position: relative; display: flex; align-items: center; min-height: min(45vw, 685px, max(410px, 60svh)); }
+.journey-info { position: relative; z-index: 1; width: max-content; }
+.journey-data h3 { margin: 0; color: var(--ink); font-size: clamp(21px, 1.72vw, 32px); font-weight: 730; }
+.journey-data h3::before {
+  width: 1.64em;
+  height: .66em;
+  background: repeating-linear-gradient(-55deg,var(--ink) 0 3px, var(--accent) 3px 6px);
+}
+.journey-counter { margin: 1.25em 0; display: flex; align-items: baseline; gap: .9em; }
+.journey-counter b { font: 840 clamp(82px, 9.18vw, 164px)/1 var(--display); letter-spacing: -.05em; margin-left: -.03em; }
+.journey-counter .number-slot i { color: var(--ink); }
+.journey-counter > span { font-size: clamp(20px, 2vw, 36px); font-weight: 800; }
+.journey-detail {
+  margin: 0;
+  width: max-content;
+  font: 600 clamp(16px,1.3vw,24px)/1.3 var(--display);
+  white-space: pre;
+  letter-spacing: .03em;
+}
+.journey-open { background: var(--ink); color: white; }
+.chapter-actions .journey-next { border-color: #17191c64; padding-inline: .86em; font-size: 21px; }
+.journey-open:hover, .journey-next:hover { background: var(--accent); color: var(--ink); border-color: transparent; }
+.relief {
+  position: absolute;
+  top: 50%;
+  right: -9%;
+  width: 76%;
+  transform: translateY(-50%);
+  aspect-ratio: 1;
+  user-select: none;
+  pointer-events: none;
+}
+.relief img, .track { position: absolute; inset: 0; width: 100%; height: 100%; }
+.relief img {
+  mask-image: radial-gradient(ellipse 51% 47% at 54% 51%, #000 40%, #000b 64%, transparent 98%);
+  filter: saturate(.72);
+}
+.track { mask-image: linear-gradient(90deg, transparent 6%, black 19% 84%, transparent); }
+.relief.arrived { animation: locate 1.3s var(--ease) backwards; }
+@keyframes locate { from { opacity: .3; transform: translateY(-47%) scale(.91); } }
+.relief.arrived .track-live { stroke-dasharray: 1; animation: trace 1.65s .22s var(--ease) backwards; }
+/* 三节车厢分别沿同一条轨迹转弯。切换站点时，从当前行进位置继续。 */
+.map-car {
+  offset-path: url(#ridge-path);
+  offset-distance: calc(var(--arrival, 49.2%) + var(--car));
+  transition: offset-distance 1.24s cubic-bezier(.44,.07,.17,.98);
+}
+.relief.arrived .map-car { animation: arrive 1.4s .12s var(--ease) backwards; }
+@keyframes arrive { from { offset-distance: calc(3% + var(--car)); } }
+@supports not (offset-path: url(#ridge-path)) { .map-car { display: none; } }
+.map-stop {
+  --pin-color: white;
+  --rise: clamp(30px, 4vw, 76px);
+  pointer-events: auto;
+  position: absolute;
+  top: var(--y);
+  left: var(--x);
+  transform: translate(-50%, calc(-100% - var(--rise)));
+  background: var(--pin-color);
+  color: var(--ink);
+  display: flex;
+  align-items: stretch;
+  padding-right: .9em;
+  min-height: 2.85em;
+  gap: .78em;
+  line-height: 2.85;
+  font-size: clamp(13px,1.04vw,18px);
+  font-weight: 730;
+  white-space: nowrap;
+  box-shadow: 2px 6px 12px #111a2229;
+  transition: background .2s;
+}
+.map-stop b {
+  display: grid;
+  min-width: 2.72em;
+  place-items: center;
+  background: var(--ink);
+  color: var(--pin-color);
+  font: 700 1.1em/1 var(--display);
+}
+.map-stop::before, .map-stop::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  background: var(--ink);
+}
+.map-stop::before { width: 1px; height: var(--rise); }
+.map-stop::after {
+  width: 1em;
+  height: 1em;
+  transform: translate(-50%, -50%) rotate(45deg);
+  top: calc(100% + var(--rise));
+  background: var(--pin-color);
+  border: 3px solid var(--ink);
+}
+.map-stop:is(:hover,:focus-visible,[aria-pressed=true]) { --pin-color: var(--accent); }
+.map-stop[aria-pressed=true] {
+  background: var(--ink);
+  color: white;
+}
+.map-stop[aria-pressed=true] b { background: var(--accent); color: var(--ink); }
+.map-stop[aria-pressed=true]::after { animation: signal 2.45s ease-out infinite; }
+@keyframes signal {
+  0%, 12% { box-shadow: 0 0 0 0 var(--accent); }
+  82%, 100% { box-shadow: 0 0 0 14px transparent; }
+}
+.relief:not(.playing) .map-stop::after { animation-play-state: paused; }
+.map-stop[data-stop="1"] { transform: translate(-50%, calc(100% + var(--rise))); }
+.map-stop[data-stop="1"]::before { top: auto; bottom: 100%; height: calc(var(--rise) + 2.85em); }
+.map-stop[data-stop="1"]::after { top: calc(-2.85em - var(--rise)); }
+.journey .chapter-foot { gap: clamp(20px, 3.2vw, 54px); }
+.copyright { font: 650 14px/1.3 var(--display); margin-right: auto; }
+.journey .chapter-link { padding-inline: 8px; }
+.journey .chapter-link:hover { background: var(--accent); }
+.journey #footer-top-link:hover span { transform: translateY(-3px); }
+
+@media (min-width: 1001px) and (max-width: 1120px) {
+  .page-home .site-nav { gap: 1.75vw; }
+  .page-home .dial-toggle::after { right: -1.3vw; }
+}
+@media (max-width: 1000px) {
+  .chapter-layout { min-height: clamp(570px, 100svh - var(--header-h), 810px); }
+  .chapter-head { min-height: 72px; }
+  .chapter-foot { min-height: 86px; }
+  .chapter-actions { gap: 10px; }
+  .chapter-actions > * { min-height: 48px; padding-inline: 1em; }
+  .chapter-actions .chapter-cta { gap: 1em; }
+  .feature-meta { gap: .75em; font-size: 13px; }
+  .feature-genres { padding-left: .75em; }
+  .feature-copy p { font-size: 14px; }
+  .feature-picker { gap: 8px; }
+  .feature-picker button { min-width: 40px; height: 40px; }
+  .chapter-link { gap: 7px; }
+  .journey-counter { gap: .55em; }
+  .map-stop { --rise: 3.7vw; }
+}
+
+@media (max-width: 740px), (max-width: 1024px) and (max-aspect-ratio: 4/5) {
+  .scroll-next { display: none; }
+  .chapter-layout {
+    grid-template-columns: minmax(0, 1fr);
+    min-height: clamp(620px, 100svh - var(--header-h), 1180px);
+    max-width: 650px;
+  }
+  .chapter-head { padding-top: 6px; min-height: clamp(66px, 9svh, 88px); }
+  .chapter-head h2 { font-size: clamp(22px, 5.7vw, 32px); }
+  .chapter-link { font-size: 14px; }
+  .chapter-foot { min-height: clamp(74px, 10svh, 98px); }
+  .chapter-actions { margin-top: clamp(19px, 3svh, 32px); }
+  .chapter-actions > * { min-height: clamp(46px, 7vw, 58px); padding-inline: 1.3em; }
+  .chapter-actions .chapter-cta { gap: 1.6em; }
+  .featured::before { background-position: center -40vw; }
+  .feature-show {
+    grid-template-columns: 1fr;
+    align-content: space-evenly;
+    gap: clamp(28px, 4svh, 50px);
+    padding-block: 18px 30px;
+  }
+  .edition { grid-row: 1; width: min(97%, 52svh); }
+  .edition::before { width: 82%; }
+  .disc-set { left: 4.4%; }
+  .feature-info { padding-right: 0; }
+  .feature-en { font-size: clamp(12px, 3.2vw, 15px); gap: 10px; }
+  .feature-copy h3 { font-size: clamp(38px, 10.1vw, 65px); margin-block: .2em .33em; }
+  .feature-copy p { max-width: 100%; margin-top: 15px; min-height: 3.4em; line-height: 1.7; font-size: clamp(14px, 3.45vw, 17px); }
+  .feature-picker { flex-shrink: 0; gap: 6px; }
+  .feature-picker button { min-width: 38px; height: 40px; }
+  .feature-index { display: none; }
+  .featured .chapter-foot { gap: clamp(14px, 4.8vw, 22px); }
+  .featured .chapter-foot .chapter-link { display: none; }
+  .feature-tabs { gap: 5px; flex: 1; }
+  .feature-tabs button { flex: 1; min-width: 0; }
+  .feature-tabs img { width: 100%; height: clamp(40px, 8.5vw, 56px); }
+  .feature-tabs button::after { height: 3px; }
+  .atlas { flex-direction: column; justify-content: space-evenly; align-items: flex-start; padding-bottom: 32px; }
+  .relief {
+    order: -1;
+    align-self: center;
+    position: relative;
+    top: auto;
+    right: auto;
+    transform: none;
+    width: 121%;
+    margin: -20% 0 -12%;
+  }
+  .relief.arrived { animation-name: locate-mobile; }
+  @keyframes locate-mobile { from { opacity: .4; transform: scale(.9); } }
+  .relief img { mask-image: radial-gradient(ellipse 66% 40% at 50% 50%, #000 44%, #000b 65%, transparent 98%); }
+  .map-stop { --rise: 7vw; font-size: clamp(12px, 2.8vw, 16px); min-height: 3.2em; gap: .6em; line-height: 3.2; padding-right: .64em; }
+  .map-stop[data-stop="1"]::before { height: calc(var(--rise) + 3.2em); }
+  .map-stop[data-stop="1"]::after { top: calc(-3.2em - var(--rise)); }
+  .journey-data h3 { font-size: clamp(18px, 4vw, 24px); }
+  .journey-counter { margin-block: 12px; }
+  .journey-counter b { font-size: clamp(72px, 19.8vw, 104px); }
+  .journey-counter > span { font-size: clamp(19px, 4vw, 26px); }
+  .journey-detail { font-size: clamp(15px, 3.6vw, 19px); }
+  .journey .chapter-foot { gap: 20px; }
+  .journey .chapter-link { padding-inline: 0; }
+  .copyright { font-size: 13px; }
+}
+@media (max-width: 740px) and (max-height: 700px) {
+  .chapter-head { min-height: 58px; }
+  .chapter-foot { min-height: 64px; }
+  .edition { width: min(82%, 46svh); }
+  .feature-show { gap: 21px; padding-block: 10px 24px; }
+}
+@media (max-width: 460px) {
+  .feature-info .chapter-actions > * { flex: 1; padding-inline: .5em; }
+  .feature-info .read-feature { flex: 1.2; }
+}
+@media (max-width: 370px) {
+  .feature-picker button { min-width: 34px; }
+  .feature-picker, .feature-tabs { gap: 4px; }
+  .featured .chapter-foot { gap: 10px; }
+  .feature-meta { font-size: 12px; }
+  .journey .chapter-foot { gap: 10px; }
+  .journey .chapter-link { font-size: 13px; }
+  .map-stop { gap: .42em; padding-right: .46em; }
+  .map-stop b { min-width: 2.3em; }
+}
