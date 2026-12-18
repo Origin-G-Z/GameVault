@@ -18,8 +18,6 @@
   var data = gameId ? DB[gameId] : null;
   var scope = (isDetail && meta && data) ? 'game' : 'library';
 
-  var reduceMotion = window.matchMedia &&
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   // ================= 工具函数 =================
   function esc(s) {
@@ -56,13 +54,6 @@
   function fmtH(n) {
     n = Number(n) || 0;
     return Number.isInteger(n) ? String(n) : n.toFixed(1);
-  }
-
-  function favIds() {
-    try {
-      var raw = JSON.parse(localStorage.getItem('gv_favorites') || '[]');
-      return Array.isArray(raw) ? raw : [];
-    } catch (e) { return []; }
   }
 
   function totalHours() {
@@ -220,7 +211,7 @@
 
   // ================= 本地问答：首页（全库） =================
   function libStats() {
-    var favs = favIds();
+    var favs = GV_FAVORITES.read();
     var favGames = GAMES.filter(function (g) { return favs.indexOf(g.id) >= 0; });
     return { favs: favs, favGames: favGames };
   }
@@ -815,25 +806,29 @@
     openrouter: { base: 'https://openrouter.ai/api/v1', model: 'openrouter/free' }
   };
 
+  function readPreference(key) {
+    try { return localStorage.getItem(key); }
+    catch (e) { return null; }
+  }
+
   function aiConf() {
     // Key 优先取「记住」的 localStorage，其次取仅本次会话的 sessionStorage
     var key = '';
     try { key = localStorage.getItem('gv_ai_key') || sessionStorage.getItem('gv_ai_key') || ''; } catch (e) { key = ''; }
 
-    var base = localStorage.getItem('gv_ai_base') || 'https://api.deepseek.com';
-    var web = true;
-    try { web = localStorage.getItem('gv_ai_web') !== '0'; } catch (e) { web = true; }
+    var base = readPreference('gv_ai_base') || 'https://api.deepseek.com';
+    var web = readPreference('gv_ai_web') !== '0';
     // 联网工具只支持 DeepSeek 的 deepseek-flash；其他服务商/模型自动关闭
     web = web && /deepseek\.com/i.test(base);
 
-    var model = localStorage.getItem('gv_ai_model') || DEFAULT_MODEL;
+    var model = readPreference('gv_ai_model') || DEFAULT_MODEL;
     if (web && model !== 'deepseek-flash') model = 'deepseek-flash';
 
     return {
       key: key,
       base: base,
       model: model,
-      reasoning: localStorage.getItem('gv_ai_reasoning') || 'none',
+      reasoning: readPreference('gv_ai_reasoning') || 'none',
       web: web
     };
   }
@@ -1035,24 +1030,36 @@
     var stack = document.querySelector('.fab-stack');
     var fab = document.createElement('button');
     fab.id = 'ai-fab';
-    fab.className = 'ai-fab' + (stack ? ' ai-fab-stack-item' : '');
+    fab.className = 'ai-fab';
     fab.type = 'button';
     fab.setAttribute('aria-label', '打开 AI 助手');
     fab.innerHTML = SPARK_SVG + '<span class="ai-fab-tip">问问 AI</span>';
-    if (stack) stack.appendChild(fab);
-    else document.body.appendChild(fab);
+    fab.setAttribute('aria-controls', 'ai-panel');
+    fab.setAttribute('aria-haspopup', 'dialog');
+    // 窄屏将入口移到导航里，留出完整的阅读和收藏区域。
+    var compact = window.matchMedia('(max-width: 1120px)');
+    function placeFab() {
+      if (compact.matches) document.querySelector('.header-right').prepend(fab);
+      else (stack || document.body).appendChild(fab);
+    }
+    placeFab();
+    compact.addEventListener('change', placeFab);
 
     overlay = document.createElement('div');
     overlay.className = 'ai-overlay';
     overlay.id = 'ai-overlay';
 
-    panel = document.createElement('aside');
+    panel = document.createElement('div');
     panel.className = 'ai-panel';
     panel.id = 'ai-panel';
+    panel.setAttribute('role', 'dialog');
+    panel.setAttribute('aria-modal', 'true');
+    panel.setAttribute('aria-label', 'GameVault AI');
+    panel.inert = true;
     panel.setAttribute('aria-hidden', 'true');
     panel.innerHTML =
       '<header class="ai-head">' +
-        '<div class="ai-avatar">✦</div>' +
+        '<div class="ai-avatar">' + SPARK_SVG + '</div>' +
         '<div class="ai-head-text">' +
           '<b>GameVault AI</b>' +
           '<span id="ai-scope">' + (scope === 'game' ? '《' + esc(plain(meta.title)) + '》专属助手' : '全库助手 · ' + GAMES.length + ' 款游戏') + '</span>' +
@@ -1064,7 +1071,7 @@
           '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>' +
         '</button>' +
       '</header>' +
-      '<div class="ai-messages" id="ai-messages"></div>' +
+      '<div class="ai-messages" id="ai-messages" role="log" aria-label="对话记录"></div>' +
       '<div class="ai-suggest" id="ai-suggest"></div>' +
       '<form class="ai-inputbar" id="ai-form">' +
         '<input class="ai-input" id="ai-input" type="text" autocomplete="off" placeholder="问我关于游戏的问题…" aria-label="输入问题">' +
@@ -1077,6 +1084,9 @@
     settingsEl = document.createElement('div');
     settingsEl.className = 'ai-settings';
     settingsEl.id = 'ai-settings';
+    settingsEl.setAttribute('role', 'dialog');
+    settingsEl.setAttribute('aria-modal', 'true');
+    settingsEl.setAttribute('aria-label', 'AI 设置');
     settingsEl.innerHTML =
       '<div class="ai-settings-card">' +
         '<h3>接入大模型（可选）</h3>' +
@@ -1180,6 +1190,12 @@
   }
 
   function openPanel() {
+    panel.inert = false;
+    document.body.classList.add('ai-open');
+    document.dispatchEvent(new Event('gv-overlay'));
+    document.querySelectorAll('body > header, body > main, body > footer, #back-to-top, #ai-fab').forEach(function (el) {
+      el.inert = true;
+    });
     panel.classList.add('open');
     overlay.classList.add('open');
     panel.setAttribute('aria-hidden', 'false');
@@ -1187,10 +1203,18 @@
       opened = true;
       welcome();
     }
-    setTimeout(function () { inputEl.focus(); }, 320);
+    inputEl.focus({ preventScroll: true });
   }
 
   function closePanel() {
+    if (settingsEl.classList.contains('open')) closeSettings();
+    document.body.classList.remove('ai-open');
+    document.dispatchEvent(new Event('gv-overlay'));
+    document.querySelectorAll('body > header, body > main, body > footer, #back-to-top, #ai-fab').forEach(function (el) {
+      el.inert = false;
+    });
+    document.getElementById('ai-fab').focus({ preventScroll: true });
+    panel.inert = true;
     panel.classList.remove('open');
     overlay.classList.remove('open');
     panel.setAttribute('aria-hidden', 'true');
@@ -1279,7 +1303,7 @@
       scrollToEnd();
     };
 
-    if (typing === false || reduceMotion) {
+    if (typing === false || GV_MOTION.reduce) {
       bubble.innerHTML = formatText(text);
       finish();
     } else {
@@ -1303,7 +1327,7 @@
       i += step;
       span.textContent = plainText.slice(0, i);
       if (i % 30 === 0) scrollToEnd();
-      if (i >= plainText.length) {
+      if (i >= plainText.length || GV_MOTION.reduce) {
         clearInterval(timer);
         el.innerHTML = formatText(text);
         if (done) done();
@@ -1353,7 +1377,7 @@
     };
 
     var local = function (note) {
-      var delay = reduceMotion ? 0 : 320 + Math.random() * 320;
+      var delay = GV_MOTION.reduce ? 0 : 320 + Math.random() * 320;
       setTimeout(function () {
         respond(answerLocal(question), note);
       }, delay);
@@ -1437,7 +1461,6 @@
       if (lucky) {
         closePanel();
         lucky.click();
-        scrollToResults();
       }
       return;
     }
@@ -1453,10 +1476,14 @@
   }
 
   function scrollToResults() {
+    if (typeof scrollToGames === 'function') {
+      scrollToGames();
+      return;
+    }
     var grid = document.getElementById('game-grid');
     if (grid) {
       var top = grid.getBoundingClientRect().top + window.pageYOffset - 140;
-      window.scrollTo({ top: Math.max(0, top), behavior: reduceMotion ? 'auto' : 'smooth' });
+      window.scrollTo({ top: Math.max(0, top), behavior: GV_MOTION.reduce ? 'auto' : 'smooth' });
     }
   }
 
@@ -1505,21 +1532,25 @@
   }
 
   function persistConf(conf, remember) {
-    // Key 只存一处：勾选「记住」用 localStorage，否则用 sessionStorage（关标签页即失效）
-    try { localStorage.removeItem('gv_ai_key'); } catch (e) { /* 忽略 */ }
-    try { sessionStorage.removeItem('gv_ai_key'); } catch (e) { /* 忽略 */ }
-    if (conf.key) {
-      try {
-        if (remember) localStorage.setItem('gv_ai_key', conf.key);
-        else sessionStorage.setItem('gv_ai_key', conf.key);
-      } catch (e) { /* 隐私模式下可能写入失败 */ }
+    try {
+      // 浏览器禁止存储时，在写入会话 Key 前退出。
+      localStorage.removeItem('gv_ai_key');
+      sessionStorage.removeItem('gv_ai_key');
+      localStorage.setItem('gv_ai_base', conf.base);
+      localStorage.setItem('gv_ai_model', conf.model);
+      localStorage.setItem('gv_ai_reasoning', conf.reasoning);
+      localStorage.setItem('gv_ai_web', conf.web ? '1' : '0');
+      if (conf.key) {
+        const store = remember ? localStorage : sessionStorage;
+        store.setItem('gv_ai_key', conf.key);
+      }
+    } catch (e) {
+      setTestStatus('浏览器无法保存设置，仍可使用离线问答。', 'err');
+      return false;
     }
-    localStorage.setItem('gv_ai_base', conf.base);
-    localStorage.setItem('gv_ai_model', conf.model);
-    localStorage.setItem('gv_ai_reasoning', conf.reasoning);
-    localStorage.setItem('gv_ai_web', conf.web ? '1' : '0');
     updateModeText();
     updateKeyStatus();
+    return true;
   }
 
   // 把 HTTP 状态翻译成可操作的建议
@@ -1554,7 +1585,7 @@
         }
       }
       // 测试通过即保存，避免「填了 Key 但忘记点保存」
-      persistConf(readFormConf(), remember);
+      if (!persistConf(readFormConf(), remember)) return;
 
       var extra = (res.notes && res.notes.length) ? '（' + res.notes.join('；') + '）' : '';
       var head = '✓ 连接成功：' + String(res.text).replace(/\s+/g, ' ').slice(0, 16);
@@ -1603,29 +1634,33 @@
 
     settingsEl.querySelector('#ai-key').value = conf.key;
     settingsEl.querySelector('#ai-remember').checked = remembered;
-    settingsEl.querySelector('#ai-base').value = localStorage.getItem('gv_ai_base') || '';
+    settingsEl.querySelector('#ai-base').value = readPreference('gv_ai_base') || '';
     settingsEl.querySelector('#ai-base').placeholder = 'https://api.deepseek.com';
     settingsEl.querySelector('#ai-reasoning').value = conf.reasoning;
 
     // 按当前接口地址填充模型下拉框，并选中已保存的模型
-    fillModelSelect(localStorage.getItem('gv_ai_base') || 'https://api.deepseek.com', conf.model);
+    fillModelSelect(conf.base, conf.model);
     settingsEl.querySelector('#ai-web').checked = conf.web;
     applyWebUI();
 
     setTestStatus('', '');
     updateKeyStatus();
     settingsEl.classList.add('open');
+    panel.inert = true;
+    settingsEl.querySelector('.ai-preset').focus({ preventScroll: true });
   }
 
   function closeSettings() {
     settingsEl.classList.remove('open');
+    panel.inert = false;
+    panel.querySelector('#ai-settings-btn').focus({ preventScroll: true });
   }
 
   function saveSettings() {
     var conf = readFormConf();
     var remember = settingsEl.querySelector('#ai-remember').checked;
 
-    persistConf(conf, remember);
+    if (!persistConf(conf, remember)) return;
     closeSettings();
     toast(conf.key
       ? '已保存（' + (remember ? '记住 Key' : '仅本次会话') + '，推理' + reasoningLabel(conf.reasoning) + (conf.web ? '，联网开' : '，联网关') + '）'

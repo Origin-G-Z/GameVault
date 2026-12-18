@@ -1,0 +1,110 @@
+@keyframes lift {
+  from { transform: translateY(15px); opacity: 0; }
+}
+@keyframes type-in {
+  from { clip-path: inset(0 100% 0 0); transform: translateX(-14px); }
+  to { clip-path: inset(0 -2% 0 0); transform: translateX(0); }
+}
+@keyframes turn { to { transform: rotate(360deg); } }
+@keyframes settle {
+  0% { transform: scale(.74) rotate(-12deg); opacity: .2; }
+  64% { transform: scale(1.05) rotate(3deg); }
+  100% { transform: none; opacity: 1; }
+}
+@keyframes extend { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes light-pass {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(100%); }
+}
+/* 跨页时保留顶栏。两张快照用同速的斜边裁开，中间只露一条信号色。 */
+::view-transition-group(root) { animation-duration: .48s; }
+::view-transition-image-pair(root) {
+  isolation: isolate;
+  background: repeating-linear-gradient(118deg, transparent 0 6px,#17191c24 6px 7px), var(--accent);
+}
+::view-transition-old(root), ::view-transition-new(root) {
+  mix-blend-mode: normal;
+  animation: .48s cubic-bezier(.63,.08,.22,1) both;
+}
+::view-transition-old(root) { animation-name: page-out; }
+::view-transition-new(root) { animation-name: page-in; }
+@keyframes page-out {
+  from { clip-path: polygon(0 0,100% 0,100% 110%,0 100%); }
+  to { clip-path: polygon(0 0,100% 0,100% -2%,0 -12%); }
+}
+@keyframes page-in {
+  from { clip-path: polygon(0 102%,100% 112%,100% 100%,0 100%); }
+  to { clip-path: polygon(0 -10%,100% 0,100% 100%,0 100%); }
+}
+.site-header { view-transition-name: header; }
+::view-transition-group(header) { z-index: 1; animation-duration: .28s; }
+
+.motion-switch i { height: 16px; display: flex; align-items: center; gap: 2px; }
+.motion-switch b { width: 2px; height: 100%; background: currentColor; animation: wave .86s ease-in-out infinite alternate; }
+.motion-switch b:nth-child(1) { height: 62%; animation-delay: -.6s; }
+.motion-switch b:nth-child(3) { height: 78%; animation-delay: -.35s; }
+.motion-switch b:nth-child(4) { animation-delay: -1s; }
+.motion-switch b:nth-child(5) { height: 55%; animation-delay: -.16s; }
+@keyframes wave { from { transform: scaleY(.25); } to { transform: scaleY(1); } }
+.motion-switch:disabled { cursor: default; }
+[data-motion="off"] .motion-switch b { transform: scaleY(.21); }
+.theme-options .motion-switch {
+  width: 100%;
+  margin-top: 18px;
+  padding-top: 12px;
+  border-top: 1px solid #ffffff36;
+  font-size: 13px;
+}
+.theme-options .motion-switch:hover { color: var(--accent); }
+
+.number-slots { display: inline-flex; }
+.number-slot { position: relative; display: block; overflow: hidden; color: transparent; height: 1em; }
+.number-slot i {
+  position: absolute;
+  inset: 0;
+  font-style: normal;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: white;
+}
+.number-slot i::before { white-space: pre; content: attr(data-digits); }
+
+.brand::before { animation: settle .55s var(--ease) backwards; }
+.brand::after { animation: lift .52s .12s var(--ease) backwards; transition: transform .35s var(--ease); }
+.brand:hover::after { transform: translateY(5px); }
+.site-nav a svg, .header-icon svg, .header-github svg, .fab svg, .ai-fab svg,
+.back-to-top svg, .stats-entry svg, .theme-dot { transition: transform .35s var(--ease); }
+.site-nav a:hover svg, .back-to-top:hover svg, .explore-fab:hover svg { transform: translateY(-3px); }
+.header-github:hover svg, .theme-toggle:hover svg { transform: rotate(-17deg); }
+.search-toggle:hover svg { transform: scale(1.12); }
+.theme-dot:hover { transform: translateY(-3px); }
+.theme-toggle[aria-expanded=true]::after { animation: settle .38s var(--ease); }
+.header-search:not([hidden]) input, .theme-options:not([hidden]) .theme-dots { animation: lift .33s var(--ease); }
+.stats-entry:hover svg:last-child { transform: translate(3px,-3px); }
+.footer-inner > .arrived { animation: lift .48s var(--delay) var(--ease) backwards; }
+.fp-link { transition: color .16s, translate .24s var(--ease); }
+.fp-link:hover { translate: 0 -2px; }
+html[data-motion="off"], html[data-motion="off"] *, html[data-motion="off"] *::before,
+html[data-motion="off"] *::after {
+  scroll-behavior: auto !important;
+  animation: none !important;
+  transition: none !important;
+}
+html[data-motion="off"]::view-transition-group(*),
+html[data-motion="off"]::view-transition-old(*), html[data-motion="off"]::view-transition-new(*) {
+  scroll-behavior: auto !important;
+  animation: none !important;
+  transition: none !important;
+}
+
+.favorite-flash {
+  pointer-events: none;
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+  width: 52px;
+  height: 52px;
+  background: repeating-conic-gradient(var(--accent) 0 6deg, transparent 6deg 45deg);
+  mask-image: radial-gradient(closest-side, transparent 64%,black 68% 93%,transparent 99%);
+}

@@ -1,7 +1,7 @@
 // js/stats.js
 // 数据看板：只读取 window.GAMES（registry.js）里的基础信息，
 // 不加载 31 篇长文，页面体积很小。
-// 图表的配色全部走 CSS 变量（--accent / --accent-aux），切换主题时自动变色。
+// 图表的强调色、刻度和图例使用与首页相同的主题。
 
 (function () {
   'use strict';
@@ -10,9 +10,6 @@
   if (!root || !window.GAMES || !window.GAMES.length) return;
 
   var GAMES = window.GAMES;
-
-  var reduceMotion = window.matchMedia &&
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   // ---------- 通用工具 ----------
   function num(v, fallback) {
@@ -30,7 +27,7 @@
   }
 
   function fmtPct(v) {
-    return (v >= 10 ? v.toFixed(1) : v.toFixed(1)) + '%';
+    return v.toFixed(1) + '%';
   }
 
   function escapeHtml(str) {
@@ -58,7 +55,6 @@
     .sort(function (a, b) { return b.count - a.count; });
 
   var PLATFORM_TOTAL = GAMES.length;
-  var GENRE_TOTAL = genreList.reduce(function (s, g) { return s + g.count; }, 0);
 
   var topHours = GAMES.slice()
     .sort(function (a, b) { return num(b.hours) - num(a.hours); })
@@ -82,24 +78,29 @@
 
   // ---------- 渲染 ----------
   var kpiHtml = [
-    { value: GAMES.length, label: '收录游戏', dec: 0, suffix: '' },
-    { value: totalHours, label: '累计时长 (h)', dec: 0, suffix: '' },
-    { value: avgRating, label: '平均评分', dec: 1, suffix: '' },
-    { value: genreList.length, label: '覆盖类型', dec: 0, suffix: '' }
+    { value: GAMES.length, label: '收录游戏', dec: 0, icon: '<path d="M3 4h18v5H3zM5 9v11h14V9M9 13h6"/>' },
+    { value: totalHours, label: '游玩时长', unit: 'h', dec: Number.isInteger(totalHours) ? 0 : 1, icon: '<circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/>' },
+    { value: avgRating, label: '平均评分', dec: 1, icon: '<path d="m12 2 3 6.4 7 1-5 5 1.2 7-6.2-3.3-6.2 3.3 1.2-7-5-5 7-1Z"/>' },
+    { value: genreList.length, label: '覆盖类型', dec: 0, icon: '<path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/>' }
   ].map(function (k) {
     return `<div class="kpi-card">
-        <span class="kpi-num" data-target="${k.value}" data-dec="${k.dec}">0</span>
-        <span class="kpi-label">${k.label}</span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true">${k.icon}</svg>
+        <div>
+          <span class="kpi-label">${k.label}</span>
+          <span class="kpi-num" data-target="${k.value}" data-dec="${k.dec}">${k.value.toFixed(k.dec)}</span>${k.unit ? '<small>' + k.unit + '</small>' : ''}
+        </div>
       </div>`;
   }).join('');
 
   // 时长 Top 10
   var barsHtml = topHours.map(function (g, i) {
-    var w = Math.max(pct(num(g.hours), maxHours), 1.5);
+    var w = pct(num(g.hours), maxHours);
     return `<li class="bar-row">
-        <span class="bar-rank">${i + 1}</span>
-        <a class="bar-name" href="detail.html?id=${g.id}" title="${escapeHtml(g.title)}">${escapeHtml(g.title)}</a>
-        <span class="bar-track"><span class="bar-fill" data-w="${w.toFixed(2)}"></span></span>
+        <span class="bar-rank">${String(i + 1).padStart(2, '0')}</span>
+        <a class="bar-name" href="detail.html?id=${g.id}" title="${escapeHtml(g.title)}">
+          <img src=".${g.cover}" alt=""><span>${escapeHtml(g.title)}</span>
+        </a>
+        <span class="bar-track"><span class="bar-fill" data-w="${w.toFixed(2)}" style="width:${w.toFixed(2)}%"></span></span>
         <span class="bar-val">${fmtHours(num(g.hours))}</span>
       </li>`;
   }).join('');
@@ -113,32 +114,33 @@
     var p = pct(d.count, donutTotal);
     var seg = `<circle class="donut-seg seg-${i}" cx="21" cy="21" r="15.9155"
         stroke-dasharray="${p.toFixed(2)} ${(100 - p).toFixed(2)}"
+        style="--offset:${Math.round(cum * 9)}ms;--duration:${Math.round(p * 9)}ms"
         stroke-dashoffset="${(-cum).toFixed(2)}"></circle>`;
     cum += p;
     return seg;
   }).join('');
 
   var donutLegend = donutData.map(function (d, i) {
-    return `<li><i class="dot seg-${i}"></i><span class="legend-name">${escapeHtml(d.name)}</span>
-        <span class="legend-val">${d.count}</span></li>`;
+    return `<li><button type="button" class="legend-item" aria-pressed="false"><i class="dot seg-${i}"></i><span class="legend-name">${escapeHtml(d.name)}</span>
+        <span class="legend-val">${d.count}</span></button></li>`;
   }).join('');
 
-  // 平台占比
-  var stackHtml = platformList.map(function (p, i) {
+  // 多平台统计的占比会重叠。每一行都按完整游戏库计算，避免用堆叠条误读份额。
+  var platformsHtml = platformList.map(function (p) {
     var w = pct(p.count, PLATFORM_TOTAL);
-    return `<span class="stack-seg seg-${i}" style="width:${w.toFixed(2)}%" title="${escapeHtml(p.name)} ${p.count} 款"></span>`;
-  }).join('');
-
-  var stackLegend = platformList.map(function (p, i) {
-    return `<li><i class="dot seg-${i}"></i><span class="legend-name">${escapeHtml(p.name)}</span>
-        <span class="legend-val">${p.count} 款 · ${pct(p.count, PLATFORM_TOTAL).toFixed(0)}%</span></li>`;
+    return `<li>
+        <a class="platform-name" href="../index.html?platform=${encodeURIComponent(p.name)}#content-section">${escapeHtml(p.name)}</a>
+        <span class="bar-track"><span class="bar-fill" data-w="${w.toFixed(2)}" style="width:${w.toFixed(2)}%"></span></span>
+        <b>${p.count} 款</b>
+        <span class="platform-percent">${w.toFixed(0)}%</span>
+      </li>`;
   }).join('');
 
   // 评分榜
   var ratingHtml = topRating.map(function (g, i) {
     return `<li class="rating-row">
-        <span class="rating-rank">${i + 1}</span>
-        <a class="rating-name" href="detail.html?id=${g.id}">${escapeHtml(g.title)}</a>
+        <span class="rating-rank">${String(i + 1).padStart(2, '0')}</span>
+        <a class="rating-name" href="detail.html?id=${g.id}" title="${escapeHtml(g.title)}">${escapeHtml(g.title)}</a>
         <span class="rating-score">★ ${num(g.rating).toFixed(1)}</span>
         <span class="rating-hours">${fmtHours(num(g.hours))} h</span>
       </li>`;
@@ -149,33 +151,32 @@
 
     <div class="chart-grid">
       <section class="panel panel-wide">
-        <h2 class="panel-title">游玩时长 Top 10 <span class="panel-sub">单位：小时</span></h2>
+        <h2 class="panel-title">游玩时长 <span class="panel-sub">TOP 10　/　小时</span></h2>
         <ol class="bar-list">${barsHtml}</ol>
         <p class="panel-note">
-          仅《${escapeHtml(top1.title)}》一款就占了总时长的 <b>${fmtPct(pct(num(top1.hours), totalHours))}</b>；
+          《${escapeHtml(top1.title)}》占总时长的 <b>${fmtPct(pct(num(top1.hours), totalHours))}</b>。
           前三款合计 ${fmtHours(top3Hours)} 小时，占 <b>${fmtPct(pct(top3Hours, totalHours))}</b>。
         </p>
       </section>
 
       <section class="panel">
-        <h2 class="panel-title">类型分布 <span class="panel-sub">前 6 个高频类型 / 共 ${genreList.length} 类</span></h2>
+        <h2 class="panel-title">类型分布 <span class="panel-sub">TOP 6　/　款</span></h2>
         <div class="donut-wrap">
           <svg class="donut" viewBox="0 0 42 42" role="img"
                aria-label="高频类型分布环形图：展示出现次数最多的 6 个类型">
             <circle class="donut-bg" cx="21" cy="21" r="15.9155"></circle>
             ${donutSegs}
           </svg>
-          <div class="donut-center"><b>${genreList.length}</b><span>类型</span></div>
+          <a class="donut-center"><b>${genreList.length}</b><span>类型</span></a>
         </div>
         <ul class="legend">${donutLegend}</ul>
-        <p class="panel-note">一款游戏可同时属于多个类型，故各类计数之和大于 ${GAMES.length}。</p>
+        <p class="panel-note">仅展示收录最多的 6 个类型，同一款游戏可计入多个类型。</p>
       </section>
 
       <section class="panel">
-        <h2 class="panel-title">平台占比 <span class="panel-sub">按收录数</span></h2>
-        <div class="stack-bar">${stackHtml}</div>
-        <ul class="legend">${stackLegend}</ul>
-        <p class="panel-note">一款游戏可能同时登录多个平台，故各项占比之和大于 100%。</p>
+        <h2 class="panel-title">平台覆盖 <span class="panel-sub">全库占比</span></h2>
+        <ul class="platform-list">${platformsHtml}</ul>
+        <p class="panel-note">多平台游戏在各平台分别计数。</p>
       </section>
 
       <section class="panel">
@@ -189,67 +190,70 @@
       </section>
 
       <section class="panel">
-        <h2 class="panel-title">评分最高 <span class="panel-sub">Top 5</span></h2>
+        <h2 class="panel-title">评分最高 <span class="panel-sub">TOP 5</span></h2>
         <ol class="rating-list">${ratingHtml}</ol>
       </section>
     </div>
 
-    <p class="stats-footnote">数据来源：<code>js/registry.js</code> 中的 <code>window.GAMES</code>，共 ${GAMES.length} 款游戏、${genreList.length} 个类型标签、${platformList.length} 个平台。</p>
+    <p class="stats-footnote">统计范围涵盖游戏库中的 ${GAMES.length} 款游戏、${genreList.length} 个类型和 ${platformList.length} 个平台。</p>
   `;
 
-  // ---------- 入场动画 ----------
-  // KPI 数字滚动
-  function animateNumber(el) {
-    var target = parseFloat(el.dataset.target);
-    var dec = parseInt(el.dataset.dec, 10) || 0;
-    if (!isFinite(target)) return;
 
-    if (reduceMotion) {
-      el.textContent = dec ? target.toFixed(dec) : String(Math.round(target));
-      return;
-    }
+  // 先呈现完整数据，动画只在组件进入视口时播放一次。
+  root.querySelectorAll('.kpi-num').forEach((element, i) => GV_MOTION.roll(element, 70 + i * 56));
+  root.querySelectorAll('.panel').forEach(panel => {
+    panel.querySelectorAll('li').forEach((row, i) => row.style.setProperty('--row-delay', i * 38 + 'ms'));
+  });
+  GV_MOTION.watch(root.querySelectorAll('.panel'));
 
-    var start = performance.now();
-    var dur = 900;
-    function step(now) {
-      var t = Math.min(1, (now - start) / dur);
-      var eased = 1 - Math.pow(1 - t, 3);   // easeOutCubic
-      var v = target * eased;
-      el.textContent = dec ? v.toFixed(dec) : String(Math.round(v));
-      if (t < 1) requestAnimationFrame(step);
-    }
-    requestAnimationFrame(step);
-  }
-
-  // 条形图宽度：先 0，下一帧再展开
-  function growBars() {
-    var fills = root.querySelectorAll('.bar-fill');
-    fills.forEach(function (f) {
-      var w = f.dataset.w + '%';
-      if (reduceMotion) {
-        f.style.width = w;
-        return;
-      }
-      requestAnimationFrame(function () {
-        requestAnimationFrame(function () { f.style.width = w; });
-      });
+  // 图例和环图共享高亮。点选后固定类别，中心可打开该类型的游戏。
+  const ring = root.querySelector('.donut-wrap');
+  const segments = [...ring.querySelectorAll('.donut-seg')];
+  const keys = [...root.querySelectorAll('.legend-item')];
+  const center = ring.querySelector('.donut-center');
+  const total = center.querySelector('b');
+  const name = center.querySelector('span');
+  let pinned = null;
+  let active = null;
+  let animation;
+  function select(index) {
+    if (index === active) return;
+    active = index;
+    const data = donutData[index];
+    segments.forEach((seg, i) => {
+      seg.classList.toggle('selected', i === index);
+      seg.classList.toggle('dim', !!data && i !== index);
+      keys[i].classList.toggle('selected', i === index);
     });
+    total.textContent = data ? data.count : genreList.length;
+    name.textContent = data ? data.name : '类型';
+    animation?.cancel();
+    animation = GV_MOTION.play(center, [{opacity:.5,transform:'scale(.91)'},{opacity:1,transform:'scale(1)'}],
+      {duration:230});
   }
-
-  // 环形图与堆叠条：用 CSS 过渡从 0 展开
-  function drawCharts() {
-    if (reduceMotion) {
-      root.querySelectorAll('.donut-seg, .stack-seg').forEach(function (el) {
-        el.style.opacity = '1';
-      });
-      return;
+  function pin(index) {
+    pinned = index === pinned ? null : index;
+    keys.forEach((button, i) => button.setAttribute('aria-pressed', i === pinned));
+    if (pinned === null) {
+      center.removeAttribute('href');
+      center.removeAttribute('aria-label');
+    } else {
+      const genre = donutData[pinned].name;
+      center.href = '../index.html?genre=' + encodeURIComponent(genre) + '#content-section';
+      center.setAttribute('aria-label', donutData[pinned].count + ' ' + genre + '，查看对应游戏');
     }
-    root.classList.add('is-drawn');
+    select(pinned);
   }
-
-  requestAnimationFrame(function () {
-    root.querySelectorAll('.kpi-num').forEach(animateNumber);
-    growBars();
-    drawCharts();
+  keys.forEach((key, i) => {
+    [key, segments[i]].forEach(item => {
+      item.addEventListener('pointerenter', event => { if (event.pointerType === 'mouse') select(i); });
+      item.addEventListener('pointerleave', () => select(pinned));
+      item.addEventListener('click', () => pin(i));
+    });
+    key.addEventListener('focus', () => { if (key.matches(':focus-visible')) select(i); });
+    key.addEventListener('blur', () => select(pinned));
+  });
+  ring.parentElement.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && pinned !== null) pin(pinned);
   });
 })();

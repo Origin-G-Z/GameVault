@@ -1,14 +1,17 @@
-// js/index.js
-// 注意：因为你之前改成了全局变量，所以这里不需要 import 了
-
 const appEl = document.getElementById('app');
+const heartIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" aria-hidden="true"><path d="M12 21 3.8 12.9C-1 7.5 5.4 1 10.9 5.6L12 6.7l1.1-1.1C18.6 1 25 7.5 20.2 12.9Z"/></svg>';
+const clockIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></svg>';
+const starIcon = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="m12 1 3.2 6.9L23 9l-5.6 5.4 1.4 7.6-6.8-3.6L5.2 22l1.4-7.6L1 9l7.8-1.1Z"/></svg>';
+const library = document.getElementById('content-section');
+
+let viewMode = 'grid';
+try {
+  if (localStorage.getItem('gv_view') === 'list') viewMode = 'list';
+} catch { /* 关闭存储时仍能在本页切换 */ }
+let filtersOpen = false;
 
 // ================= 状态管理 =================
-let favorites = JSON.parse(localStorage.getItem('gv_favorites'));
-if (!favorites) {
-  favorites = GAMES.filter(g => g.isFavorite).map(g => g.id);
-  localStorage.setItem('gv_favorites', JSON.stringify(favorites));
-}
+let favorites = GV_FAVORITES.read();
 
 let activeTab = 'all';
 let activePlatform = '全部';
@@ -20,7 +23,7 @@ let activeSort = 'default';   // default | hours | rating | title
 // 把筛选条件写进地址栏：刷新不丢、可分享、浏览器前进后退可用
 function readUrlState() {
   const p = new URLSearchParams(window.location.search);
-  searchQuery = p.get('q') || '';
+  searchQuery = (p.get('q') || '').trim();
   activePlatform = p.get('platform') || '全部';
   activeGenre = p.get('genre') || '全部';
   activeTab = p.get('tab') === 'fav' ? 'fav' : 'all';
@@ -94,7 +97,7 @@ const RECENT_MAX = 5;
 function getRecentIds() {
   try {
     const raw = JSON.parse(localStorage.getItem(RECENT_KEY) || '[]');
-    return Array.isArray(raw) ? raw : [];
+    return Array.isArray(raw) ? raw.slice(0, RECENT_MAX) : [];
   } catch (e) {
     return [];
   }
@@ -110,7 +113,7 @@ function renderRecentStrip() {
     const g = GAMES.filter(function (x) { return x.id === id; })[0];
     return `
       <a class="recent-item" href="./pages/detail.html?id=${g.id}" title="${escapeHtml(g.title)}">
-        <img src="${g.cover}" alt="${escapeHtml(g.title)}" loading="lazy">
+        <img src="${g.cover}" alt="" loading="lazy">
         <span class="recent-name">${escapeHtml(g.title)}</span>
       </a>`;
   }).join('');
@@ -160,25 +163,32 @@ function renderHeaderControls() {
 
   return `
     <div class="control-panel">
-      <div class="tabs">
-        <button class="tab-btn ${activeTab === 'all' ? 'active' : ''}" data-tab="all">
+      <div class="tabs" role="group" aria-label="游戏范围">
+        <button class="tab-btn ${activeTab === 'all' ? 'active' : ''}" data-tab="all" aria-pressed="${activeTab === 'all'}">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg>
           全部游戏 <span class="count">${GAMES.length}</span>
         </button>
-        <button class="tab-btn ${activeTab === 'fav' ? 'active' : ''}" data-tab="fav">
-          ❤️ 我喜欢的 <span class="count" id="fav-count">${favorites.length}</span>
+        <button class="tab-btn ${activeTab === 'fav' ? 'active' : ''}" data-tab="fav" aria-pressed="${activeTab === 'fav'}">
+          ${heartIcon} 我喜欢的 <span class="count" id="fav-count">${favorites.length}</span>
         </button>
       </div>
 
       <div class="control-right">
-        <div class="search-box">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-          <input type="text" id="search-input" placeholder="搜索游戏名称..." value="${escapeHtml(searchQuery)}" title="按 / 快速聚焦">
+        <label class="search-box">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10.6" cy="10.6" r="7.5"/><path d="m16 16 5.2 5.2"/></svg>
+          <input type="search" id="search-input" placeholder="搜索游戏名称" value="${escapeHtml(searchQuery)}" title="按 / 快速聚焦" aria-label="搜索游戏名称" autocomplete="off">
           <kbd class="search-kbd" aria-hidden="true">/</kbd>
-        </div>
+        </label>
+        <button class="filter-toggle" id="filter-toggle" type="button" aria-expanded="${filtersOpen}" aria-controls="filters">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+            <path d="M2 7h3m5 0h12M2 17h12m5 0h3"/><circle cx="7.5" cy="7" r="2.5"/><circle cx="16.5" cy="17" r="2.5"/>
+          </svg>
+          筛选
+        </button>
 
         <div class="sort-box" id="sort-box">
           <button type="button" class="sort-trigger" id="sort-trigger"
-                  aria-haspopup="listbox" aria-expanded="false" aria-controls="sort-menu" aria-label="排序方式">
+                  aria-haspopup="listbox" aria-expanded="false" aria-controls="sort-menu" title="排序方式">
             <svg class="sort-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M7 4v16M7 20l-3-3M7 20l3-3M17 20V4M17 4l-3 3M17 4l3 3"/>
             </svg>
@@ -189,6 +199,15 @@ function renderHeaderControls() {
           </button>
           <ul class="sort-menu" id="sort-menu" role="listbox" aria-label="排序方式" hidden>${sortMenu}</ul>
         </div>
+      </div>
+      <div class="view-switch" role="group" aria-label="游戏库工具">
+        <button type="button" class="toolbar-lucky" title="随机推荐" aria-label="随机推荐游戏">${document.querySelector('#hero-lucky svg').outerHTML}</button>
+        <button type="button" data-view="grid" aria-label="网格视图" title="网格视图" aria-pressed="${viewMode === 'grid'}">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 3h8v8H3zM13 3h8v8h-8zM3 13h8v8H3zM13 13h8v8h-8z"/></svg>
+        </button>
+        <button type="button" data-view="list" aria-label="列表视图" title="列表视图" aria-pressed="${viewMode === 'list'}">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M2 5h3m3 0h14M2 12h3m3 0h14M2 19h3m3 0h14"/></svg>
+        </button>
       </div>
     </div>
   `;
@@ -233,7 +252,7 @@ function sortTagsByCount(list, key) {
 
 function renderFilterBtns(list, current, type) {
   const isGenre = type === 'genre';
-  const label = isGenre ? '类型：' : '平台：';
+  const label = isGenre ? '类型' : '平台';
 
   // 类型按占比排序后再决定展示哪些
   const sorted = sortTagsByCount(list, isGenre ? 'genres' : 'platforms');
@@ -246,7 +265,7 @@ function renderFilterBtns(list, current, type) {
   }
 
   const btn = (item) =>
-    `<button class="filter-btn ${current === item ? 'active' : ''}" data-type="${type}" data-val="${item}">${item}</button>`;
+    `<button class="filter-btn ${current === item ? 'active' : ''}" data-type="${type}" data-val="${item}" aria-pressed="${current === item}">${item}</button>`;
 
   // 折叠状态下，若当前选中的是隐藏项，把它"提"到可见区末尾，
   // 否则用户收起后看不到自己选了什么，容易困惑。
@@ -274,16 +293,11 @@ function renderFilterBtns(list, current, type) {
     <div class="filter-group ${isGenre ? 'filter-group-genre' : ''}">
       <span class="filter-label">${label}</span>
       <div class="filter-chips">
-        <button class="filter-btn ${current === '全部' ? 'active' : ''}" data-type="${type}" data-val="全部">全部</button>
+        <button class="filter-btn ${current === '全部' ? 'active' : ''}" data-type="${type}" data-val="全部" aria-pressed="${current === '全部'}">全部</button>
         ${visible.map(btn).join('')}
         ${pinnedActive ? btn(pinnedActive) : ''}
         ${moreBtn}
       </div>
-      ${hidden.length ? `
-        <div class="filter-chips filter-chips-more ${genreExpanded ? 'open' : ''}" id="genre-more-chips">
-          ${hidden.map(btn).join('')}
-        </div>
-      ` : ''}
     </div>
   `;
 }
@@ -326,7 +340,7 @@ function renderEmptyState() {
         </svg>
       </div>
       <h3 class="empty-title">没有找到符合条件的游戏</h3>
-      <p class="empty-desc">你正在筛选：<strong>${condText}</strong><br>试试放宽条件，或者清空后重新找找。</p>
+      <p class="empty-desc">你正在筛选：<strong>${escapeHtml(condText)}</strong><br>试试放宽条件，或者清空后重新找找。</p>
       <div class="empty-actions">
         <button class="empty-btn primary" data-empty-action="reset">清空全部筛选</button>
         ${activeTab === 'fav' ? '<button class="empty-btn" data-empty-action="show-all">查看全部游戏</button>' : ''}
@@ -342,30 +356,21 @@ function resetAllFilters() {
   activeGenre = '全部';
   searchQuery = '';
   genreExpanded = false;
+  filtersOpen = false;
   initLibrary();
 
-  // 同步清空两处搜索框的输入值，否则界面上还留着旧关键词
-  const pageSearch = document.getElementById('search-input');
-  const headerSearch = document.getElementById('header-search-input');
-  if (pageSearch) pageSearch.value = '';
-  if (headerSearch) headerSearch.value = '';
-
   syncUrlState();
-
-  // 清空搜索若导致列表重建，需要重新绑定骨架屏状态
-  syncCoverImages();
 }
 
 // 掷骰子：点击时让按钮上的骰子转一圈，强化"抽一次"的反馈
 function spinDice() {
-  const icon = document.querySelector('#lucky-btn svg');
+  const trigger = document.activeElement?.closest('#hero-lucky, #lucky-btn, .toolbar-lucky');
+  const icon = (trigger || document.getElementById('lucky-btn')).querySelector('svg');
   if (!icon || typeof icon.animate !== 'function') return;
 
-  const reduceMotion = window.matchMedia &&
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if (reduceMotion) return;
+  if (GV_MOTION.reduce) return;
 
-  icon.animate([
+  GV_MOTION.play(icon, [
     { transform: 'rotate(0deg) scale(1)' },
     { transform: 'rotate(200deg) scale(1.18)', offset: 0.55 },
     { transform: 'rotate(360deg) scale(1)' }
@@ -425,21 +430,19 @@ function animateLuckyCard(card) {
 
   // 卡片不在视口内时，才做一次最小幅度的滚动，否则用户看不到跳动
   const rect = card.getBoundingClientRect();
-  const topLimit = 120;                       // 顶部导航 + 筛选框的大致高度
+  const topLimit = document.querySelector('.site-header').offsetHeight + document.querySelector('.filter-wrapper').offsetHeight;
   const bottomLimit = window.innerHeight - 20;
   if (rect.top < topLimit || rect.bottom > bottomLimit) {
-    card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    const y = window.scrollY + rect.top - Math.max(topLimit + 12, (window.innerHeight + topLimit - rect.height) / 2);
+    window.scrollTo({ top: y, behavior: GV_MOTION.reduce ? 'instant' : 'smooth' });
   }
 
   card.classList.add('lucky-bounce');
 
-  const reduceMotion = window.matchMedia &&
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-  if (!reduceMotion && typeof card.animate === 'function') {
+  if (!GV_MOTION.reduce && typeof card.animate === 'function') {
     // 用独立的 translate 属性做位移：
     // 卡片自身的入场动画占用 transform，translate 与它互不干扰
-    luckyAnim = card.animate([
+    luckyAnim = GV_MOTION.play(card, [
       { translate: '0 0' },
       { translate: '0 -18px', offset: 0.22 },
       { translate: '0 0', offset: 0.45 },
@@ -453,10 +456,13 @@ function animateLuckyCard(card) {
       easing: 'cubic-bezier(0.36, 0.07, 0.19, 0.97)'
     });
 
-    luckyAnim.onfinish = function () {
+    const animation = luckyAnim;
+    const cleanup = () => {
+      if (luckyAnim !== animation) return;
       card.classList.remove('lucky-bounce');
       luckyAnim = null;
     };
+    animation.finished.then(cleanup, cleanup);
   } else {
     // 降级：不支持 WAAPI 或用户要求减少动效时，只保留高亮，1 秒后移除
     luckyTimer = setTimeout(function () {
@@ -466,13 +472,51 @@ function animateLuckyCard(card) {
   }
 }
 
-// 只在第一次渲染时播放入场动画；
-// 之后切换 Tab / 筛选 / 搜索都不再重播，否则每次都会"整片列表重新浮现"。
-let gridRenderedOnce = false;
+// 筛选和排序时只测量当前可见的卡片。先读布局，再统一写入动画。
+// 两次排版间距离太大就近淡入，避免整行从文字上飞过。
+function cardPositions(grid) {
+  const before = new Map();
+  for (const card of grid.querySelectorAll('.game-card')) {
+    const rect = card.getBoundingClientRect();
+    if (rect.bottom > 0 && rect.top < innerHeight) before.set(card.dataset.game, rect);
+  }
+  return before;
+}
 
-function renderCards() {
+function settleCards(grid, before, mode) {
+  if (GV_MOTION.reduce) return;
+  const cards = [...grid.querySelectorAll('.game-card')];
+  if (!before && mode !== 'search') {
+    GV_MOTION.watch(cards);
+    return;
+  }
+  let delay = 0;
+  const waiting = [];
+  const positions = cardPositions(grid);
+  for (const card of cards) {
+    const to = positions.get(card.dataset.game);
+    if (!to) { waiting.push(card); continue; }
+    if (mode === 'search') continue;
+    const from = before.get(card.dataset.game);
+    const x = from ? from.left - to.left : 0;
+    const y = from ? from.top - to.top : 0;
+    if (mode !== 'layout' && from && Math.abs(x) < 2 && Math.abs(y) < 2) continue;
+    const near = from && mode !== 'layout' && Math.abs(x) <= to.width * 1.4 && Math.abs(y) < innerHeight / 2;
+    const entry = near
+      ? {transform:`translate(${x}px,${y}px)`,opacity:.8}
+      : {transform:`translateY(${mode === 'layout' ? 16 : 10}px)`,opacity:.38};
+    GV_MOTION.play(card, [entry, {transform:'none',opacity:1}], {duration:340, delay});
+    delay = Math.min(108, delay + 22);
+  }
+  GV_MOTION.watch(waiting);
+}
+
+function renderCards(mode = 'update') {
   const grid = document.getElementById('game-grid');
   if (!grid) return;
+  coverObserver?.disconnect();
+  const before = mode === 'search' || !grid.children.length || GV_MOTION.reduce ? null : cardPositions(grid);
+  grid.querySelectorAll('.game-card').forEach(GV_MOTION.forget);
 
   const filteredGames = sortGames(GAMES.filter(g => {
     const isFav = favorites.includes(g.id);
@@ -484,15 +528,9 @@ function renderCards() {
   }));
 
   if (filteredGames.length === 0) {
-    grid.classList.toggle('no-anim', gridRenderedOnce);
-    gridRenderedOnce = true;
     grid.innerHTML = renderEmptyState();
     return;
   }
-
-  // 首次渲染播放入场动画，之后（切换 Tab / 筛选 / 搜索）不再重播
-  grid.classList.toggle('no-anim', gridRenderedOnce);
-  gridRenderedOnce = true;
 
   grid.innerHTML = filteredGames.map((g, index) => {
     const isFav = favorites.includes(g.id);
@@ -500,112 +538,74 @@ function renderCards() {
     const rating = (g.rating !== undefined && g.rating !== null) ? Number(g.rating).toFixed(1) : '—';
     const displayHours = (g.hours !== undefined && g.hours !== null) ? g.hours : '—';
 
-    // 处理路径问题
-    let displayCover = g.cover;
-    if (displayCover.startsWith('./')) {
-      // 如果是在首页，不需要加 ../
-    }
-
     return `
-      <a href="./pages/detail.html?id=${g.id}" class="game-card" style="animation-delay: ${index * 0.04}s">
+      <article class="game-card" data-game="${g.id}">
         <div class="card-cover">
           <div class="skeleton"></div>
-          <!-- 首屏前 9 张直接加载；其余先不设 src，由 IntersectionObserver 接近视口时再加载。
-               不用原生 loading="lazy"：Chrome 会因此输出
-               [Intervention] Images loaded lazily... 提示，且 load 事件被延迟。 -->
-          <img ${index < 9 ? `src="${displayCover}"` : ''} alt="${g.title}"
-               class="cover-img is-loading" data-src="${displayCover}">
-          <button class="card-fav-btn ${isFav ? 'is-fav' : ''}" data-id="${g.id}" title="${isFav ? '取消喜欢' : '加入喜欢'}">
-            ${isFav ? '❤️' : '🤍'}
-          </button>
+          <img ${index < 9 ? `src="${g.cover}"` : ''} alt="" class="cover-img is-loading" data-src="${g.cover}">
         </div>
         <div class="card-content">
-          <h2 class="card-title">${highlightMatch(g.title, searchQuery)} <span class="card-en">${escapeHtml(g.en)}</span></h2>
-          
-          <div class="card-meta">
-            <span class="meta-rating">★ ${rating}</span>
-            <span class="meta-divider">·</span>
-            <span class="meta-hours">⏱ ${displayHours} 小时</span>
+          <div class="card-heading">
+            <h2 class="card-title"><a class="card-link" href="./pages/detail.html?id=${g.id}">${highlightMatch(g.title, searchQuery)}</a></h2>
+            <div class="card-en" lang="en">${escapeHtml(g.en)}</div>
           </div>
-
-          <p class="card-desc">${g.desc}</p>
+          <div class="card-meta">
+            <span class="meta-rating" aria-label="评分 ${rating}">${starIcon}${rating}</span>
+            <span class="meta-hours">${clockIcon}${displayHours} 小时</span>
+          </div>
+          <p class="card-desc">${escapeHtml(g.desc)}</p>
           <div class="card-tags">
             ${g.platforms.map(p => `<span class="tag tag-platform">${p}</span>`).join('')}
-            ${g.genres.map(g => `<span class="tag tag-genre">${g}</span>`).join('')}
+            ${g.genres.map(genre => `<span class="tag tag-genre">${genre}</span>`).join('')}
           </div>
         </div>
-      </a>
+        <button type="button" class="card-preview" aria-haspopup="dialog" title="海报预览"
+                aria-label="预览 ${String(GAMES.indexOf(g) + 1).padStart(2, '0')} ${escapeHtml(g.title)}">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M9 3H3v6M15 3h6v6M9 21H3v-6M15 21h6v-6"/><path d="M8 12h8m-4-4v8"/>
+          </svg>
+          <span>${String(GAMES.indexOf(g) + 1).padStart(2, '0')}</span>
+        </button>
+        <button type="button" class="card-fav-btn ${isFav ? 'is-fav' : ''}" data-id="${g.id}"
+                aria-label="喜欢${escapeHtml(g.title)}" aria-pressed="${isFav}" title="${isFav ? '取消喜欢' : '加入喜欢'}">
+          ${heartIcon}
+        </button>
+      </article>
     `;
   }).join('');
 
-  syncCoverImages();
+  syncCoverImages(grid);
+  settleCards(grid, before, mode);
 }
 
-// 绑定骨架屏淡出 + 懒加载封面
-// 说明：没有用原生 loading="lazy"，而是自己用 IntersectionObserver 控制，
-// 这样既不会触发 Chrome 的 [Intervention] 提示，也能精确控制加载时机。
-function syncCoverImages() {
-  const grid = document.getElementById('game-grid');
-  if (!grid) return;
+// 封面提前 400px 加载。切换搜索结果时复用观察器，停止监听旧卡片。
+const coverObserver = 'IntersectionObserver' in window
+  ? new IntersectionObserver((entries, observer) => {
+    for (const { target, isIntersecting } of entries) {
+      if (!isIntersecting || !target.isConnected) continue;
+      observer.unobserve(target);
+      target.src = target.dataset.src;
+    }
+  }, { rootMargin: '400px 0px' })
+  : null;
 
-  const lazyList = [];
-
+function syncCoverImages(grid) {
   grid.querySelectorAll('.cover-img').forEach(img => {
-    const cover = img.closest('.card-cover');
-
     const done = () => {
       img.classList.remove('is-loading');
       img.classList.add('is-loaded');
-      if (cover) cover.classList.add('loaded');
+      img.closest('.card-cover').classList.add('loaded');
     };
-
-    if (!img.getAttribute('src')) {
-      // 还没有 src 的图片交给观察器，等接近视口再加载
-      lazyList.push(img);
-    } else if (img.complete && img.naturalWidth > 0) {
-      // 已经缓存命中的图片
+    if (img.hasAttribute('src') && img.complete) {
       done();
-    } else {
-      img.addEventListener('load', done, { once: true });
-      // 加载失败也收掉骨架，避免一直转
-      img.addEventListener('error', done, { once: true });
+      return;
     }
+    img.addEventListener('load', done, { once: true });
+    img.addEventListener('error', done, { once: true });
+    if (img.hasAttribute('src')) return;
+    if (coverObserver) coverObserver.observe(img);
+    else img.src = img.dataset.src;
   });
-
-  if (!lazyList.length) return;
-
-  // 给懒加载图片挂上加载完成回调
-  lazyList.forEach(img => {
-    const cover = img.closest('.card-cover');
-    img.addEventListener('load', () => {
-      img.classList.remove('is-loading');
-      img.classList.add('is-loaded');
-      if (cover) cover.classList.add('loaded');
-    }, { once: true });
-    img.addEventListener('error', () => {
-      img.classList.remove('is-loading');
-      if (cover) cover.classList.add('loaded');
-    }, { once: true });
-  });
-
-  const loadNow = (img) => {
-    if (!img.getAttribute('src')) img.setAttribute('src', img.dataset.src);
-  };
-
-  if (!('IntersectionObserver' in window)) {
-    lazyList.forEach(loadNow);
-    return;
-  }
-
-  const io = new IntersectionObserver(function (entries, observer) {
-    entries.forEach(function (entry) {
-      if (!entry.isIntersecting) return;
-      loadNow(entry.target);
-      observer.unobserve(entry.target);
-    });
-  }, { rootMargin: '400px 0px' });
-
-  lazyList.forEach(img => io.observe(img));
 }
 
 // ================= 页面初始化与事件绑定 =================
@@ -613,50 +613,24 @@ function initLibrary() {
   const allPlatforms = [...new Set(GAMES.flatMap(g => g.platforms))];
   const allGenres = [...new Set(GAMES.flatMap(g => g.genres))];
 
-  appEl.innerHTML = `
-    <div class="hero" style="padding-top: 20px;">
-      <h1>GameVault 游戏档案</h1>
-      <p>记录我的游玩足迹，分享深度体验。</p>
-      
-      <!-- 数据统计看板 -->
-      <div class="stats-board">
-        <div class="stat-item">
-          <span class="stat-num">${GAMES.length}</span>
-          <span class="stat-label">收录游戏</span>
-        </div>
-        <div class="stat-item">
-          <span class="stat-num">${totalHours}</span>
-          <span class="stat-label">累计时长(h)</span>
-        </div>
-        <div class="stat-item">
-          <span class="stat-num" id="board-fav-count">${favorites.length}</span>
-          <span class="stat-label">心头好</span>
-        </div>
-      </div>
+  document.getElementById('board-games').textContent = GAMES.length;
+  document.getElementById('board-hours').innerHTML = totalHours + '<small>h</small>';
+  document.getElementById('board-fav-count').textContent = favorites.length;
 
-      <!-- 数据看板入口 -->
-      <a class="stats-entry" href="./pages/stats.html">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>
-        </svg>
-        查看数据看板
-        <span class="stats-entry-arrow">→</span>
-      </a>
-    </div>
-    
+  appEl.querySelectorAll('.game-card').forEach(GV_MOTION.forget);
+  appEl.innerHTML = `
     <div class="filter-wrapper">
       <div class="filter-section">
         ${renderHeaderControls()}
-        <div class="filter-divider"></div>
-        ${renderFilterBtns(allPlatforms, activePlatform, 'platform')}
-        ${renderFilterBtns(allGenres, activeGenre, 'genre')}
+        <div id="filters" ${filtersOpen ? '' : 'hidden'}>
+          ${renderFilterBtns(allPlatforms, activePlatform, 'platform')}
+          ${renderFilterBtns(allGenres, activeGenre, 'genre')}
+        </div>
         <div id="active-chips-host">${renderActiveChips()}</div>
       </div>
     </div>
-
     ${renderRecentStrip()}
-
-    <div class="game-grid" id="game-grid"></div>
+    <div class="game-grid" id="game-grid" data-layout="${viewMode}"></div>
   `;
 
   // 同步顶部搜索框初始值（地址栏可能带 q 参数）
@@ -680,16 +654,42 @@ function bindAppEvents() {
 
   // ---------- 点击委托 ----------
   appEl.addEventListener('click', function (e) {
+    const view = e.target.closest('[data-view]');
+    if (e.target.closest('.toolbar-lucky')) { rollLuckyGame(); return; }
+    if (view) {
+      if (viewMode === view.dataset.view) return;
+      viewMode = view.dataset.view;
+      const grid = document.getElementById('game-grid');
+      grid.dataset.layout = viewMode;
+      settleCards(grid, new Map(), 'layout');
+      appEl.querySelectorAll('[data-view]').forEach(button => {
+        button.setAttribute('aria-pressed', String(button === view));
+      });
+      try { localStorage.setItem('gv_view', viewMode); } catch { /* 本次浏览有效 */ }
+      return;
+    }
+    const toggle = e.target.closest('#filter-toggle');
+    if (toggle) {
+      filtersOpen = !filtersOpen;
+      toggle.setAttribute('aria-expanded', String(filtersOpen));
+      const filters = document.getElementById('filters');
+      filters.hidden = !filtersOpen;
+      if (filtersOpen) {
+        if (toggle.getBoundingClientRect().top < 0) scrollToGames();
+        else revealResults();
+      }
+      return;
+    }
+
     // 1. Tab 切换
     const tabBtn = e.target.closest('.tab-btn');
     if (tabBtn) {
       activeTab = tabBtn.dataset.tab;
-      appEl.querySelectorAll('.tab-btn').forEach(function (b) {
-        b.classList.toggle('active', b.dataset.tab === activeTab);
-      });
+      syncActiveButtons();
       updateChips();
       renderCards();
       syncUrlState();
+      revealResults();
       return;
     }
 
@@ -718,7 +718,7 @@ function bindAppEvents() {
       const act = emptyBtn.dataset.emptyAction;
       if (act === 'reset' || act === 'show-all') {
         resetAllFilters();
-        window.scrollTo({ top: getContentStartY(), behavior: 'smooth' });
+        window.scrollTo({ top: getContentStartY(), behavior: GV_MOTION.reduce ? 'instant' : 'smooth' });
       } else if (act === 'lucky') {
         rollLuckyGame();
       }
@@ -726,6 +726,8 @@ function bindAppEvents() {
     }
 
     // 6. 卡片上的爱心
+    const preview = e.target.closest('.card-preview');
+    if (preview) { browsePosters(preview.closest('.game-card').dataset.game); return; }
     const favBtn = e.target.closest('.card-fav-btn');
     if (favBtn) {
       e.preventDefault();
@@ -741,24 +743,34 @@ function bindAppEvents() {
     const headerInput = document.getElementById('header-search-input');
     if (headerInput) headerInput.value = e.target.value;
     updateChips();
-    renderCards();
+    renderCards('search');
     syncUrlState();
+    revealResults();
   });
 
   // ---------- 排序下拉：点空白处关闭 ----------
   document.addEventListener('click', function (e) {
     if (!e.target.closest('#sort-box')) closeSortMenu();
   });
+  appEl.addEventListener('focusout', event => {
+    if (event.target.id === 'sort-trigger' && event.relatedTarget) closeSortMenu();
+  });
 
   // ---------- 顶部迷你搜索框（在 appEl 之外，单独绑一次） ----------
   const hs = document.getElementById('header-search-input');
   if (hs) {
+    hs.form.addEventListener('submit', event => {
+      event.preventDefault();
+      document.querySelector('.search-toggle').click();
+      scrollToGames();
+      document.getElementById('search-input').focus({ preventScroll: true });
+    });
     hs.addEventListener('input', function (e) {
       searchQuery = e.target.value.trim();
       const pageSearch = document.getElementById('search-input');
       if (pageSearch) pageSearch.value = e.target.value;
       updateChips();
-      renderCards();
+      renderCards('search');
       syncUrlState();
 
       // 还在首屏时就自动滚到结果区，否则用户看不到筛选结果
@@ -787,6 +799,8 @@ function openSortMenu(focusCurrent) {
   menu.hidden = false;
   box.classList.add('open');
   trigger.setAttribute('aria-expanded', 'true');
+  if (menu.getBoundingClientRect().bottom > innerHeight - 24) scrollToGames();
+  else revealResults();
 
   if (focusCurrent) {
     const opts = [].slice.call(menu.querySelectorAll('.sort-option'));
@@ -834,67 +848,37 @@ function chooseSort(value) {
   closeSortMenu();
 
   const trigger = document.getElementById('sort-trigger');
-  if (trigger) trigger.focus();
+  if (trigger) trigger.focus({ preventScroll: true });
+  revealResults();
 }
 
 // 展开 / 收起类型折叠区
-function toggleGenreMore(moreBtn) {
+function toggleGenreMore() {
+  const keyboard = document.getElementById('genre-more-btn').matches(':focus-visible');
   genreExpanded = !genreExpanded;
-  const chips = document.getElementById('genre-more-chips');
-  const sp = moreBtn.querySelector('span');
+  const group = appEl.querySelector('.filter-group-genre');
+  const allGenres = [...new Set(GAMES.flatMap(g => g.genres))];
+  group.outerHTML = renderFilterBtns(allGenres, activeGenre, 'genre');
+  const firstExtra = appEl.querySelectorAll('[data-type="genre"]')[GENRE_VISIBLE_COUNT + 1];
+  const target = genreExpanded && keyboard ? firstExtra : document.getElementById('genre-more-btn');
+  target.focus({ preventScroll: !keyboard });
+}
 
-  if (genreExpanded) {
-    moreBtn.classList.add('expanded');
-    moreBtn.setAttribute('aria-expanded', 'true');
-    if (sp) sp.textContent = '收起';
-    if (chips) chips.classList.add('open');
-  } else {
-    moreBtn.classList.remove('expanded');
-    moreBtn.setAttribute('aria-expanded', 'false');
-    if (sp) sp.textContent = '收起';
-    if (chips) chips.classList.remove('open');
-
-    // 收起动画播完后重渲染类型区，把"当前选中的隐藏项"提回可见区
-    setTimeout(function () {
-      const genreGroup = appEl.querySelector('.filter-group-genre');
-      if (!genreGroup) return;
-      const allGenres = [...new Set(GAMES.flatMap(g => g.genres))];
-      genreGroup.outerHTML = renderFilterBtns(allGenres, activeGenre, 'genre');
-    }, 400);
-  }
+function syncActiveButtons() {
+  appEl.querySelectorAll('.tab-btn, .filter-btn').forEach(button => {
+    const { tab, type, val } = button.dataset;
+    const on = tab ? tab === activeTab : val === (type === 'platform' ? activePlatform : activeGenre);
+    button.classList.toggle('active', on);
+    button.setAttribute('aria-pressed', String(on));
+  });
 }
 
 // 点击平台 / 类型筛选按钮
-function onFilterClick(btn) {
-  const type = btn.dataset.type;
-  const val = btn.dataset.val;
-
+function onFilterClick(button) {
+  const { type, val } = button.dataset;
   if (type === 'platform') activePlatform = val;
-
-  if (type === 'genre') {
-    activeGenre = val;
-    // 选中的是折叠区里的标签时，自动展开让用户看到自己的选择
-    const inMore = btn.closest('#genre-more-chips');
-    if (inMore && !genreExpanded) {
-      genreExpanded = true;
-      const chips = document.getElementById('genre-more-chips');
-      if (chips) chips.classList.add('open');
-      const mb = document.getElementById('genre-more-btn');
-      if (mb) {
-        mb.classList.add('expanded');
-        mb.setAttribute('aria-expanded', 'true');
-        const s = mb.querySelector('span');
-        if (s) s.textContent = '收起';
-      }
-    }
-  }
-
-  appEl.querySelectorAll('.filter-btn[data-type="' + type + '"]').forEach(function (b) {
-    b.classList.remove('active');
-  });
-  appEl.querySelectorAll('.filter-btn[data-type="' + type + '"][data-val="' + CSS.escape(val) + '"]')
-    .forEach(function (b) { b.classList.add('active'); });
-
+  if (type === 'genre') activeGenre = val;
+  syncActiveButtons();
   updateChips();
   renderCards();
   syncUrlState();
@@ -907,16 +891,7 @@ function clearOneCondition(kind) {
   if (kind === 'all' || kind === 'platform') activePlatform = '全部';
   if (kind === 'all' || kind === 'genre') activeGenre = '全部';
 
-  // 同步 Tab 与按钮高亮
-  appEl.querySelectorAll('.tab-btn').forEach(function (b) {
-    b.classList.toggle('active', b.dataset.tab === activeTab);
-  });
-  ['platform', 'genre'].forEach(function (t) {
-    const val = t === 'platform' ? activePlatform : activeGenre;
-    appEl.querySelectorAll('.filter-btn[data-type="' + t + '"]').forEach(function (b) {
-      b.classList.toggle('active', b.dataset.val === val);
-    });
-  });
+  syncActiveButtons();
 
   // 同步两处搜索框
   const pageSearch = document.getElementById('search-input');
@@ -935,15 +910,30 @@ function toggleFavorite(id) {
   if (index > -1) favorites.splice(index, 1);
   else favorites.push(id);
 
-  localStorage.setItem('gv_favorites', JSON.stringify(favorites));
+  GV_FAVORITES.save(favorites);
 
   const fc = document.getElementById('fav-count');
   const bc = document.getElementById('board-fav-count');
   if (fc) fc.textContent = favorites.length;
   if (bc) bc.textContent = favorites.length;
+  GV_MOTION.play(fc, [{ transform:'translateY(5px) scale(.8)' }, { transform:'none' }], {duration:260});
 
-  renderCards();
-  updateChips();
+  if (activeTab === 'fav') {
+    // 卡片从收藏列表移除后，焦点留在同一位置附近。
+    const buttons = [...appEl.querySelectorAll('.card-fav-btn')];
+    const pos = buttons.findIndex(btn => btn.dataset.id === id);
+    renderCards();
+    const next = appEl.querySelectorAll('.card-fav-btn');
+    (next[pos] || next[pos - 1] || appEl.querySelector('[data-tab="fav"]')).focus({ preventScroll: true });
+  } else {
+    // 仅更新一个按钮，避免重新加载整页封面。
+    const button = appEl.querySelector(`.card-fav-btn[data-id="${CSS.escape(id)}"]`);
+    const isFav = favorites.includes(id);
+    button.classList.toggle('is-fav', isFav);
+    button.setAttribute('aria-pressed', String(isFav));
+    button.title = isFav ? '取消喜欢' : '加入喜欢';
+    GV_MOTION.favorite(button, isFav);
+  }
 }
 
 // ================= 键盘快捷键 =================
@@ -955,7 +945,8 @@ function bindKeyboardShortcuts() {
   keyboardBound = true;
 
   document.addEventListener('keydown', function (e) {
-    const el = document.activeElement;
+    if (e.isComposing || e.defaultPrevented || document.querySelector('dialog[open]') || e.target.closest('.ai-panel, .ai-settings')) return;
+    const el = e.target;
     const typing = el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' ||
       el.tagName === 'SELECT' || el.isContentEditable);
 
@@ -1018,10 +1009,7 @@ function bindKeyboardShortcuts() {
 
     if (typing || e.ctrlKey || e.metaKey || e.altKey) return;
 
-    // /：聚焦搜索框
-    // 注意：页面内的搜索框在首屏下方，直接 focus 时浏览器不一定会滚动过去，
-    // 用户在首屏按 / 会"没有任何反应"。所以优先选当前可见的那个搜索框，
-    // 两个都不可见时（首屏）才滚动到筛选区再聚焦。
+    // /：优先用当前可见的搜索框，否则打开导航栏搜索。
     if (e.key === '/') {
       e.preventDefault();
       focusSearch();
@@ -1030,186 +1018,114 @@ function bindKeyboardShortcuts() {
 
     // g：回到顶部
     if (e.key === 'g' || e.key === 'G') {
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      window.scrollTo({ top: 0, behavior: GV_MOTION.reduce ? 'instant' : 'smooth' });
     }
   });
 }
 
-// 元素是否完整地落在视口内（顶部预留导航栏高度）
-function isFullyVisible(el) {
-  if (!el) return false;
-  const r = el.getBoundingClientRect();
-  return r.top >= 70 && r.bottom <= window.innerHeight;
-}
-
-// 智能聚焦搜索框
+// ================= 搜索与滚动定位 =================
 function focusSearch() {
-  const headerSearch = document.getElementById('header-search-input');
-  const pageSearch = document.getElementById('search-input');
-
-  // 1) 页面内搜索框可见时优先用它（它带着排序、筛选上下文）
-  if (isFullyVisible(pageSearch)) {
-    // 保险：如果此刻筛选栏正在收起（动画途中），先把 hide 去掉，
-    // 否则输入框会在聚焦之后继续淡出，用户还是看不到它
-    const wrapper = pageSearch.closest('.filter-wrapper');
-    if (wrapper) wrapper.classList.remove('hide');
-
-    pageSearch.focus();
-    pageSearch.select();
+  const field = document.getElementById('search-input');
+  const wrapper = field.closest('.filter-wrapper');
+  const rect = field.getBoundingClientRect();
+  if (rect.top >= document.querySelector('.site-header').offsetHeight &&
+      rect.bottom <= window.innerHeight && !wrapper.classList.contains('hide')) {
+    field.focus({ preventScroll: true });
+    field.select();
     return;
   }
-
-  // 2) 否则用顶部常驻搜索框（始终可见，按下去立刻有反馈）
-  if (headerSearch) {
-    headerSearch.focus();
-    headerSearch.select();
-
-    // 若当前在首屏，顺手滚到游戏列表，让用户看到筛选结果
-    if (window.scrollY < getContentStartY()) {
-      scrollToGames();
-    }
-    return;
-  }
-
-  // 3) 兜底：聚焦页面内搜索框并把它滚进视野
-  if (pageSearch) {
-    pageSearch.focus({ preventScroll: true });
-    pageSearch.select();
-    pageSearch.scrollIntoView({ behavior: 'smooth', block: 'center' });
-  }
+  const toggle = document.querySelector('.search-toggle');
+  if (toggle.getAttribute('aria-expanded') === 'true') {
+    document.getElementById('header-search-input').focus({ preventScroll: true });
+  } else toggle.click();
 }
 
-
-// ================= 首屏滚动交互逻辑 =================
-
-// 动态计算滚动的偏移量，精准定位到第一款游戏（避开顶部导航与吸顶筛选框）
-function getTargetScrollTop() {
-  const gameGrid = document.getElementById('game-grid');
-  if (!gameGrid) return 0;
-  const filterWrapper = document.querySelector('.filter-wrapper');
-  const filterHeight = filterWrapper ? filterWrapper.offsetHeight : 0;
-  const yOffset = -(filterHeight + 65 + 20);
-  return gameGrid.getBoundingClientRect().top + window.pageYOffset + yOffset;
-}
-
-// 平滑滚动到游戏列表
-function scrollToGames() {
-  window.scrollTo({ top: getTargetScrollTop(), behavior: 'smooth' });
-}
-
-// 内容区（首屏以下）的起始位置，用于判断"是否还在首屏区域"
 function getContentStartY() {
-  const contentSection = document.getElementById('content-section');
-  return contentSection ? contentSection.getBoundingClientRect().top + window.pageYOffset : 0;
+  return Math.round(library.getBoundingClientRect().top + window.scrollY -
+    document.querySelector('.site-header').offsetHeight);
+}
+
+function scrollToGames() {
+  document.querySelector('.filter-wrapper').classList.remove('hide');
+  window.scrollTo({ top: getContentStartY(), behavior: GV_MOTION.reduce ? 'instant' : 'smooth' });
+}
+
+// 矮屏上工具栏可能恰好位于视口底部。输入时让首排结果进入视野。
+function revealResults() {
+  if (window.scrollY < getContentStartY() &&
+      document.getElementById('game-grid').getBoundingClientRect().top > innerHeight - Math.min(340, innerHeight * .45)) {
+    scrollToGames();
+  }
+}
+
+// 海报视图和快速定位共用当前筛选结果。点击指定封面时保留排序。
+function browsePosters(startId) {
+  if (!appEl.querySelector('.game-card')) resetAllFilters();
+  const catalog = new Map(GAMES.map(game => [game.id, game]));
+  const games = [...appEl.querySelectorAll('.game-card')].map(card => catalog.get(card.dataset.game));
+  GV_TERMINAL.draw(games, id => {
+    // 浏览器返回时，收藏和最近浏览可能已经导致列表重绘。
+    const chosen = appEl.querySelector(`.game-card[data-game="${CSS.escape(id)}"]`);
+    if (!chosen) { scrollToGames(); return; }
+    chosen.querySelector('.card-link').focus({preventScroll:true});
+    animateLuckyCard(chosen);
+  }, startId);
 }
 
 function initScrollEffects() {
-  const heroSection = document.getElementById('hero-section');
-  const heroContent = document.querySelector('.hero-content');
-  const scrollHint = document.querySelector('.scroll-hint');
-  const exploreBtn = document.getElementById('explore-btn');
-  const gameGrid = document.getElementById('game-grid');
-  const filterWrapper = document.querySelector('.filter-wrapper'); // 获取筛选框
-
-  if (scrollHint) scrollHint.addEventListener('click', scrollToGames);
-  if (exploreBtn) exploreBtn.addEventListener('click', scrollToGames);
-
-  // 首屏滚出视口时暂停背景动画：省电，也避免看不见的地方持续重绘
-  if (heroSection && 'IntersectionObserver' in window) {
-    const heroObserver = new IntersectionObserver(function (entries) {
-      entries.forEach(function (entry) {
-        heroSection.classList.toggle('hero-paused', !entry.isIntersecting);
-      });
-    }, { threshold: 0 });
-    heroObserver.observe(heroSection);
+  const lucky = document.getElementById('lucky-btn');
+  const explore = document.getElementById('explore-btn');
+  const random = document.getElementById('hero-lucky');
+  function exploreLibrary(event) {
+    scrollToGames();
+    if (event.detail === 0) appEl.querySelector('.tab-btn.active').focus({ preventScroll: true });
   }
+  document.getElementById('scroll-down-btn').addEventListener('click', exploreLibrary);
+  explore.addEventListener('click', exploreLibrary);
 
-  // 监听滚动，控制动画和按钮显隐
-  let ticking = false;
-  let lastScrollY = window.scrollY; // 记录上一次的滚动位置
+  random.addEventListener('click', () => { spinDice(); browsePosters(); });
 
-  // ===== 筛选框显隐的防抖与滞回状态 =====
-  const HIDE_AT = 120;      // 卡片顶边进入该范围内，才可能收起
-  const SHOW_AT = 180;      // 卡片顶边超过该值才恢复显示（与 HIDE_AT 形成滞回，避免临界点抖动）
-  const DIR_DELTA = 8;      // 滚动方向判定的最小位移（px），过滤惯性滚动/回弹的微小抖动
-  const DIR_DELAY = 60;     // 方向反转需持续的时间（ms），避免手一抖就弹回
-  let direction = 0;        // 1 = 向下，-1 = 向上，0 = 未定
-  let pendingDir = 0;       // 待确认的方向
-  let pendingAt = 0;        // 待确认方向的起始时间
-
+  let pending = false;
+  let previousY = window.scrollY;
+  function update() {
+    const y = window.scrollY;
+    const distance = y - getContentStartY();
+    const panel = document.querySelector('.filter-wrapper');
+    explore.classList.toggle('visible', distance > 100);
+    lucky.classList.toggle('visible', random.getBoundingClientRect().bottom < 60);
+    // 列表下滑时让位给卡片，向上滚动、聚焦输入或展开菜单时恢复。
+    if (distance < 110 || previousY - y > 4 || panel.matches(':focus-within') || filtersOpen) {
+      panel.classList.remove('hide');
+    } else if (y - previousY > 8) panel.classList.add('hide');
+    if (Math.abs(y - previousY) > 4) previousY = y;
+    pending = false;
+  }
   window.addEventListener('scroll', () => {
-    if (!ticking) {
-      window.requestAnimationFrame(() => {
-        const scrollY = window.scrollY;
-        const heroHeight = heroSection.offsetHeight;
-        const targetTop = getTargetScrollTop();
-
-        // 1. 控制右下角悬浮按钮显隐
-        if (scrollY > targetTop + 100) {
-          exploreBtn.classList.add('visible');
-        } else {
-          exploreBtn.classList.remove('visible');
-        }
-
-        // 2. 筛选框的显隐（向上立即恢复，收起才做防抖）
-        if (filterWrapper && gameGrid) {
-          const delta = scrollY - lastScrollY;
-          const now = performance.now();
-          const gridTopDistance = gameGrid.getBoundingClientRect().top;
-
-          // 向上滚动：立即显示，不做任何延迟（用户最需要"往上滑就出来"的即时反馈）
-          if (delta <= -DIR_DELTA) {
-            direction = -1;
-            pendingDir = 0;
-            filterWrapper.classList.remove('hide');
-          }
-          // 向下滚动：需要累计位移并持续一小段时间，才认为"真的在往下浏览"
-          else if (delta >= DIR_DELTA) {
-            if (direction !== 1) {
-              if (pendingDir !== 1) {
-                pendingDir = 1;
-                pendingAt = now;
-              } else if (now - pendingAt >= DIR_DELAY) {
-                direction = 1;
-                pendingDir = 0;
-              }
-            }
-            // 确认向下且卡片快要贴上导航栏 -> 收起
-            // 例外：焦点在筛选栏内（正在输入搜索词）时不能收起，
-            // 否则用户刚按 / 聚焦到的输入框会被一起藏起来，看起来像"按了没反应"
-            const focusInsideFilter = filterWrapper.contains(document.activeElement);
-            if (direction === 1 && gridTopDistance < HIDE_AT && !focusInsideFilter) {
-              filterWrapper.classList.add('hide');
-            }
-          }
-          // 没有明显滚动（惯性/回弹等微小位移）：保持现状不动
-
-          // 滞回：一旦回到临界点之上方，无条件显示
-          if (gridTopDistance > SHOW_AT) {
-            filterWrapper.classList.remove('hide');
-          }
-        }
-
-        // 3. 首屏文字的视差淡出效果
-        if (scrollY <= heroHeight) {
-          if (heroContent) {
-            heroContent.style.opacity = 1 - (scrollY / (heroHeight * 0.6));
-            heroContent.style.transform = `translateY(${scrollY * 0.4}px)`;
-          }
-        }
-
-        // 更新上一次的滚动位置
-        lastScrollY = scrollY;
-        ticking = false;
-      });
-      ticking = true;
-    }
-  });
+    if (pending) return;
+    pending = true;
+    requestAnimationFrame(update);
+  }, { passive: true });
+  update();
 }
 
-// 启动
+// 从详情页通过浏览器后退时，页面可能直接从缓存恢复而不重新执行初始化。
+window.addEventListener('pageshow', event => {
+  if (!event.persisted) return;
+  favorites = GV_FAVORITES.read();
+  document.getElementById('fav-count').textContent = favorites.length;
+  document.getElementById('board-fav-count').textContent = favorites.length;
+  appEl.querySelector('.recent-strip')?.remove();
+  document.getElementById('game-grid').insertAdjacentHTML('beforebegin', renderRecentStrip());
+  renderCards();
+});
+
 document.addEventListener('DOMContentLoaded', () => {
-  readUrlState();   // 先从地址栏还原筛选条件（刷新 / 分享链接时生效）
-  initLibrary();    // 初始化游戏列表
-  initScrollEffects(); // 初始化首屏滚动
+  readUrlState();
+  initLibrary();
+  initScrollEffects();
+  GV_MOTION.watch(document.querySelectorAll('.stat-item, .stats-entry'));
+  // 从详情或看板搜索后直接展示结果，浏览器前进、后退时保留滚动位置。
+  if (location.search && !location.hash && performance.getEntriesByType('navigation')[0]?.type === 'navigate') {
+    window.scrollTo({ top: getContentStartY(), behavior: 'instant' });
+  }
 });

@@ -1,144 +1,77 @@
-// js/theme.js
-// 主题色切换：把用户选择的主色写入 CSS 变量，并持久化到 localStorage
-// 两个页面都会加载，刷新和跳转后保持一致
-
+// 在首帧之前恢复配色。原有的五套颜色仍使用原来的存储键和 ID。
 (function () {
   'use strict';
-
-  var STORAGE_KEY = 'gv_theme';
-
-  // 可选主题：name 用于提示，accent 是主色，soft 是柔和色，
-  // aux 是首屏极光的第二配色（让光晕层次更丰富）
-  var THEMES = [
-    { id: 'indigo',  name: '靛蓝', accent: '#6366f1', soft: '#818cf8', aux: '#8b5cf6' },
-    { id: 'emerald', name: '翡翠', accent: '#10b981', soft: '#34d399', aux: '#06b6d4' },
-    { id: 'amber',   name: '琥珀', accent: '#f59e0b', soft: '#fbbf24', aux: '#f97316' },
-    { id: 'rose',    name: '玫红', accent: '#f43f5e', soft: '#fb7185', aux: '#ec4899' },
-    { id: 'ocean',   name: '海蓝', accent: '#0ea5e9', soft: '#38bdf8', aux: '#6366f1' }
+  const STORAGE_KEY = 'gv_theme';
+  const THEMES = [
+    { id: 'signal',  name: '信号黄', accent: '#ffe000' },
+    { id: 'indigo',  name: '靛蓝',   accent: '#a3a6ff' },
+    { id: 'emerald', name: '翡翠',   accent: '#48e1ae' },
+    { id: 'amber',   name: '琥珀',   accent: '#ffac50' },
+    { id: 'rose',    name: '玫红',   accent: '#ff869e' },
+    { id: 'ocean',   name: '海蓝',   accent: '#67ceff' }
   ];
-
-  function hexToRgb(hex) {
-    var h = hex.replace('#', '');
-    if (h.length === 3) {
-      h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
-    }
-    return [
-      parseInt(h.slice(0, 2), 16),
-      parseInt(h.slice(2, 4), 16),
-      parseInt(h.slice(4, 6), 16)
-    ].join(', ');
-  }
-
-  // 把两个十六进制颜色按权重混合，用于从主色派生"浅色调"背景
-  function mixHex(baseHex, tintHex, weight) {
-    var a = baseHex.replace('#', '');
-    var b = tintHex.replace('#', '');
-    var out = '#';
-    for (var i = 0; i < 3; i++) {
-      var av = parseInt(a.substr(i * 2, 2), 16);
-      var bv = parseInt(b.substr(i * 2, 2), 16);
-      var v = Math.round(av * (1 - weight) + bv * weight);
-      out += ('0' + v.toString(16)).slice(-2);
-    }
-    return out;
-  }
-
-  // 把主题应用到根元素
+  let current;
   function applyTheme(id) {
-    var t = THEMES.filter(function (x) { return x.id === id; })[0] || THEMES[0];
-    var root = document.documentElement;
-    root.style.setProperty('--accent', t.accent);
-    root.style.setProperty('--accent-soft', t.soft);
-    root.style.setProperty('--accent-rgb', hexToRgb(t.accent));
-    root.style.setProperty('--accent-aux', t.aux);
-    root.style.setProperty('--accent-aux-rgb', hexToRgb(t.aux));
-
-    // 由主色派生出整站的浅色调，让列表页也能看出主题变化
-    root.style.setProperty('--bg', mixHex('#f8fafc', t.accent, 0.08));
-    root.style.setProperty('--panel-2', mixHex('#f1f5f9', t.accent, 0.07));
-    root.style.setProperty('--line', mixHex('#e2e8f0', t.accent, 0.12));
-
-    root.setAttribute('data-theme', t.id);
-    return t;
+    current = THEMES.find(t => t.id === id) || THEMES[0];
+    const root = document.documentElement;
+    root.style.setProperty('--accent', current.accent);
+    root.dataset.theme = current.id;
+    const label = document.getElementById('theme-current');
+    if (label) label.textContent = current.name;
+    document.querySelectorAll('.theme-dot').forEach(button => {
+      button.setAttribute('aria-pressed', String(button.dataset.themeId === current.id));
+    });
+    return current;
   }
 
-  function getSavedTheme() {
-    try {
-      return localStorage.getItem(STORAGE_KEY) || 'indigo';
-    } catch (e) {
-      return 'indigo';
-    }
+  function restoreTheme() {
+    try { applyTheme(localStorage.getItem(STORAGE_KEY)); }
+    catch { applyTheme(current?.id); }
   }
+  restoreTheme();
+  window.addEventListener('pageshow', event => {
+    if (event.persisted) restoreTheme();
+  });
 
-  function saveTheme(id) {
-    try {
-      localStorage.setItem(STORAGE_KEY, id);
-    } catch (e) {
-      /* 隐私模式下可能不可写，忽略 */
-    }
-  }
-
-  // 页面加载前就先应用，避免默认靛蓝闪一下
-  applyTheme(getSavedTheme());
-
-  // 渲染主题选择器（放在 header 里）
   function renderThemePicker() {
-    var host = document.getElementById('theme-picker');
+    const host = document.getElementById('theme-picker');
     if (!host) return;
-
-    var current = getSavedTheme();
-    var currentTheme = THEMES.filter(function (t) { return t.id === current; })[0] || THEMES[0];
-
-    // 左侧文字标签 + 当前主题名，让用户一眼知道这排色点是干什么的
-    var label = '<span class="theme-label">主题</span>' +
-                '<span class="theme-current" id="theme-current">' + currentTheme.name + '</span>';
-
-    var dots = THEMES.map(function (t) {
-      return '<button class="theme-dot' + (t.id === current ? ' active' : '') + '" ' +
-             'data-theme-id="' + t.id + '" ' +
-             'title="' + t.name + '" ' +
-             'aria-label="切换到' + t.name + '主题" ' +
-             'aria-pressed="' + (t.id === current) + '" ' +
-             'style="--dot-color: ' + t.accent + '">' +
-             '<span class="theme-dot-tip">' + t.name + '</span>' +
-             '</button>';
-    }).join('');
-
-    host.innerHTML = label + '<span class="theme-dots">' + dots + '</span>';
-
-    host.addEventListener('click', function (e) {
-      var dot = e.target.closest('.theme-dot');
-      if (!dot) return;
-      var id = dot.getAttribute('data-theme-id');
-      var t = applyTheme(id);
-      saveTheme(id);
-
-      host.querySelectorAll('.theme-dot').forEach(function (d) {
-        var on = d === dot;
-        d.classList.toggle('active', on);
-        d.setAttribute('aria-pressed', String(on));
-      });
-
-      // 同步更新右侧显示的当前主题名
-      var cur = document.getElementById('theme-current');
-      if (cur) {
-        cur.textContent = t.name;
-        cur.classList.add('pulse');
-        setTimeout(function () { cur.classList.remove('pulse'); }, 400);
-      }
+    host.innerHTML = `
+      <button class="header-icon theme-toggle" type="button" aria-label="切换主题色" title="切换主题色"
+              aria-expanded="false" aria-controls="theme-options">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+          <path d="M12 2.5a9.5 9.5 0 1 0 0 19c1.9 0 2.7-1.6 1.8-3.1-1.1-1.9-.3-3.4 1.9-3.4h1.7c2.6 0 4.1-2.1 4.1-4.4C21.5 6 16.9 2.5 12 2.5Z"/>
+          <path stroke-width="2.7" stroke-linecap="round" d="M6.7 12.6h.1m1.7-4.3h.1m4.2-1.5h.1m3.7 2.8h.1"/>
+        </svg>
+      </button>
+      <div id="theme-options" class="theme-options" hidden>
+        <div class="theme-label">主题色 <span id="theme-current">${current.name}</span></div>
+        <div class="theme-dots">${THEMES.map(t => `
+          <button type="button" class="theme-dot" style="--swatch:${t.accent}" data-theme-id="${t.id}"
+                  aria-pressed="${t === current}" title="${t.name}" aria-label="切换到${t.name}主题"></button>
+        `).join('')}</div>
+        <button type="button" class="motion-switch" data-motion-switch>
+          <i aria-hidden="true"><b></b><b></b><b></b><b></b><b></b></i>
+          <span>暂停动效</span>
+        </button>
+      </div>`;
+    GV_MOTION.apply();
+    host.addEventListener('click', event => {
+      const button = event.target.closest('.theme-dot');
+      if (!button) return;
+      if (current.id === button.dataset.themeId) return;
+      applyTheme(button.dataset.themeId);
+      GV_MOTION.play(button, [
+        { transform:'scale(.76)' }, { transform:'scale(1.13)' }, { transform:'scale(1)' }
+      ], {duration:310});
+      GV_MOTION.play(host.querySelector('#theme-current'), [
+        { transform:'translateX(-7px)',opacity:.24 }, { transform:'translateX(0)',opacity:1 }
+      ], {duration:280});
+      try { localStorage.setItem(STORAGE_KEY, current.id); } catch { /* 允许仅本页换色 */ }
     });
   }
-
-  // 暴露给外部（详情页目录高亮等可能需要读取当前主题）
-  window.GV_THEME = {
-    get: getSavedTheme,
-    apply: applyTheme,
-    list: THEMES
-  };
-
+  window.GV_THEME = { get: () => current.id, apply: applyTheme, list: THEMES };
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', renderThemePicker);
-  } else {
-    renderThemePicker();
-  }
+  } else renderThemePicker();
 })();

@@ -9,7 +9,31 @@ window.registerGame = function(gameData) {
 };
 
 // 兼容报错中全小写的调用方式
-window.registergame = window.registerGame; 
+window.registergame = window.registerGame;
+
+// 首页、详情和离线问答共用收藏状态。部分本地文件预览环境禁止访问存储，
+// 此时在当前页面保留更改，避免收藏读取失败导致整页无法渲染。
+window.GV_FAVORITES = (() => {
+  const key = 'gv_favorites';
+  let temporary = null;
+  function save(ids) {
+    try {
+      localStorage.setItem(key, JSON.stringify(ids));
+      temporary = null;
+    } catch { temporary = ids.slice(); }
+  }
+  function read() {
+    if (temporary) return temporary.slice();
+    const defaults = GAMES.filter(game => game.isFavorite).map(game => game.id);
+    try {
+      const saved = JSON.parse(localStorage.getItem(key));
+      if (Array.isArray(saved)) return saved;
+      if (saved === null) save(defaults);
+    } catch { /* 浏览器禁止存储或旧记录无法解析时，使用预设收藏。 */ }
+    return defaults;
+  }
+  return { read, save };
+})();
 
 // 挂载到 window，以便 detail.js 可以直接访问
 window.GAMES = [
@@ -19,7 +43,7 @@ window.GAMES = [
     title: '反恐精英2',
     en: 'Counter-Strike 2',
     desc: '一款“内核极度保守，表达极度现代”的竞技游戏。它用起源2引擎和子刷新率技术，提供了一个更精确的物理载体。',
-    cover: './image/cs2.jpg',
+    cover: './image/CS2.jpg',
     platforms: ['PC'],
     genres: ['射击', '电竞', '硬核'],
     rating: 9.4,
@@ -129,7 +153,7 @@ window.GAMES = [
     title: '剑星',
     en: 'Stellar Blade',
     desc: '动作冒险游戏，讲述了在末日环境中生存的人类与怪物战斗的故事。',
-    cover: './image/stellar-blade.jpg',
+    cover: './image/Stellar-Blade.jpg',
     platforms: ['PS5', 'PC'],
     genres: ['动作', '冒险', '科幻'],
     rating: 8.7,
@@ -180,7 +204,7 @@ window.GAMES = [
     title: 'EA SPORTS FC 26',
     en: 'EA SPORTS FC 26',
     desc: '站在一个微妙的位置上：EA把“真实足球”做成了一个仅限离线的橱窗，而在线玩家仍被留在了那个更快、更滑的旧世界里。',
-    cover: './image/fc26.jpg',
+    cover: './image/FC26.jpg',
     platforms: ['PC', 'PS5', 'Xbox', 'Switch'],
     genres: ['体育', '足球', '竞技'],
     rating: 7.4,

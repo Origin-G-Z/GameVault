@@ -96,25 +96,32 @@ function renderGame(game, meta) {
     .map((t) => `<span class="tag">${inline(t)}</span>`)
     .join('');
 
-  // 获取大图（如果没有专属横幅，就用首页的封面图）
-  const bannerImage = meta.cover || '';
-
   return `
     <article class="game">
-      <!-- 新增：顶部大图 Hero 区 -->
-      <header class="game-hero" style="background-image: url('.${bannerImage}')">
+      <header class="game-hero">
+        <img class="game-art" src=".${meta.cover}" alt="" fetchpriority="high">
         <div class="hero-overlay">
-          <div class="game-en">${game.en || ''}</div>
+          <div class="eyebrow game-en" lang="en">${game.en || ''}</div>
           <h1 class="game-title">${game.title}</h1>
           <p class="game-tagline">${inline(game.tagline || '')}</p>
           <div class="tags">${tags}</div>
+          <div class="game-metrics">
+            <span><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="m12 1 3.2 6.9L23 9l-5.6 5.4 1.4 7.6-6.8-3.6L5.2 22l1.4-7.6L1 9l7.8-1.1Z"/></svg>评分 <b>${Number(meta.rating).toFixed(1)}</b></span>
+            <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></svg>游玩 <b>${meta.hours} h</b></span>
+          </div>
         </div>
       </header>
 
       <!-- 正文与侧边目录 -->
       <div class="layout">
         <div class="game-body">${body}</div>
-        ${tocHtml ? `<nav class="toc"><div class="toc-title">目录导航</div>${tocHtml}</nav>` : ''}
+        ${tocHtml ? `<nav class="toc" aria-label="目录导航">
+          <button type="button" class="toc-title" aria-expanded="true" aria-controls="toc-content">
+            目录导航 <span lang="en">CONTENTS</span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m5 9 7 7 7-7"/></svg>
+          </button>
+          <div id="toc-content">${tocHtml}</div>
+        </nav>` : ''}
       </div>
     </article>
   `;

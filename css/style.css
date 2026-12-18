@@ -1,41 +1,76 @@
-:root {
-  /* 浅色主题配色 */
-  --bg: #f8fafc;         /* 极浅的蓝灰背景，比纯白护眼 */
-  --panel: #ffffff;      /* 卡片纯白底色 */
-  --panel-2: #f1f5f9;    /* 表格表头等次要背景 */
-  --text: #1e293b;       /* 深灰蓝文字，对比度高且不刺眼 */
-  --muted: #64748b;      /* 次要说明文字 */
-
-  /* ===== 主题强调色（可由 js/theme.js 动态切换） ===== */
-  --accent: #6366f1;     /* 强调色：明亮靛蓝（默认） */
-  --accent-2: #ec4899;   /* 次要强调色：明亮粉红（标题等） */
-
-  /* 首屏极光第二配色，随主题切换，用于让光晕更有层次 */
-  --accent-aux: #8b5cf6;
-  --accent-aux-rgb: 139, 92, 246;
-
-  /* 由 --accent 派生的半透明色，保证换色时所有阴影/背景一起变
-     使用相对颜色语法，现代浏览器均支持 */
-  --accent-rgb: 99, 102, 241;   /* 供 rgba() 使用的分量，js 会同步更新 */
-
-  --line: #e2e8f0;       /* 浅灰边框 */
-  --radius: 12px;
-  --max: 860px;
-
-  /* 浅色模式下必备的柔和阴影 */
-  --shadow-sm: 0 1px 3px rgba(0,0,0,0.05), 0 1px 2px rgba(0,0,0,0.03);
-  --shadow-md: 0 4px 6px -1px rgba(0,0,0,0.05), 0 2px 4px -1px rgba(0,0,0,0.03);
-  --shadow-lg: 0 10px 15px -3px rgba(0,0,0,0.05), 0 4px 6px -2px rgba(0,0,0,0.025);
+/* Saira 仅用于拉丁字母和数字，中文沿用系统字体。 */
+@font-face {
+  font-family: Saira;
+  src: url('../fonts/saira-latin.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
 }
 
-* { box-sizing: border-box; }
-html { scroll-behavior: smooth; }
+:root {
+  --bg: #f1f2f1;
+  --paper: #f7f8f6;
+  --ease: cubic-bezier(.16,.78,.22,1);
+  --panel: #fff;
+  --panel-2: #e8e9ea;
+  --ink: #17191c;
+  --dark: #17191c;
+  --text: #202226;
+  --muted: #60636a;
+  --line: #d3d5d7;
+  --accent: #ffe500;
+  --soft: color-mix(in srgb, var(--accent) 23%, white);
+  --max: 1480px;
+  --gutter: clamp(24px, 6.25vw, 132px);
+  --header-h: 76px;
+  --sans: "Segoe UI", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+  --display: Saira, Arial, var(--sans);
+  --mono: Consolas, "SFMono-Regular", "Liberation Mono", monospace;
+  --shadow: 0 8px 26px rgb(22 26 31 / 14%);
+  --cut: polygon(0 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%);
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: var(--header-h); }
 body {
   margin: 0;
   background: var(--bg);
   color: var(--text);
-  font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
-  line-height: 1.85;
-  font-size: 16px;
+  font: 16px/1.65 var(--sans);
   -webkit-font-smoothing: antialiased;
+}
+button, input, select, textarea { font: inherit; color: inherit; }
+button { border: 0; background: none; padding: 0; }
+button, select { cursor: pointer; }
+a { color: inherit; text-decoration: none; }
+svg { display: block; flex-shrink: 0; }
+[hidden] { display: none !important; }
+::selection { background: var(--accent); color: var(--ink); }
+:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+.frame { width: min(var(--max), 100% - 2 * var(--gutter)); margin-inline: auto; }
+.eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font: 650 12px/1.25 var(--display);
+  text-transform: uppercase;
+  letter-spacing: .18em;
+}
+.eyebrow::before {
+  content: "";
+  width: 36px;
+  height: 12px;
+  background: repeating-linear-gradient(-60deg, var(--ink) 0 4px, var(--accent) 4px 9px);
+}
+@media (max-width: 1000px) {
+  :root { --gutter: 4.5vw; --header-h: 60px; }
+}
+@media (max-width: 640px) {
+  :root { --gutter: 4.25vw; --header-h: 56px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    animation: none !important;
+    transition: none !important;
+  }
 }

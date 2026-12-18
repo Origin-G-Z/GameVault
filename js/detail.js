@@ -31,23 +31,21 @@ function init() {
   }
 
   // 3. 获取当前收藏状态
-  let favorites = JSON.parse(localStorage.getItem('gv_favorites')) || [];
-  let isFav = favorites.includes(id);
+  const isFav = GV_FAVORITES.read().includes(id);
 
   // 4. 渲染页面结构
   appEl.innerHTML = `
-    <div class="back-nav">
-      <a href="../index.html" class="back-btn">
+    <div class="detail-top-bar">
+      <a href="../index.html#content-section" class="back-btn">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
           <path d="M19 12H5M12 19l-7-7 7-7"/>
         </svg>
         返回游戏库
       </a>
-    </div>
-
-    <div class="detail-top-bar">
-      <button id="detail-fav-btn" class="detail-fav-btn ${isFav ? 'is-fav' : ''}">
-        ${isFav ? '❤️ 已加入喜欢' : '🤍 加入喜欢'}
+      <span class="file-number" lang="en">ARCHIVE / ${String(GAMES.indexOf(meta) + 1).padStart(3, '0')}</span>
+      <button type="button" id="detail-fav-btn" class="detail-fav-btn ${isFav ? 'is-fav' : ''}" aria-pressed="${isFav}">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M12 21 3.8 12.9C-1 7.5 5.4 1 10.9 5.6L12 6.7l1.1-1.1C18.6 1 25 7.5 20.2 12.9Z"/></svg>
+        <span>${isFav ? '已加入喜欢' : '加入喜欢'}</span>
       </button>
     </div>
 
@@ -58,36 +56,37 @@ function init() {
 
   // 5. 绑定收藏按钮事件
   const favBtn = document.getElementById('detail-fav-btn');
-  if (favBtn) {
-    favBtn.addEventListener('click', () => {
-      favorites = JSON.parse(localStorage.getItem('gv_favorites')) || [];
-      const index = favorites.indexOf(id);
-
-      if (index > -1) {
-        favorites.splice(index, 1);
-        isFav = false;
-        favBtn.classList.remove('is-fav');
-        favBtn.innerHTML = '🤍 加入喜欢';
-      } else {
-        favorites.push(id);
-        isFav = true;
-        favBtn.classList.add('is-fav');
-        favBtn.innerHTML = '❤️ 已加入喜欢';
-      }
-      localStorage.setItem('gv_favorites', JSON.stringify(favorites));
-    });
+  function updateFavorite(on) {
+    favBtn.classList.toggle('is-fav', on);
+    favBtn.setAttribute('aria-pressed', String(on));
+    favBtn.querySelector('span').textContent = on ? '已加入喜欢' : '加入喜欢';
   }
+  favBtn.addEventListener('click', () => {
+    const favorites = GV_FAVORITES.read();
+    const index = favorites.indexOf(id);
+    if (index > -1) favorites.splice(index, 1);
+    else favorites.push(id);
+    GV_FAVORITES.save(favorites);
+    updateFavorite(index === -1);
+    GV_MOTION.favorite(favBtn, index === -1);
+  });
+  window.addEventListener('pageshow', event => {
+    if (event.persisted) updateFavorite(GV_FAVORITES.read().includes(id));
+  });
 
   // 6. 记录到「最近浏览」
   recordRecentView(id);
 
   // 7. 侧边目录跟随滚动高亮
   initTocSpy();
+  GV_MOTION.watch(appEl.querySelectorAll(
+    '.game-body h2, .game-body blockquote, .callout, .link-cards, .article-image, .dv-link:not(.is-empty), .related-card'
+  ));
 
   // 更新标题并置顶
   document.title = `${gameData.title} · GameVault`;
   updateSocialMeta(gameData, meta);
-  window.scrollTo(0, 0);
+  if (!location.hash) window.scrollTo({ top: 0, behavior: 'instant' });
 }
 
 // ================= 最近浏览 =================
@@ -118,7 +117,7 @@ function renderDetailNav(id) {
 
   var prevHtml = prev
     ? `<a class="dv-link prev" href="detail.html?id=${prev.id}">
-         <img class="dv-cover" src="${coverSrc(prev.cover)}" alt="${escapeHtml(prev.title)}" loading="lazy">
+         <img class="dv-cover" src="${coverSrc(prev.cover)}" alt="" loading="lazy">
          <span class="dv-text">
            <span class="dv-dir">← 上一款</span>
            <span class="dv-name">${escapeHtml(prev.title)}</span>
@@ -128,7 +127,7 @@ function renderDetailNav(id) {
 
   var nextHtml = next
     ? `<a class="dv-link next" href="detail.html?id=${next.id}">
-         <img class="dv-cover" src="${coverSrc(next.cover)}" alt="${escapeHtml(next.title)}" loading="lazy">
+         <img class="dv-cover" src="${coverSrc(next.cover)}" alt="" loading="lazy">
          <span class="dv-text">
            <span class="dv-dir">下一款 →</span>
            <span class="dv-name">${escapeHtml(next.title)}</span>
@@ -160,7 +159,7 @@ function renderRelated(id) {
   var items = related.map(function (g) {
     return `
       <a class="related-card" href="detail.html?id=${g.id}">
-        <img src="${coverSrc(g.cover)}" alt="${escapeHtml(g.title)}" loading="lazy">
+        <img src="${coverSrc(g.cover)}" alt="" loading="lazy">
         <div class="related-info">
           <span class="related-name">${escapeHtml(g.title)}</span>
           <span class="related-meta">★ ${Number(g.rating).toFixed(1)} · ${g.hours} 小时</span>
@@ -177,40 +176,77 @@ function renderRelated(id) {
 
 // ================= 侧边目录滚动高亮 =================
 function initTocSpy() {
-  var links = [].slice.call(document.querySelectorAll('.toc-link'));
+  const links = Array.from(document.querySelectorAll('.toc-link'));
   if (!links.length) return;
+  const heads = links.map(link => document.getElementById(link.getAttribute('href').slice(1)));
+  const toggle = document.querySelector('.toc-title');
+  const list = document.getElementById('toc-content');
+  const header = document.querySelector('.site-header');
+  const narrow = window.matchMedia('(max-width: 920px)');
 
-  var map = {};
-  links.forEach(function (a) {
-    var hash = a.getAttribute('href') || '';
-    if (hash.charAt(0) === '#') map[hash.slice(1)] = a;
+  const heading = document.createElement('strong');
+  heading.className = 'current-chapter';
+  heading.setAttribute('aria-hidden', 'true');
+  toggle.querySelector('svg').before(heading);
+
+  function expand(open) {
+    list.hidden = !open;
+    toggle.setAttribute('aria-expanded', String(open));
+    if (open && narrow.matches) {
+      const selected = list.querySelector('.active');
+      if (selected) list.scrollTop = selected.offsetTop - (list.clientHeight - selected.offsetHeight) / 2;
+    }
+  }
+  expand(!narrow.matches);
+  narrow.addEventListener('change', () => expand(!narrow.matches));
+  toggle.addEventListener('click', () => expand(list.hidden));
+  document.addEventListener('click', event => {
+    if (narrow.matches && !list.hidden && !toggle.contains(event.target)) expand(false);
+  });
+  list.parentElement.addEventListener('keydown', event => {
+    if (event.key !== 'Escape' || list.hidden) return;
+    expand(false);
+    toggle.focus({preventScroll:true});
   });
 
-  var heads = [].slice.call(document.querySelectorAll('.game-body h2[id]'));
-  if (!heads.length) return;
-
-  function activate(id) {
-    links.forEach(function (a) { a.classList.remove('active'); });
-    if (map[id]) map[id].classList.add('active');
-  }
-
-  if (!('IntersectionObserver' in window)) {
-    activate(heads[0].id);
-    return;
-  }
-
-  // 进入页面时先高亮第一章，避免目录一开始没有任何选中项
-  activate(heads[0].id);
-
-  // 以"顶部往下 120px 到 视口 55% 处"作为触发带，
-  // 保证高亮的是当前正在读的那一节，而不是刚露头的下一节
-  var observer = new IntersectionObserver(function (entries) {
-    entries.forEach(function (entry) {
-      if (entry.isIntersecting) activate(entry.target.id);
+  // 长标题之间可能只隔很短一段。按标题是否越过导航下沿判断，避免同时点亮相邻章节。
+  let current = -1;
+  let pending = false;
+  function update() {
+    pending = false;
+    const edge = header.offsetHeight + (narrow.matches ? toggle.offsetHeight + 32 : 48);
+    let next = 0;
+    heads.forEach((head, index) => {
+      if (head && head.getBoundingClientRect().top <= edge) next = index;
     });
-  }, { rootMargin: '-120px 0px -55% 0px', threshold: 0 });
-
-  heads.forEach(function (h) { observer.observe(h); });
+    if (next === current) return;
+    if (current !== -1) {
+      links[current].classList.remove('active');
+      links[current].removeAttribute('aria-current');
+    }
+    const link = links[next];
+    link.classList.add('active');
+    link.setAttribute('aria-current', 'location');
+    heading.textContent = link.textContent;
+    if (narrow.matches) GV_MOTION.play(heading, [
+      {transform:'translateY(6px)',opacity:.3}, {transform:'translateY(0)',opacity:1}
+    ], { duration:260 });
+    current = next;
+    if (!list.hidden && !narrow.matches) {
+      const row = link.getBoundingClientRect();
+      const bounds = list.getBoundingClientRect();
+      if (row.bottom > bounds.bottom) list.scrollTop += row.bottom - bounds.bottom;
+      if (row.top < bounds.top) list.scrollTop -= bounds.top - row.top;
+    }
+  }
+  window.addEventListener('scroll', () => {
+    if (!pending) {
+      pending = true;
+      requestAnimationFrame(update);
+    }
+  }, { passive: true });
+  window.addEventListener('resize', update);
+  update();
 }
 
 // 根据当前游戏动态更新 SEO 描述与社交分享卡片信息
@@ -250,7 +286,7 @@ function updateSocialMeta(gameData, meta) {
     var percent = scrollable > 0 ? (window.scrollY / scrollable) * 100 : 0;
     // 限制在 0~100，避免回弹时出现负值或超过
     percent = Math.max(0, Math.min(100, percent));
-    bar.style.width = percent.toFixed(2) + '%';
+    bar.style.transform = 'scaleX(' + (percent / 100).toFixed(5) + ')';
     ticking = false;
   }
 
@@ -278,7 +314,7 @@ if (backToTopBtn) {
   });
 
   backToTopBtn.addEventListener('click', () => {
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo({ top: 0 });
   });
 }
 
