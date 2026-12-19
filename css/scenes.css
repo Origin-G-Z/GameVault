@@ -423,7 +423,7 @@
   .scene.airfield { --x: 81%; --y: 10%; }
   .hero-inner { align-items: flex-end; justify-content: center; }
   .hero-content { margin: 0; width: min(100%, 510px); height: calc(var(--stage) - var(--picture)); display: grid; align-content: center; }
-  .hero-title { font-size: clamp(44px,13.82vw,82px); margin-bottom: .18em; }
+  .hero-title { font-size: min(13.82vw,82px); margin-bottom: .18em; }
   .hero-ident { gap: 10px; font-size: clamp(16px,3.7vw,19px); }
   .hero-ident span + span { display: inline; padding-left: 10px; font-size: 10px; letter-spacing: .06em; }
   .hero-actions { margin-top: clamp(22px,5.7vw,32px); width: 100%; }
@@ -443,4 +443,7 @@
   .scene-pager button { width: 28px; }
   .hero-actions :is(a,button) { gap: 6px; font-size: 13px; }
   .hero-ident span + span { font-size: 9px; }
+}
+@media (max-width: 319px) {
+  .hero-ident span + span, .scene-route button b, .hero-actions .action-arrow { display: none; }
 }

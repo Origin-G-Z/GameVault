@@ -39,6 +39,7 @@
 .brand, .footer-logo { position: relative; --mark-w: 39px; }
 .brand::before { background: var(--ink); }
 .footer-logo { color: white; }
+.footer-logo::before { background: currentColor; }
 .brand::after, .footer-logo::after {
   content: "";
   position: absolute;
@@ -263,10 +264,26 @@
 /* 页脚 */
 .site-footer {
   position: relative;
-  background: var(--dark);
+  background:
+    radial-gradient(#acbcc91a .9px, transparent 1px) center / 20px 20px,
+    linear-gradient(105deg, #1d2329, #14191f 66%);
   color: #dde0e2;
   padding: 48px var(--gutter) 40px;
   font-size: 13px;
+}
+.site-footer::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  inset-inline: 0;
+  height: 6px;
+  background:
+    repeating-linear-gradient(-60deg, transparent 0 3px, var(--accent) 3px 7px) 100% 0 / 80px 100% no-repeat,
+    linear-gradient(var(--accent),var(--accent)) 0 0 / max(11vw,120px) 100% no-repeat,
+    linear-gradient(#ffffff42 1px, transparent 1px);
+}
+@media (min-width: 741px) {
+  .site-footer { padding-right: max(var(--gutter), var(--fab-size) + var(--fab-gap) + 22px); }
 }
 .footer-inner {
   margin-inline: auto;
@@ -277,20 +294,50 @@
 }
 .footer-slogan, .footer-tech, .footer-copy, .footer-badge { margin: 10px 0 0; color: #b7babd; }
 .footer-col-title, .footer-links { font-weight: 650; color: white; font-size: 14px; }
-.fp-links, .footer-links, .footer-link { display: flex; align-items: center; flex-wrap: wrap; }
-.fp-links { gap: 8px 18px; font: 520 14px var(--display); margin-top: 12px; }
+.footer-links, .footer-link { display: flex; align-items: center; flex-wrap: wrap; }
+.fp-links {
+  display: grid;
+  grid-template-columns: repeat(3, max-content);
+  gap: 6px clamp(16px,2.4vw,36px);
+  font: 600 14px/1.9 var(--display);
+  margin-top: 10px;
+}
+.fp-link { width: fit-content; }
+.fp-link::after {
+  content: "↗";
+  display: inline-block;
+  margin-left: .4em;
+  color: #94a1ac;
+  font: 12px var(--sans);
+  transition: transform .25s var(--ease);
+}
+.fp-link:hover::after { transform: translate(2px,-2px); color: inherit; }
 .footer-links { gap: 18px; justify-content: flex-end; }
 .footer-link { gap: 6px; }
-.footer-link svg { width: 16px; height: 16px; }
-.footer-inner a:hover, .badge-ver { color: var(--accent); }
+.footer-link svg { width: 16px; height: 16px; transition: transform .23s var(--ease); }
+.footer-link:hover svg { transform: translateY(-2px); }
+.footer-inner a { transition: color .18s; }
+.footer-inner a:is(:hover,:focus-visible) { color: var(--accent); }
 .footer-right { text-align: right; }
 .footer-tech span + span, .badge-sep { margin-left: 6px; }
 .footer-tech, .footer-badge, .footer-copy { font-size: 12px; }
-.footer-badge { margin-top: 3px; }
+.footer-badge { margin-top: 7px; }
+.badge-ver {
+  display: inline-block;
+  color: var(--ink);
+  background: var(--accent);
+  padding: 1px 8px;
+  font: 800 12px/1.35 var(--display);
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 5px), calc(100% - 5px) 100%, 0 100%);
+}
 
 @media (max-width: 1120px) {
   :root { --fab-size: 42px; --fab-gap: 12px; }
-  .footer-inner { grid-template-columns: 1fr 1fr 1fr; gap: 24px; }
+  .footer-inner { grid-template-columns: 1fr 1fr minmax(246px, 1fr); gap: 24px; }
+  .footer-links { gap: 12px; }
+}
+@media (min-width: 741px) and (max-width: 956px) {
+  .fp-links { grid-template-columns: repeat(2, max-content); }
 }
 @media (max-width: 1000px) {
   .header-inner { height: 60px; }
@@ -328,7 +375,10 @@
   .footer-inner { grid-template-columns: 1fr; }
   .footer-right { text-align: left; }
   .footer-links { justify-content: flex-start; }
-  .site-footer { padding-block: 34px 46px; }
+  .footer-links, .fp-links { row-gap: 2px; }
+  .footer-link, .fp-link { line-height: 36px; }
+  .footer-copy { width: fit-content; }
+  .site-footer { padding-block: 36px calc(38px + env(safe-area-inset-bottom)); }
 }
 @media (max-width: 640px) {
   .header-inner { height: 56px; }
@@ -345,4 +395,9 @@
   .brand { font-size: 18px; gap: 4px; }
   .site-nav a, .dial-toggle { font-size: 13px; }
   .header-icon, .header-github { width: 32px; }
+}
+@media (max-width: 319px) {
+  .brand { --mark-w: 24px; font-size: 16px; }
+  .header-icon, .header-github { width: 29px; }
+  .header-right { gap: 1px; }
 }

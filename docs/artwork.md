@@ -1,8 +1,10 @@
-# GameVault 首页插画
+# GameVault 场景与导航插画
 
 边境勘察、云上中继、空港巡航三张插画使用内置的 OpenAI 图像生成工具（`image_gen`）生成，再用 FFmpeg 转成 2079 × 756 像素的本地 WebP。画面为原创角色和场景，设计参考《明日方舟：终末地》的工业科幻美术。标题、导航、按钮和辅助线由网页单独绘制，便于适配不同屏幕和主题色。
 
-首屏海岸环线使用透明的 `image/coast.webp`，列车、星轨和标记由 `js/scenes.js` 绘制。导航转盘以 `image/relief.webp` 作为地图。其他三张插画在切换站点时加载，看板页头使用云上中继的局部。裁切和动效定位见 [场景样式](../css/scenes.css)。
+首屏海岸环线使用透明的 `image/coast.webp`，列车、星轨和标记由 `js/scenes.js` 绘制。游玩足迹使用 `image/relief.webp` 作为地图。其他三张插画在切换站点时加载，看板页头使用云上中继的局部。裁切和动效定位见 [场景样式](../css/scenes.css)。
+
+栏目导航的 `image/dial-terrain.webp` 使用内置 `image_gen` 生成，经 FFmpeg 转为 1460 × 608 像素的本地 WebP。轨道、站点标记、刻度盘与弧形声纹由网页绘制，随操作和主题色变化。
 
 ## 生成提示词
 
@@ -43,11 +45,11 @@ Style: refined razor sharp cel shading, delicate and precise anime lines, richly
 Constraints: original art only, no existing characters, no text, lettering, titles or logos, no interface, no borders, no signatures, no watermark, no frame. Not chibi, not realistic.
 ```
 
-## 海岸环线与导航地图
+## 海岸环线与游玩足迹
 
 同样使用内置工具生成并转换成 WebP，尺寸分别为 1706 × 922 和 1254 × 1254。
 
-### 海岸环线
+### [海岸环线](../image/coast.webp)
 
 ```text
 Use case: stylized-concept
@@ -58,7 +60,7 @@ Composition and transparency: The main tower rises at x=77% with spire at y=7%. 
 Constraints: Isolated subject with clean transparent cutout edges, transparent sky. No sky color. No sun. No geological background beyond the built-up island. No text, no numbers, no symbols, no logos or watermark, no characters, no train, no typography or graphic design elements or mockup. Image asset only.
 ```
 
-### 导航地图
+### [游玩足迹地图](../image/relief.webp)
 
 ```text
 Use case: stylized-concept
@@ -66,4 +68,18 @@ Asset type: a single original SQUARE 1:1 terrain relief asset for a high-end dig
 Primary request: a seamless edge-to-edge orthographic aerial view looking nearly straight down on a hyperdetailed three-dimensional cartographic relief model of a white rocky alpine mountain range around a winding glacial channel of muted cool gray-blue sea water in the lower third. An extremely beautiful pale mineral terrain miniature with steep snow-colored, faceted craggy ridges, gullies, carved valleys, extruded stepped contours. A narrow flat railway clearing traces a curve from the left coast to a little plateau mid-center to another cliffside on the right across the cliffs. Three extremely tiny remote industrial survey bases: a little cluster of bright white weather station domes at 24% left and 52% down, an architectural model of a sci-fi white railway hub with yellow details atop the center promontory at 51%, 58%, and four clustered charcoal gray satellite dishes at 75%, 40%. Each occupies less than eight percent of the picture, like fine little architectural models. The dominant element is white terrain. Restrained, tactile, immaculate detail. The train route highlight and markers will be overlaid in code later, do not draw them.
 Styling: premium science-fiction industrial design, white alabaster and pale warm chalk-gray architectural model with off-white snow and cool darker graphite-gray shadows. Touches of gray-blue in deep water. Precise dense micro detail in mountainous surface, crisp directional illumination from the upper left, realistic subtle ambient occlusion. Museum-quality topographic model with a grounded sense of realistic scale. Orthographic aerial camera, no horizon. Fill the entire square to all four edges with relief.
 Avoid: typography, map labels, lines or icons, numbers, logos, framework, visible UI, surrounding borders, compass circles, plinths, any text anywhere. No trees, vegetation, people. No vivid colors.
+```
+
+## [栏目导航地形底图](../image/dial-terrain.webp)
+
+```text
+Use case: stylized-concept
+Asset type: original ultra-wide 2.4:1 landscape digital cartographic relief plate for the inside of a dark circular navigation compass on a science-fiction website. Generate the MAP ART ONLY as an edge-to-edge rectangular landscape bitmap, no graphic UI whatsoever.
+Primary request: A stunning understated dark blue-charcoal 3D topographic survey map, gently oblique orthographic aerial view DOWN at a very wide and thin rugged mountain peninsula, with three clearly separated small, sharply rendered miniature isometric architecture clusters, in an elegant Japanese sci-fi field-survey aesthetic. A thin network of precise, fine, muted pale blue-silver contour lines wraps along the entire relief of every dark ridge, ravine and headland. Cool silver rimlight on peaks. Deep near-black navy background with coastlines fading naturally into it. No starry sky. Quiet low contrast slopes so that the tiny illuminated buildings stand out. Finely machined and meticulously detailed like a physical architectural scale model.
+Composition: Center the long strip of land horizontally across the image. Top and bottom edges fade into very dark charcoal navy void (#10151c). Exactly THREE small isolated outposts arranged from left to right with the middle one slightly lower. The three bright structures MUST be spaced at x=22%, x=50%, x=78%, all clearly visible inside the middle 70% of the width.
+LEFT (center at x=22%, y=41%): a silver-white futuristic radar observatory, one hemispherical metal dome on an industrial tower with a tall, skinny antenna mast and utility sheds.
+MIDDLE (center at x=50%, y=58%): a compact group of slender, angular, monolithic white concrete sci-fi industrial towers and ventilation stacks on a lower plateau.
+RIGHT (center at x=78%, y=38%): precisely modeled array of three angled white parabolic communications dishes of different sizes on a plateau.
+Each miniature cluster should be about 14 percent of total image width. Beautiful sophisticated hard-surface industrial detailing in the buildings, bright moonlit ivory over dark rock, tiny pale yellow safety decals and pinpricks of amber light in windows. Sparse landscape. Atmospheric occlusion. Clean dark satin material. Photorealistic 3D terrain with fine etched topography and crisp little 3D architectural dioramas, graphite and silver, not flat icons. Make this readable even when scaled small. Leave space immediately below all three bases for adding our own train route in code.
+Avoid: no connecting line or highlighted route, no roads or tracks between the three bases, no text, NO NUMBERS OR LETTERS, no labels, no icons, no pins, no markers, no arrows, no rings, no circular border, no UI, no compass, no framing, no logos, no watermarks, no people, no horizon, no large swath of yellow.
 ```
