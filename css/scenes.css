@@ -163,8 +163,21 @@
 }
 @keyframes base-rise { from { opacity: .22; transform: translate(28px, 16px); } }
 .viaduct img, .rail { inset: 0; height: 100%; }
-.rail .beacon { animation: beacon 3.4s ease-in-out infinite; }
-@keyframes beacon { 0%, 8%, 16%, 100% { opacity: .18; } 4%,12% { opacity: 1; } }
+.rail .beacon { animation: signal-pulse 4.8s ease-in-out var(--phase) infinite; opacity: .42; }
+.rail .signal-spill { animation-name: signal-spill; opacity: .18; }
+.rail .mast-light .beacon { animation-duration: 3.2s; }
+@keyframes signal-pulse {
+  0%, 24%, 100% { opacity: .1; }
+  3.5% { opacity: 1; }
+  9% { opacity: .91; }
+  15% { opacity: .3; }
+}
+@keyframes signal-spill {
+  0%, 30%, 100% { opacity: .025; }
+  5.5% { opacity: .96; }
+  11% { opacity: .72; }
+  19% { opacity: .17; }
+}
 .hero-inner { position: relative; display: flex; align-items: center; height: 100%; pointer-events: none; }
 .hero-content { margin-top: -2.5%; }
 .hero-title {

@@ -9,6 +9,15 @@ const orbit = ref(null)
 const travel = []
 const coaches = ['cab', 'passenger', 'passenger', 'cab']
 
+// 对准底图中各灯箱的发光面。远处信号灯的尺寸和光强随透视减小。
+const signals = [
+  { x: 289.3, y: 711.2, scale: .58, opacity: .58, phase: '-1.6s' },
+  { x: 523.4, y: 685.3, scale: .82, opacity: .8, phase: '-.85s' },
+  { x: 775, y: 660.2, scale: 1, opacity: 1, phase: '-.1s' },
+  { x: 1604.7, y: 618, scale: 1.08, opacity: .88, phase: '-3.3s' },
+  { x: 1365.6, y: 9, scale: .76, opacity: 1, phase: '-1.9s', mast: true },
+]
+
 const ticks = Array.from({ length: 12 }, (_, i) => {
   const angle = i * Math.PI / 6
   return {
@@ -168,11 +177,12 @@ onBeforeUnmount(() => {
             <stop offset=".36" stop-color="#fafafa"/>
             <stop offset=".72" stop-color="white"/>
           </linearGradient>
+          <filter id="signal-edge"><feGaussianBlur stdDeviation=".57"/></filter>
           <mask id="rail-foreground" maskUnits="userSpaceOnUse" x="0" y="580" width="1360" height="230">
             <path d="M0 580H1360V810H0Z" fill="url(#rail-distance)"/>
             <path d="M138 733h2v8h-2ZM204 719h3v8h-3ZM287 705h4v11h-1v13h-2v-13h-1Z
                      M518 678q0-2 2-2h3q2 0 2 2v12h-2.5v16h-2v-16H518Z
-                     M769 655q0-4 4-4t4 4v13h-3v20h-2.5v-20H769Z" fill="#121212"/>
+                     M769 655q0-4 4-4t4 4v13h-3v20h-2.5v-20H769Z" fill="#121212" filter="url(#signal-edge)"/>
             <g fill="none" stroke="#313131" stroke-width="1.65">
               <path id="rail-fence" d="M139 740 205 733 289 724 359 716.4 443 709 522 702 621 693.7 699 687.4 773 681.4 873 675 977 668 1080 662.6 1200 655.2 1350 647.8"/>
               <use href="#rail-fence" y="4.3" opacity=".7"/>
@@ -191,7 +201,41 @@ onBeforeUnmount(() => {
             </g>
           </g>
         </g>
-        <g fill="var(--accent)" class="beacon"><circle cx="772" cy="657" r="3"/><circle cx="1360" cy="13" r="3"/><circle cx="1358" cy="11" r="7" opacity=".26"/></g>
+        <defs>
+          <filter id="signal-focus"><feGaussianBlur stdDeviation=".32"/></filter>
+          <radialGradient id="signal-glass" cx=".49" cy=".52" r=".51" fx=".38" fy=".3">
+            <stop stop-color="#aa8237"/>
+            <stop offset=".33" stop-color="var(--accent)" stop-opacity=".52"/>
+            <stop offset=".66" stop-color="#524227"/>
+            <stop offset=".84" stop-color="#202227" stop-opacity=".56"/>
+            <stop offset="1" stop-color="#222328" stop-opacity="0"/>
+          </radialGradient>
+          <radialGradient id="signal-lens">
+            <stop stop-color="#fff"/>
+            <stop offset=".34" stop-color="#fffef0"/>
+            <stop offset=".65" stop-color="var(--accent)"/>
+            <stop offset="1" stop-color="var(--accent)" stop-opacity="0"/>
+          </radialGradient>
+          <radialGradient id="signal-halo">
+            <stop stop-color="#fffbe0"/>
+            <stop offset=".19" stop-color="var(--accent)" stop-opacity=".68"/>
+            <stop offset=".43" stop-color="var(--accent)" stop-opacity=".24"/>
+            <stop offset=".72" stop-color="var(--accent)" stop-opacity=".06"/>
+            <stop offset="1" stop-color="var(--accent)" stop-opacity="0"/>
+          </radialGradient>
+        </defs>
+        <g v-for="lamp in signals" :key="lamp.x" :class="{ 'mast-light': lamp.mast }"
+           :transform="`translate(${lamp.x} ${lamp.y}) scale(${lamp.scale})`"
+           filter="url(#signal-focus)" :opacity="lamp.opacity" :style="{ '--phase': lamp.phase }">
+          <path v-if="lamp.mast" d="M-1.6 1.5H1.6L.8 6H-.8Z" fill="#54575a"/>
+          <ellipse rx="2.65" ry="3" fill="url(#signal-glass)"/>
+          <g class="beacon signal-spill" fill="url(#signal-halo)">
+            <ellipse rx="10" ry="9"/>
+            <ellipse rx="15" ry="1.25" opacity=".65"/>
+          </g>
+          <ellipse class="beacon signal-core" rx="2.3" ry="2.55" fill="url(#signal-lens)"/>
+          <path d="M-1.4-.8Q-1-1.8.1-1.7" fill="none" stroke="#fff" stroke-width=".5" opacity=".65"/>
+        </g>
       </svg>
     </div>
   </div>
