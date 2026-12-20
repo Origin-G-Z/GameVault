@@ -18,7 +18,7 @@
 }
 #hero-section::before {
   content: "";
-  background: url('/image/terrain.svg') -8vw -9vw / min(59vw, 1150px) auto no-repeat;
+  background: url('../public/image/terrain.svg') -8vw -9vw / min(59vw, 1150px) auto no-repeat;
   mask-image: radial-gradient(ellipse 52% 89% at 0 0, #000 3%, transparent 94%);
   opacity: .17;
 }

@@ -1,6 +1,6 @@
 <script setup>
 import { nextTick, onBeforeUnmount, reactive, ref } from 'vue'
-import { games, links, motion, terminal } from '../../store.js'
+import { assetRoot, games, links, motion, terminal } from '../../store.js'
 import { pad, usePlayback } from '../../composables/homeMotion.js'
 import CoastScene from './CoastScene.vue'
 import RecordPlot from './RecordPlot.vue'
@@ -14,7 +14,7 @@ const playing = usePlayback(panel, true)
 
 const stations = ['海岸环线', '边境勘察', '云上中继', '空港巡航']
 const panoramas = ['frontier', 'relay', 'airfield'].map((id, i) => ({
-  id, index: i + 1, src: './image/' + id + '.webp',
+  id, index: i + 1, src: assetRoot + 'image/' + id + '.webp',
 }))
 const snow = [55, 37].map((length, layer) =>
   Array.from({ length }, (_, i) => ({

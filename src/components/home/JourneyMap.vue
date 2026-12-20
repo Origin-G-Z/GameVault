@@ -1,6 +1,6 @@
 <script setup>
 import { computed, nextTick, ref } from 'vue'
-import { games, favorites, links, motion } from '../../store.js'
+import { assetRoot, games, favorites, links, motion } from '../../store.js'
 import { navigateChapter, pad, remember, usePlayback } from '../../composables/homeMotion.js'
 
 const relief = ref(null)
@@ -82,7 +82,7 @@ async function changeStop(step) {
         </div>
 
         <div ref="relief" class="relief" role="group" aria-label="选择足迹站点">
-          <img :src="'./image/relief.webp'" alt="" width="1254" height="1254" loading="lazy" decoding="async">
+          <img :src="assetRoot + 'image/relief.webp'" alt="" width="1254" height="1254" loading="lazy" decoding="async">
           <svg class="track" viewBox="0 0 660 660" fill="none" aria-hidden="true">
             <defs>
               <g id="map-carriage" stroke-linejoin="round">

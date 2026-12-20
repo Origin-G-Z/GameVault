@@ -5,7 +5,7 @@
   <style id="page-transitions">@view-transition { navigation: auto; }</style>
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-  <link rel="icon" href="/image/vault.svg" type="image/svg+xml">
+  <link rel="icon" href="../public/image/vault.svg" type="image/svg+xml">
 
   <title>游戏鉴赏详情 | GameVault</title>
 
@@ -15,17 +15,17 @@
   <meta name="author" content="高梓源">
 
   <!-- ================= 社交分享卡片（OG / Twitter） ================= -->
-  <!-- 具体的游戏标题与封面图由 detail.js 在运行时动态注入 -->
+  <!-- 具体的游戏标题与封面图由 DetailView.vue 在运行时更新 -->
   <meta property="og:type" content="article">
   <meta property="og:site_name" content="GameVault">
   <meta property="og:title" content="游戏鉴赏详情 · GameVault">
   <meta property="og:description" content="GameVault 游戏鉴赏库 · 深度评测长文详情页。">
-  <meta property="og:image" content="../image/hero-bg.jpg">
+  <meta property="og:image" content="../public/image/hero-bg.jpg">
   <meta property="og:locale" content="zh_CN">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="游戏鉴赏详情 · GameVault">
   <meta name="twitter:description" content="GameVault 游戏鉴赏库 · 深度评测长文详情页。">
-  <meta name="twitter:image" content="../image/hero-bg.jpg">
+  <meta name="twitter:image" content="../public/image/hero-bg.jpg">
 
   <link rel="stylesheet" href="../css/style.css">
   <link rel="stylesheet" href="../css/common.css">
@@ -38,6 +38,6 @@
 <body id="top" class="page-detail" data-page="detail">
   <div id="gamevault"></div>
   <noscript>请启用 JavaScript 来浏览 GameVault。</noscript>
-  <script type="module" src="/src/main.js"></script>
+  <script defer src="../standalone/gamevault.js"></script>
 </body>
 </html>

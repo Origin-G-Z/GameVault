@@ -26,10 +26,11 @@ function webAddress(value) {
   }
 }
 
-function articleImage(src) {
+function articleImage(src, assetRoot) {
   if (typeof src !== 'string') return null
   // 允许站内图片及网络图片，不把任意协议交给浏览器。
-  if (/^(?:\.\.?\/|\/)?image\/(?:[\w-]+\/)*[\w-][\w.-]*$/i.test(src)) return src
+  const local = /^(?:\.\.?\/|\/)?(image\/(?:[\w-]+\/)*[\w-][\w.-]*)$/i.exec(src)
+  if (local) return assetRoot + local[1]
   return webAddress(src)?.href
 }
 
@@ -41,7 +42,7 @@ function linkCards(items) {
   })
 }
 
-export function prepareBlocks(blocks) {
+export function prepareBlocks(blocks, assetRoot = '../') {
   const anchors = new Set()
   const result = []
   for (const block of blocks) {
@@ -62,7 +63,7 @@ export function prepareBlocks(blocks) {
         rows: block.rows.filter(Array.isArray)
       })
     } else if (block.type === 'image') {
-      const src = articleImage(block.src)
+      const src = articleImage(block.src, assetRoot)
       if (src) result.push({ ...block, src })
     } else if (block.type === 'links' && Array.isArray(block.items)) {
       const items = linkCards(block.items)

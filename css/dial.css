@@ -14,7 +14,7 @@
 }
 #site-dial::backdrop { background: #101419; }
 #site-dial::before {
-  background: url('/image/terrain.svg') center / max(100%, 1120px) auto no-repeat;
+  background: url('../public/image/terrain.svg') center / max(100%, 1120px) auto no-repeat;
   opacity: .1;
   mask-image: radial-gradient(ellipse 52% 54%, transparent 28%, black 60%, transparent 100%);
 }
@@ -123,7 +123,7 @@
 }
 .dial-map::before {
   inset: 10% -4% 19%;
-  background: url('/image/dial-terrain.webp') center / 100% 80% no-repeat;
+  background: url('../public/image/dial-terrain.webp') center / 100% 80% no-repeat;
   filter: brightness(1.38);
   mask-image: radial-gradient(ellipse 51% 43%, #000 69%, transparent 100%);
 }

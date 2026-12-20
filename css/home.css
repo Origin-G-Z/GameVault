@@ -118,7 +118,7 @@
   z-index: -1;
 }
 .featured::before {
-  background: url('/image/terrain.svg') 46vw 36% / max(76vw, 780px) auto no-repeat;
+  background: url('../public/image/terrain.svg') 46vw 36% / max(76vw, 780px) auto no-repeat;
   filter: invert();
   opacity: .14;
   mask-image: linear-gradient(90deg, transparent 45%, black 97%);
@@ -279,7 +279,7 @@
 .sleeve::after { background: radial-gradient(#16191c16 .57px, transparent .7px) 0 0 / 3px 3px; }
 .sleeve-label, .sleeve-base { display: flex; gap: 2.2cqw; margin-inline: 4cqw; align-items: center; }
 .sleeve-label { font: 850 5cqw/1 var(--display); letter-spacing: -.04em; }
-.sleeve-label i { width: 1.08em; height: 1em; background: url('/image/vault.svg') center / contain no-repeat; }
+.sleeve-label i { width: 1.08em; height: 1em; background: url('../public/image/vault.svg') center / contain no-repeat; }
 .sleeve-label b, .sleeve-base b { font: 700 2.9cqw/1 var(--mono); letter-spacing: -.02em; }
 .sleeve-label b { margin-left: auto; }
 .sleeve-cover { width: 100%; height: 100%; object-fit: cover; }
@@ -349,7 +349,7 @@
     linear-gradient(100deg, #f8f9f6 20%, #edf0f0);
 }
 .journey::before {
-  background: url('/image/terrain.svg') -19vw -12vw / max(56vw, 850px) auto no-repeat;
+  background: url('../public/image/terrain.svg') -19vw -12vw / max(56vw, 850px) auto no-repeat;
   mask-image: radial-gradient(ellipse 52% 72% at 0 5%, black, transparent);
   opacity: .23;
 }

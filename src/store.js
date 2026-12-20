@@ -7,6 +7,8 @@ export { motion } from './motion.js'
 // 每个 HTML 入口创建独立应用。基础信息载入后再挂载页面，个人记录则持续同步。
 export const page = document.body.dataset.page
 export const root = page === 'home' ? './' : '../'
+// Vite 将 public 目录映射到站点根路径，直接打开文件时保留实际目录名。
+export const assetRoot = root + (import.meta.env.MODE === 'standalone' ? 'public/' : '')
 export const games = []
 export const favorites = shallowRef([])
 export const recent = shallowRef([])
@@ -57,7 +59,7 @@ function applyProfile(profile) {
 export async function initialize() {
   repository = apiBase ? createApi(apiBase) : (await import('./services/builtin.js')).builtin
   const [list, profile] = await Promise.all([repository.listGames(), repository.readProfile()])
-  const next = normalizeGames(list, root)
+  const next = normalizeGames(list, assetRoot)
   knownIds.clear()
   next.forEach(game => knownIds.add(game.id))
   applyProfile(profile)

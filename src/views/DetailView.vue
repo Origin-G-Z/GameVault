@@ -1,6 +1,6 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
-import { games, favorites, toggleFavorite, recordVisit, links, loadReview, motion } from '../store.js'
+import { assetRoot, games, favorites, toggleFavorite, recordVisit, links, loadReview, motion } from '../store.js'
 import ReviewBody from '../components/review/ReviewBody.vue'
 import ReviewContents from '../components/review/ReviewContents.vue'
 import { prepareBlocks, ReviewText } from '../components/review/content.js'
@@ -40,7 +40,7 @@ function like(event) {
 function updateMeta() {
   const title = (review.value.title || game.title) + ' · GameVault'
   const description = review.value.tagline || game.desc || ''
-  const image = game.cover || '../image/hero-bg.jpg'
+  const image = game.cover || assetRoot + 'image/hero-bg.jpg'
   document.title = title
   for (const [selector, value] of [
     ['meta[name="description"],meta[property="og:description"],meta[name="twitter:description"]', description],
@@ -83,7 +83,7 @@ async function fetchReview() {
   try {
     const data = await loadReview(id)
     if (!data || !Array.isArray(data.blocks) || (data.id && data.id !== id)) return
-    const blocks = prepareBlocks(data.blocks)
+    const blocks = prepareBlocks(data.blocks, assetRoot)
     if (!blocks.length) return
     review.value = { ...data, tags: Array.isArray(data.tags) ? data.tags : [], blocks }
   } catch {

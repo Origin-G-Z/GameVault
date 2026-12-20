@@ -1,6 +1,6 @@
 <script setup>
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { motion } from '../../store.js'
+import { assetRoot, motion } from '../../store.js'
 
 const props = defineProps({ playing: Boolean })
 const rail = ref(null)
@@ -131,7 +131,7 @@ onBeforeUnmount(() => {
       </g>
     </svg>
     <div class="viaduct">
-      <img :src="'./image/coast.webp'" width="1706" height="922" fetchpriority="high" alt="">
+      <img :src="assetRoot + 'image/coast.webp'" width="1706" height="922" fetchpriority="high" alt="">
       <svg ref="rail" class="rail" viewBox="0 0 1706 922">
         <defs>
           <clipPath id="line-end"><path d="M-90 540H1348L1353 750H1000L0 803H-90Z"/></clipPath>

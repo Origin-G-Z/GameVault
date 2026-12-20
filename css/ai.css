@@ -315,7 +315,7 @@ body.ai-open { overflow: hidden; }
 .ai-panel.open .ai-avatar { animation: settle .57s .13s var(--ease) backwards; }
 .ai-panel.open .ai-head-text { animation: lift .51s .16s var(--ease) backwards; }
 .ai-messages {
-  background: url('/image/terrain.svg') 54% -12% / 115% auto no-repeat;
+  background: url('../public/image/terrain.svg') 54% -12% / 115% auto no-repeat;
   background-color: #f1f3f1ed;
   background-blend-mode: screen;
   overflow-x: hidden;
@@ -328,7 +328,7 @@ body.ai-open { overflow: hidden; }
   height: clamp(120px,23dvh,215px);
   margin: -10px -18px -18px;
   background:
-    url('/image/coast.webp') right 48% / 100% auto no-repeat,
+    url('../public/image/coast.webp') right 48% / 100% auto no-repeat,
     radial-gradient(circle at 60% 39%,var(--accent) 0 14%,transparent 14.3%),
     radial-gradient(circle at 60% 39%,transparent 0 34%,#7c818780 34.15% 34.35%,transparent 34.45%),
     radial-gradient(#6f798636 .8px,transparent 1px) 0 0 / 5px 5px;
