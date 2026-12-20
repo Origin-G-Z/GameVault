@@ -1,47 +1,57 @@
 <script setup>
-import { onBeforeUnmount, onMounted, ref } from 'vue'
-import { closeAuth } from '../../store.js'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { assetRoot, authTarget } from '../../store.js'
 import AuthForm from './AuthForm.vue'
 import SiteIcon from '../SiteIcon.vue'
 
-const props = defineProps({
-  initialMode: { type: String, default: 'login' },
-})
+const props = defineProps({ initialMode: { type: String, default: 'login' } })
+const emit = defineEmits(['close'])
 const dialog = ref(null)
+const busy = ref(false)
+const mode = ref(props.initialMode)
+const register = computed(() => mode.value === 'register')
+const lead = computed(() => {
+  if (register.value) return '绑定 Steam，建立你的个人游戏档案。'
+  if (authTarget.value?.section === 'comments') return '登录后回到评论区，继续参与讨论。'
+  if (authTarget.value?.section === 'rating') return '登录后为库存中的游戏评分。'
+  return '同步你的 Steam 游戏库、收藏和游玩足迹。'
+})
 
 function dismiss() {
-  if (dialog.value?.open) dialog.value.close()
-  else closeAuth()
+  if (!busy.value) dialog.value.close()
 }
-
-function closed() {
-  closeAuth()
-}
-
+const signal = () => document.dispatchEvent(new Event('gv-overlay'))
 onMounted(() => {
-  if (dialog.value && !dialog.value.open) {
-    dialog.value.showModal()
-    dialog.value.querySelector('input[name="username"]')?.focus()
-  }
+  dialog.value.showModal()
+  signal()
+  if (matchMedia('(pointer: fine)').matches) dialog.value.querySelector('[name="username"]')?.focus()
 })
-
 onBeforeUnmount(() => {
   if (dialog.value?.open) dialog.value.close()
+  signal()
 })
 </script>
 
 <template>
   <Teleport to="body">
-    <dialog ref="dialog" class="auth-dialog" aria-labelledby="auth-dialog-title"
-            @cancel.prevent="dismiss" @close="closed" @click.self="dismiss">
-      <div class="auth-dialog-card">
-        <button type="button" class="auth-dialog-close" aria-label="关闭登录窗口" title="关闭 (Esc)" @click="dismiss">
-          <SiteIcon name="close" />
-        </button>
-        <p class="eyebrow" lang="en">GAMEVAULT ACCOUNT</p>
-        <h2 id="auth-dialog-title">登录 GameVault</h2>
-        <p class="auth-dialog-lead">登录后解锁首页的「游玩足迹」，并同步收藏与最近浏览。</p>
-        <AuthForm :initial-mode="props.initialMode" @success="dismiss" />
+    <dialog ref="dialog" class="auth-dialog" aria-labelledby="auth-dialog-title" aria-describedby="auth-dialog-lead"
+            @cancel.prevent="dismiss" @close="emit('close')" @click.self="dismiss">
+      <div class="auth-dialog-card" :class="{ 'is-register': register }">
+        <button type="button" class="auth-dialog-close" :aria-label="register ? '关闭注册窗口' : '关闭登录窗口'"
+                title="关闭 (Esc)" :disabled="busy" @click="dismiss"><SiteIcon name="close" /></button>
+        <div class="auth-visual">
+          <img class="auth-scene" :src="assetRoot + 'image/frontier.webp'" alt="">
+          <img class="auth-scene secondary" :src="assetRoot + 'image/airfield.webp'" alt="">
+          <div class="auth-brand" aria-hidden="true"><img :src="assetRoot + 'image/vault.svg'" alt="">GameVault</div>
+          <div :key="mode" class="auth-caption">
+            <div class="auth-signal" aria-hidden="true"><i></i><i></i><i></i></div>
+            <h2 id="auth-dialog-title">{{ register ? '创建账号' : '欢迎回来' }}</h2>
+            <p id="auth-dialog-lead">{{ lead }}</p>
+          </div>
+        </div>
+        <div class="auth-dialog-body">
+          <AuthForm v-model:mode="mode" @busy="busy = $event" />
+        </div>
       </div>
     </dialog>
   </Teleport>

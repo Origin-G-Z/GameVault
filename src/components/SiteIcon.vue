@@ -16,5 +16,17 @@ defineProps({ name: { type: String, required: true } })
     <template v-else-if="name === 'lock'"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></template>
     <template v-else-if="name === 'chevron'"><path d="m6 9 6 6 6-6"/></template>
     <template v-else-if="name === 'logout'"><path d="M10 4H4v16h6M14 8l4 4-4 4m4-4H9"/></template>
+    <template v-else-if="name === 'mail'"><path d="M2 5h20v14H2zM3 6l9 7 9-7"/></template>
+    <template v-else-if="name === 'id'"><path d="M2 5h20v14H2zM14 10h5m-5 4h3M5 16q3-5 6 0M6 10a2 2 0 1 1 4 0 2 2 0 1 1-4 0"/></template>
+    <template v-else-if="name === 'tag'"><path d="M5 9h15M4 15h15M10 4 7 20M17 4l-3 16"/></template>
+    <template v-else-if="name === 'eye'"><path d="M2 12Q12 -3 22 12 12 27 2 12ZM9 12a3 3 0 1 0 6 0 3 3 0 1 0-6 0"/></template>
+    <template v-else-if="name === 'hidden'"><path d="M3 3l18 18M2 12Q5 7 7 7M10 5Q17 4 22 12L19 16M2 12Q9 22 16 18"/></template>
+    <template v-else-if="name === 'check'"><path d="m4 12 5 5L20 6"/></template>
+    <template v-else-if="name === 'arrow'"><path d="M3 12h17m-6-6 6 6-6 6"/></template>
+    <template v-else-if="name === 'comment'"><path d="M3 4h18v13H10l-6 4v-4H3zM7 9h10M7 13h6"/></template>
+    <template v-else-if="name === 'like'"><path d="M7 10v10H3V10zm0 0 4.3-7.1a1.6 1.6 0 0 1 2.9 1.2L13 9h5.6a2 2 0 0 1 2 2.4l-1.2 6.4a2.2 2.2 0 0 1-2.2 2.2H7"/></template>
+    <template v-else-if="name === 'reply'"><path d="M10 5 3 12l7 7M4 12h10q7 0 7 7"/></template>
+    <template v-else-if="name === 'delete'"><path d="M3 6h18M9 6V3h6v3m-10 0 1 15h12l1-15M10 10v7m4-7v7"/></template>
+    <template v-else-if="name === 'send'"><path d="m3 10 18-7-7 18-3-8-8-3Zm8 3L21 3"/></template>
   </svg>
 </template>

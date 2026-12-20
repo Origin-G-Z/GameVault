@@ -1,6 +1,6 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
-import { clearGameRating, openAuth, rateGame, user } from '../../store.js'
+import { clearGameRating, onlineMode, openAuth, rateGame, user } from '../../store.js'
 
 const props = defineProps({
   game: { type: Object, required: true },
@@ -36,7 +36,7 @@ function onInput(event) {
 
 async function submit() {
   if (!user.value) {
-    openAuth('login')
+    openAuth('login', { section: 'rating' })
     return
   }
   if (!canSubmit.value) return
@@ -49,7 +49,7 @@ async function submit() {
     message.value = '评分已提交，显示的是所有用户评分的平均分。'
   } catch (failure) {
     error.value = failure?.message || '评分提交失败，请稍后重试'
-    if (failure?.status === 401) openAuth('login')
+    if (failure?.status === 401) openAuth('login', { section: 'rating' })
   } finally {
     busy.value = false
   }
@@ -67,7 +67,7 @@ async function clearMine() {
     message.value = '已清除我的评分。'
   } catch (failure) {
     error.value = failure?.message || '清除评分失败，请稍后重试'
-    if (failure?.status === 401) openAuth('login')
+    if (failure?.status === 401) openAuth('login', { section: 'rating' })
   } finally {
     removing.value = false
   }
@@ -75,7 +75,7 @@ async function clearMine() {
 </script>
 
 <template>
-  <section class="rating-panel" aria-labelledby="rating-panel-title">
+  <section id="rating" class="rating-panel" aria-labelledby="rating-panel-title">
     <div class="rating-panel-head">
       <p class="eyebrow" lang="en">COMMUNITY RATING</p>
       <h2 id="rating-panel-title">用户评分</h2>
@@ -118,9 +118,10 @@ async function clearMine() {
       <p v-if="error" class="rating-error" role="alert">{{ error }}</p>
     </div>
 
-    <div v-else class="rating-panel-control rating-guest">
+    <div v-else-if="onlineMode" class="rating-panel-control rating-guest">
       <p>登录 / 注册后即可为这款游戏评分，每人每个游戏一票，可随时修改。</p>
-      <button type="button" class="rating-submit" @click="openAuth('login')">登录后评分</button>
+      <button type="button" class="rating-submit" @click="openAuth('login', { section: 'rating' })">登录后评分</button>
     </div>
+    <div v-else class="rating-panel-control rating-guest"><p>离线浏览时展示内置评分。在线版可提交或修改自己的评分。</p></div>
   </section>
 </template>

@@ -1,6 +1,6 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
-import { page, links, headerQuery, homeSection, motion } from '../store.js'
+import { page, onlineMode, links, headerQuery, homeSection, motion } from '../store.js'
 import SiteIcon from './SiteIcon.vue'
 import HeaderAccount from './auth/HeaderAccount.vue'
 
@@ -145,7 +145,7 @@ onBeforeUnmount(() => events.abort())
             </button>
           </div>
         </div>
-        <HeaderAccount />
+        <HeaderAccount v-if="onlineMode" />
         <a class="header-github"
            href="https://github.com/Origin-G-Z/GameVault"
            target="_blank"

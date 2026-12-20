@@ -16,6 +16,8 @@ export const favorites = shallowRef([])
 export const recent = shallowRef([])
 export const user = ref(null)
 export const authMode = ref('')
+export const authTarget = shallowRef(null)
+export const resumeAfterLogin = shallowRef(null)
 export const steamOpen = ref(false)
 export const libraryError = ref('')
 export const homeSection = ref(0)
@@ -59,12 +61,14 @@ export function notify(message) {
   noticeTimer = setTimeout(() => { notice.value = '' }, 4800)
 }
 
-export function openAuth(mode = 'login') {
+export function openAuth(mode = 'login', target = null) {
+  authTarget.value = target
   authMode.value = mode === 'register' ? 'register' : 'login'
 }
 
 export function closeAuth() {
   authMode.value = ''
+  authTarget.value = null
 }
 
 export function openSteam() {
@@ -125,6 +129,7 @@ export async function initialize() {
   next.forEach(game => knownIds.add(game.id))
   nextCatalog.forEach(game => knownIds.add(game.id))
   applyProfile(profile)
+  restoreSignIn()
   games.length = 0
   next.forEach(game => games.push(game))
   catalogGames.length = 0
@@ -156,7 +161,7 @@ async function refresh() {
     const previousUserId = user.value?.id ?? null
     const profile = await repository.readProfile()
     if (request !== revision) return
-    const nextUserId = profile?.user?.id ?? null
+    const nextUserId = normalizeUser(profile?.user)?.id ?? null
     if (previousUserId !== nextUserId) {
       window.location.reload()
       return
@@ -248,22 +253,42 @@ function accountRepository() {
   return repository
 }
 
-export async function signIn(credentials) {
-  const profile = await accountRepository().login(credentials)
+function signedIn(profile, mode) {
   revision++
   applyProfile(profile)
   channel?.postMessage('changed')
-  if (typeof window !== 'undefined') window.location.reload()
+  // 重新加载个人库存后回到触发登录的章节，不自动提交评论、点赞或评分。
+  let target = authTarget.value
+  if (target?.owner && target.owner !== user.value.id) target = { section: target.section }
+  if (target?.section) history.replaceState(history.state, '', '#' + target.section)
+  try {
+    sessionStorage.setItem('gv_signin', JSON.stringify({
+      mode, account: user.value.id, path: location.pathname + location.search, target,
+    }))
+  } catch { /* 禁止存储时仍可通过章节锚点返回。 */ }
+  window.location.reload()
   return user.value
 }
 
+function restoreSignIn() {
+  if (!onlineMode) return
+  try {
+    const saved = sessionStorage.getItem('gv_signin')
+    if (!saved) return
+    sessionStorage.removeItem('gv_signin')
+    const last = JSON.parse(saved)
+    if (!user.value || last.account !== user.value.id || last.path !== location.pathname + location.search) return
+    resumeAfterLogin.value = last.target
+    notify((last.mode === 'register' ? '注册成功，欢迎 ' : '欢迎回来，') + user.value.displayName)
+  } catch { /* 没有可恢复的会话。 */ }
+}
+
+export async function signIn(credentials) {
+  return signedIn(await accountRepository().login(credentials), 'login')
+}
+
 export async function signUp(details) {
-  const profile = await accountRepository().register(details)
-  revision++
-  applyProfile(profile)
-  channel?.postMessage('changed')
-  if (typeof window !== 'undefined') window.location.reload()
-  return user.value
+  return signedIn(await accountRepository().register(details), 'register')
 }
 
 export async function signOut() {

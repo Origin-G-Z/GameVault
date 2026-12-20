@@ -38,3 +38,34 @@ export function normalizeSteamId(value) {
   if (steam3) return fromAccountId(steam3[1])
   return ''
 }
+
+// 表单只检查本地可判断的规则，邮箱、SteamID 和用户名是否已绑定由服务端判定。
+export function validateAuthField(key, values, registering) {
+  const name = values.username.trim()
+  switch (key) {
+    case 'username':
+      if (!name) return '请输入用户名'
+      if (registering && name.toLowerCase() === '__demo__') return '这个用户名为示例账户保留，请换一个'
+      if (registering && !/^[a-zA-Z0-9_\u4e00-\u9fff]{2,24}$/.test(name)) return '请用 2–24 位中英文、数字或下划线'
+      break
+    case 'displayName':
+      if (values.displayName.trim().length > 32) return '显示名称最多 32 个字符'
+      break
+    case 'email':
+      if (!normalizeEmail(values.email)) return values.email.trim() ? '请检查邮箱格式' : '请输入邮箱地址'
+      break
+    case 'steamId':
+      if (/steamcommunity\.com\/id\//i.test(values.steamId)) return '自定义链接无法识别，请改用 17 位 SteamID64'
+      if (!normalizeSteamId(values.steamId)) return values.steamId.trim() ? '请检查 SteamID 或数字资料链接' : '请填写 SteamID'
+      break
+    case 'password':
+      if (!values.password) return '请输入密码'
+      if (values.password.length > 128) return '密码最多 128 位'
+      if (registering && values.password.length < 8) return '密码至少 8 位'
+      break
+    case 'confirmPassword':
+      if (!values.confirmPassword) return '请再次输入密码'
+      if (values.confirmPassword !== values.password) return '两次输入的密码不一致'
+  }
+  return ''
+}

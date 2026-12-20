@@ -1,13 +1,14 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
 import {
-  assetRoot, games, catalogGames, favorites, toggleFavorite, recordVisit, links, loadReview, motion,
+  assetRoot, games, catalogGames, favorites, toggleFavorite, recordVisit, links, loadReview, motion, onlineMode,
 } from '../store.js'
 import { formatPlaytime } from '../services/playtime.js'
 import ReviewBody from '../components/review/ReviewBody.vue'
 import ReviewContents from '../components/review/ReviewContents.vue'
 import GameRating from '../components/review/GameRating.vue'
 import GameComments from '../components/review/GameComments.vue'
+import SiteIcon from '../components/SiteIcon.vue'
 import { prepareBlocks, ReviewText } from '../components/review/content.js'
 
 const params = new URLSearchParams(location.search)
@@ -49,6 +50,7 @@ const ratingSummary = ref({
 const chapters = computed(() => review.value?.blocks.filter(block => block.type === 'h2') ?? [])
 const pending = computed(() => review.value?.pending === true)
 const showTop = ref(false)
+const commentCount = ref(null)
 const progress = ref(0)
 let frame
 let observer
@@ -181,6 +183,9 @@ onBeforeUnmount(() => {
         </a>
         <span class="file-number" lang="en">ARCHIVE / {{ String(sequenceIndex + 1).padStart(3, '0') }}</span>
         <span v-if="catalogOnly" class="catalog-only-badge">不在你的 Steam 库存</span>
+        <a v-if="onlineMode" class="comments-jump" href="#comments" aria-label="跳到玩家评论">
+          <SiteIcon name="comment" /><span>评论</span><b v-if="commentCount != null">{{ commentCount }}</b>
+        </a>
         <button v-if="inLibrary" id="detail-fav-btn" type="button" class="detail-fav-btn" :class="{ 'is-fav': liked }"
                 :aria-pressed="liked" @click="like">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
@@ -258,7 +263,7 @@ onBeforeUnmount(() => {
         </div>
       </section>
 
-      <GameComments :game="game" />
+      <GameComments :key="game.id" :game="game" @count="commentCount = $event" />
     </template>
   </main>
 

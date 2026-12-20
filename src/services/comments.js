@@ -1,3 +1,6 @@
+export const MAX_COMMENT_LENGTH = 500
+export const MAX_REPLY_DEPTH = 8
+
 export function commentCharLength(text) {
   return Array.from(typeof text === 'string' ? text : '').length
 }
@@ -15,8 +18,8 @@ function byNewest(a, b) {
   return timeValue(b.comment) - timeValue(a.comment) || b.comment.id - a.comment.id
 }
 
-// 把服务端的平铺评论整理成树，再按前序展开成可直接渲染的行。顶层最新在前，回复按时间从旧到新。
-export function buildCommentRows(comments = []) {
+// 只对顶层话题应用排序，同一对话的回复始终按时间从旧到新。
+export function buildCommentRows(comments = [], order = 'newest') {
   if (!Array.isArray(comments)) return []
   const nodes = new Map()
   for (const comment of comments) nodes.set(comment.id, { comment, children: [] })
@@ -26,16 +29,31 @@ export function buildCommentRows(comments = []) {
     if (parent) parent.children.push(node)
     else roots.push(node)
   }
-  roots.sort(byNewest)
+  if (order === 'popular') {
+    roots.sort((a, b) => (b.comment.likeCount || 0) - (a.comment.likeCount || 0) || byNewest(a, b))
+  } else roots.sort(order === 'oldest' ? byOldest : byNewest)
   for (const node of nodes.values()) node.children.sort(byOldest)
 
   const rows = []
   const walk = (node, depth, parent) => {
+    const index = rows.length
     rows.push({ comment: node.comment, depth, replyToName: parent?.comment?.author?.name || null })
     for (const child of node.children) walk(child, depth + 1, node)
+    rows[index].replyCount = rows.length - index - 1
   }
   for (const root of roots) walk(root, 0, null)
   return rows
+}
+
+export function visibleCommentRows(rows, collapsed) {
+  if (!collapsed.size) return rows
+  const visible = []
+  for (let i = 0; i < rows.length; i++) {
+    const row = rows[i]
+    visible.push(row)
+    if (collapsed.has(row.comment.id)) i += row.replyCount
+  }
+  return visible
 }
 
 export function formatCommentTime(value, now = Date.now()) {
