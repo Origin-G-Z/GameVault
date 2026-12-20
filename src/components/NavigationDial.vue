@@ -7,7 +7,6 @@ import DialWaves from './dial/DialWaves.vue'
 import SiteIcon from './SiteIcon.vue'
 
 const rail = 'M0 246Q25 243 48 261T100 277H139C203 277 190 342 264 342H334C412 342 389 269 465 269H501Q540 269 562 253T600 241'
-const emit = defineEmits(['search'])
 defineExpose({ open })
 const actions = [
   { icon: 'home', label: '首页', code: 'HOME', href: page === 'home' ? '#top' : '../index.html' },
@@ -15,7 +14,7 @@ const actions = [
   { icon: 'fav', label: '我喜欢的', code: 'FAVORITES', href: root + 'pages/library.html?tab=fav' },
   { icon: 'stats', label: '数据看板', code: 'STATS', get href() { return links.stats } },
   { icon: 'lucky', label: '随机推荐', code: 'RANDOM', run: () => page === 'library' ? terminal.browsePosters() : terminal.random() },
-  { icon: 'search', label: '搜索游戏', code: 'SEARCH', run: () => emit('search') },
+  { icon: 'profile', label: '个人主页', code: 'PROFILE', href: links.profile },
 ]
 const stations = ['环线观测站', '边境枢纽', '云上中继']
 const markers = [[116,277],[298,342],[481,269]]
@@ -40,8 +39,9 @@ async function open() {
   mounted.value = true
   drag = null
   dragged = false
-  active.value = page === 'home' ? 0 : page === 'stats' ? 3 :
-    document.querySelector('[data-tab="fav"].active') ? 2 : 1
+  const section = page === 'library' && document.querySelector('[data-tab="fav"].active') ? 'fav' : page
+  const index = actions.findIndex(item => item.icon === section)
+  active.value = index >= 0 ? index : 1
   angle.value = bearings[active.value]
   await nextTick()
   dialog.value.showModal()

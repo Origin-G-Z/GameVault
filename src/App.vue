@@ -22,7 +22,6 @@ const loaders = {
 }
 const view = shallowRef(null)
 const failure = ref('')
-const header = ref(null)
 const dial = ref(null)
 const deck = ref(null)
 let stop
@@ -55,7 +54,7 @@ onBeforeUnmount(() => stop?.())
 
 <template>
   <template v-if="view">
-    <SiteHeader ref="header" @navigate="dial.open()" />
+    <SiteHeader @navigate="dial.open()" />
     <main v-if="libraryError && !['profile', 'catalog', 'detail'].includes(page)" class="steam-unavailable"
           :class="{ 'steam-connect': !user?.steamVerified }">
       <p class="eyebrow" lang="en">STEAM LIBRARY SYNC</p>
@@ -76,7 +75,7 @@ onBeforeUnmount(() => stop?.())
     </main>
     <component v-else :is="view" />
     <SiteFooter />
-    <NavigationDial ref="dial" @search="header.search()" />
+    <NavigationDial ref="dial" />
     <PosterDeck ref="deck" />
     <Assistant v-if="!['stats', 'profile'].includes(page) && games.length && !libraryError" />
     <AuthDialog v-if="authMode" :initial-mode="authMode" @close="closeAuth" />

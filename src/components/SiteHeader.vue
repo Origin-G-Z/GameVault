@@ -5,7 +5,6 @@ import SiteIcon from './SiteIcon.vue'
 import HeaderAccount from './auth/HeaderAccount.vue'
 
 defineEmits(['navigate'])
-defineExpose({ search: () => show('search') })
 const THEMES = [
   { id: 'signal',  name: '信号黄', accent: '#ffe000' },
   { id: 'indigo',  name: '靛蓝',   accent: '#a3a6ff' },
