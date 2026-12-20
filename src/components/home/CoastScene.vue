@@ -1,11 +1,13 @@
 <script setup>
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { assetRoot, motion } from '../../store.js'
+import TrainModel from './TrainModel.vue'
 
 const props = defineProps({ playing: Boolean })
 const rail = ref(null)
 const orbit = ref(null)
 const travel = []
+const coaches = ['cab', 'passenger', 'passenger', 'cab']
 
 const ticks = Array.from({ length: 12 }, (_, i) => {
   const angle = i * Math.PI / 6
@@ -20,25 +22,33 @@ const ticks = Array.from({ length: 12 }, (_, i) => {
 const track = [[-100,802],[0,775],[75,756],[148,745],[205,738],[284,729],
   [354,721],[445,714],[525,707],[625,699],[687,695],[770,688],[873,682],
   [970,676],[1102,669],[1210,663],[1350,656],[1600,647],[2000,637]]
-function pose(distance) {
-  const scale = .282 * Math.exp(distance * .00068)
-  const x = (scale - .282) / .00068
+function trackHeight(x) {
   const end = track.findIndex(point => point[0] > x)
   const [x1, y1] = track[Math.max(0, end - 1)]
   const [x2, y2] = track[Math.max(1, end)]
-  const slope = (y2 - y1) / (x2 - x1)
-  const y = y1 + (x - x1) * slope
-  return `translate(${x.toFixed(2)}px,${y.toFixed(2)}px) rotate(${Math.atan(slope).toFixed(4)}rad) scale(${scale.toFixed(4)})`
+  return y1 + (x - x1) * (y2 - y1) / (x2 - x1)
 }
 
 function at(index, progress) {
-  return pose(460 + 1630 * progress - 111 * index)
+  const distance = 460 + 1608 * progress - 111 * index
+  const scale = .282 * Math.exp(distance * .00068)
+  const x = (scale - .282) / .00068
+  // 用前后转向架的高差求坡度，避免经过采样点时车身突然转向。
+  const span = 33 * scale
+  const left = trackHeight(x - span)
+  const right = trackHeight(x + span)
+  const y = (left + right) / 2
+  const skew = Math.atan((right - left) / (2 * span) - .011)
+  const transform = `translate(${x.toFixed(2)}px,${y.toFixed(2)}px) skewY(${skew.toFixed(4)}rad) scale(${scale.toFixed(4)})`
+  // 抵消车身位移、透视和尾车镜像，使投在车身上的明暗带固定在站棚下。
+  const inverse = (index === coaches.length - 1 ? -1 : 1) / scale
+  return { transform, light: `scaleX(${inverse.toFixed(5)}) translateX(${(-x).toFixed(2)}px)` }
 }
+const resting = coaches.map((_, index) => at(index, .944))
 
 function syncPlayback() {
   for (const animation of travel) {
-    if (motion.reduce) animation.cancel()
-    else if (!props.playing) animation.pause()
+    if (motion.reduce || !props.playing) animation.pause()
     else animation.play()
   }
   if (!props.playing || motion.reduce) resetOrbit()
@@ -70,12 +80,14 @@ watch(() => props.playing, syncPlayback)
 onMounted(() => {
   rail.value.querySelectorAll('.coach').forEach((car, index) => {
     if (!car.animate) return
-    const keyframes = Array.from({ length: 97 }, (_, i) => ({ transform: at(index, i / 96) }))
-    const animation = car.animate(keyframes, {
-      duration: 14300, iterations: Infinity, easing: 'cubic-bezier(.35,.17,.39,1)', direction: 'alternate',
-    })
-    animation.currentTime = 8900
-    travel.push(animation)
+    const poses = Array.from({ length: 97 }, (_, i) => at(index, i / 96))
+    for (const [element, key] of [[car, 'transform'], [car.querySelector('.rail-lighting'), 'light']]) {
+      const animation = element.animate(poses.map(pose => ({ transform: pose[key] })), {
+        duration: 14300, iterations: Infinity, easing: 'cubic-bezier(.35,.17,.39,1)', direction: 'alternate',
+      })
+      animation.currentTime = 8900
+      travel.push(animation)
+    }
   })
   syncPlayback()
   document.addEventListener('gv-motion', syncPlayback)
@@ -133,31 +145,49 @@ onBeforeUnmount(() => {
     <div class="viaduct">
       <img :src="assetRoot + 'image/coast.webp'" width="1706" height="922" fetchpriority="high" alt="">
       <svg ref="rail" class="rail" viewBox="0 0 1706 922">
+        <TrainModel/>
         <defs>
-          <clipPath id="line-end"><path d="M-90 540H1348L1353 750H1000L0 803H-90Z"/></clipPath>
-          <linearGradient id="metal" x2="0" y2="1">
-            <stop stop-color="#fff"/><stop offset=".22" stop-color="#d9e0e3"/><stop offset="1" stop-color="#758290"/>
+          <linearGradient id="rail-daylight">
+            <stop stop-color="#dfebf6" stop-opacity=".42"/>
+            <stop offset=".45" stop-color="#fff5da" stop-opacity=".06"/>
+            <stop offset=".67" stop-color="#fffae8" stop-opacity=".08"/>
+            <stop offset=".696" stop-color="#31303a" stop-opacity=".17"/>
+            <stop offset=".714" stop-color="#fff7de" stop-opacity=".16"/>
+            <stop offset=".742" stop-color="#2a2933" stop-opacity=".19"/>
+            <stop offset=".765" stop-color="#2a2933" stop-opacity=".23"/>
+            <stop offset=".782" stop-color="#ffebb2" stop-opacity=".12"/>
+            <stop offset=".81" stop-color="#282831" stop-opacity=".19"/>
+            <stop offset=".88" stop-color="#282831" stop-opacity=".16"/>
+            <stop offset=".89" stop-color="#ffdf95" stop-opacity=".13"/>
+            <stop offset=".92" stop-color="#211e27" stop-opacity=".19"/>
+            <stop offset="1" stop-color="#2b2831" stop-opacity=".28"/>
           </linearGradient>
-          <pattern id="glass" patternUnits="userSpaceOnUse" width="14" height="12" y="-30">
-            <rect width="11" height="9" fill="#455461"/><path d="M1 0H7L2 9H0Z" fill="#77838f" opacity=".6"/>
-          </pattern>
+          <!-- 桥面、信号灯和护栏均来自原景，用遮罩保留前景的材质和透视。 -->
+          <linearGradient id="rail-distance">
+            <stop stop-color="#aaa"/>
+            <stop offset=".36" stop-color="#fafafa"/>
+            <stop offset=".72" stop-color="white"/>
+          </linearGradient>
+          <mask id="rail-foreground" maskUnits="userSpaceOnUse" x="0" y="580" width="1360" height="230">
+            <path d="M0 580H1360V810H0Z" fill="url(#rail-distance)"/>
+            <path d="M138 733h2v8h-2ZM204 719h3v8h-3ZM287 705h4v11h-1v13h-2v-13h-1Z
+                     M518 678q0-2 2-2h3q2 0 2 2v12h-2.5v16h-2v-16H518Z
+                     M769 655q0-4 4-4t4 4v13h-3v20h-2.5v-20H769Z" fill="#121212"/>
+            <g fill="none" stroke="#313131" stroke-width="1.65">
+              <path id="rail-fence" d="M139 740 205 733 289 724 359 716.4 443 709 522 702 621 693.7 699 687.4 773 681.4 873 675 977 668 1080 662.6 1200 655.2 1350 647.8"/>
+              <use href="#rail-fence" y="4.3" opacity=".7"/>
+              <use href="#rail-fence" y="4" stroke-width="8" stroke-dasharray="1.3 18" opacity=".55"/>
+            </g>
+          </mask>
         </defs>
-        <g clip-path="url(#line-end)">
-          <g v-for="(nose, index) in [true, false, false, true]" :key="index" class="coach" :style="{ transform: at(index, .944) }">
-            <g :transform="index === 3 ? 'scale(-1 1)' : null">
-              <path fill="#252e34" d="M-58 -12H55v7H-58z"/>
-              <path fill="url(#metal)" stroke="#26313a"
-                  :d="nose ? 'M-54 -6V-30Q-53 -35 -46 -36H25Q36 -36 45 -25L53 -15V-6Z' : 'M-54 -6V-30Q-53 -35 -46 -36H46Q53 -36 54 -30V-6Z'"/>
-              <path fill="#1f2a33" :d="nose ? 'M-53 -32H37L49 -19H-53Z' : 'M-53 -32H53V-19H-53Z'"/>
-              <path fill="url(#glass)" :d="nose ? 'M-50 -30h77v9H-50z' : 'M-50 -30h100v9H-50z'"/>
-              <template v-if="nose">
-                <path d="M29 -31h9l10 12H32Z" fill="#47525d"/>
-                <path stroke="white" stroke-width="2.5" d="M44 -15h8"/>
-              </template>
-              <path fill="var(--accent)" :d="nose ? 'M-54 -17H51L54 -9H-54Z' : 'M-54 -17H54V-9H-54Z'"/>
-              <path d="M-40 -6v-25h11v25M17 -6v-25h11v25M-12 -38h21" fill="none" stroke="#384249" stroke-width="1.5"/>
-              <rect x="-43" y="-5.6" width="84" height="5" rx="2" fill="#1e242b"/>
-              <path stroke="#141920" stroke-width="3" d="M-52 -32v25"/>
+        <g mask="url(#rail-foreground)">
+          <g v-for="(model, index) in coaches" :key="index" class="coach" :style="{ transform: resting[index].transform }">
+            <g :transform="index === coaches.length - 1 ? 'scale(-1 1)' : null">
+              <use :href="'#rail-' + model" filter="url(#rail-surface)"/>
+              <g :clip-path="'url(#rail-' + model + '-clip)'">
+                <rect class="rail-lighting" y="-35" width="1360" height="31" fill="url(#rail-daylight)"
+                      :style="{ transform: resting[index].light }"/>
+              </g>
             </g>
           </g>
         </g>
