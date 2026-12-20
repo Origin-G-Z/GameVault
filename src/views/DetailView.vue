@@ -4,6 +4,7 @@ import { assetRoot, games, favorites, toggleFavorite, recordVisit, links, loadRe
 import { formatPlaytime } from '../services/playtime.js'
 import ReviewBody from '../components/review/ReviewBody.vue'
 import ReviewContents from '../components/review/ReviewContents.vue'
+import GameRating from '../components/review/GameRating.vue'
 import { prepareBlocks, ReviewText } from '../components/review/content.js'
 
 const params = new URLSearchParams(location.search)
@@ -25,6 +26,11 @@ const related = game ? games
 const main = ref(null)
 const review = shallowRef(null)
 const loading = ref(Boolean(game))
+const ratingSummary = ref({
+  rating: game?.rating ?? null,
+  ratingCount: game?.ratingCount ?? 0,
+  myRating: game?.myRating ?? null,
+})
 const chapters = computed(() => review.value?.blocks.filter(block => block.type === 'h2') ?? [])
 const pending = computed(() => review.value?.pending === true)
 const showTop = ref(false)
@@ -50,6 +56,14 @@ function updateMeta() {
     ['meta[property="og:image"],meta[name="twitter:image"]', image]
   ]) {
     document.querySelectorAll(selector).forEach(tag => { tag.content = value })
+  }
+}
+
+function applyRating(result) {
+  ratingSummary.value = {
+    rating: result?.rating ?? null,
+    ratingCount: Number(result?.ratingCount) || 0,
+    myRating: result?.myRating ?? null,
   }
 }
 
@@ -174,7 +188,8 @@ onBeforeUnmount(() => {
               <span>
                 <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                   <path d="m12 1 3.2 6.9L23 9l-5.6 5.4 1.4 7.6-6.8-3.6L5.2 22l1.4-7.6L1 9l7.8-1.1Z"/>
-                </svg>评分 <b>{{ game.rating == null ? '暂无' : Number(game.rating).toFixed(1) }}</b>
+                </svg>评分 <b>{{ ratingSummary.rating == null ? '暂无' : Number(ratingSummary.rating).toFixed(1) }}</b>
+                <small v-if="ratingSummary.ratingCount" class="metric-count">（{{ ratingSummary.ratingCount }} 份评分）</small>
               </span>
               <span>
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
@@ -189,6 +204,8 @@ onBeforeUnmount(() => {
             </div>
           </div>
         </header>
+        <GameRating :game="game" :rating="ratingSummary.rating" :rating-count="ratingSummary.ratingCount"
+                    :my-rating="ratingSummary.myRating" @updated="applyRating" />
         <div class="layout" :style="chapters.length ? undefined : { gridTemplateColumns: '1fr' }">
           <ReviewBody :blocks="review.blocks" />
           <ReviewContents v-if="chapters.length" :chapters="chapters" />

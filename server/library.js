@@ -52,7 +52,8 @@ export async function readDemoGames() {
 
 // 注册用户只看自己的 Steam 库存：时长来自 Steam，有示例简介的复用示例介绍，其余使用占位简介。
 export async function readViewerGames(user) {
-  if (!user) return readDemoGames()
+  const aggregates = await readRatingAggregates()
+  if (!user) return applyRatingStats(await readDemoGames(), aggregates)
   const steamGames = await query(
     `SELECT app_id, name, playtime_forever_minutes, playtime_2weeks_minutes
        FROM user_steam_games WHERE user_id = ?
@@ -60,7 +61,8 @@ export async function readViewerGames(user) {
     [user.id],
   )
   if (!steamGames.length) return []
-  return buildViewerGames(await readDemoGames(), steamGames)
+  const [demoGames, myRatings] = await Promise.all([readDemoGames(), readMyRatings(user.id)])
+  return applyRatingStats(buildViewerGames(demoGames, steamGames), aggregates, myRatings)
 }
 
 // 纯映射：把 Steam 缓存行与示例简介按 AppID 对齐；时长始终使用 Steam 分钟。
@@ -93,4 +95,67 @@ export function buildViewerGames(demoGames, steamGames) {
       hasIntro: false,
     }
   })
+}
+
+async function readRatingAggregates() {
+  const rows = await query(
+    'SELECT app_id, ROUND(AVG(score), 1) AS rating, COUNT(*) AS ratingCount FROM user_ratings GROUP BY app_id',
+  )
+  return new Map(rows.map(row => [Number(row.app_id), {
+    rating: Number(row.rating),
+    ratingCount: Number(row.ratingCount),
+  }]))
+}
+
+async function readMyRatings(userId) {
+  const rows = await query('SELECT app_id, score FROM user_ratings WHERE user_id = ?', [userId])
+  return new Map(rows.map(row => [Number(row.app_id), Number(row.score)]))
+}
+
+export function applyRatingStats(games, aggregates = new Map(), myRatings = new Map()) {
+  return games.map(game => {
+    const appId = game.steamAppId == null ? null : Number(game.steamAppId)
+    const summary = appId == null ? null : aggregates.get(appId)
+    return {
+      ...game,
+      rating: summary ? summary.rating : null,
+      ratingCount: summary ? summary.ratingCount : 0,
+      myRating: appId != null && myRatings.has(appId) ? myRatings.get(appId) : null,
+    }
+  })
+}
+
+export async function readRatingForApp(appId, userId = null) {
+  const [summaryRows, ownRows] = await Promise.all([
+    query('SELECT ROUND(AVG(score), 1) AS rating, COUNT(*) AS ratingCount FROM user_ratings WHERE app_id = ?', [appId]),
+    userId == null
+      ? Promise.resolve([])
+      : query('SELECT score FROM user_ratings WHERE user_id = ? AND app_id = ? LIMIT 1', [userId, appId]),
+  ])
+  const summary = summaryRows[0]
+  return {
+    rating: Number(summary.ratingCount) ? Number(summary.rating) : null,
+    ratingCount: Number(summary.ratingCount),
+    myRating: ownRows.length ? Number(ownRows[0].score) : null,
+  }
+}
+
+// 当前用户游戏库里的游戏：既接受示例游戏 id，也接受 Steam 库存独有的 steam-<AppID>。
+export async function resolveUserGame(userId, gameId) {
+  const steamOnly = /^steam-(\d+)$/.exec(String(gameId))
+  if (steamOnly) {
+    const appId = Number(steamOnly[1])
+    const rows = await query(
+      'SELECT name FROM user_steam_games WHERE user_id = ? AND app_id = ? LIMIT 1',
+      [userId, appId],
+    )
+    return rows.length ? { id: String(gameId), appId, name: rows[0].name } : null
+  }
+  const rows = await query(
+    `SELECT g.id, g.steam_appid AS appId, g.title AS name
+       FROM games g JOIN user_steam_games sg ON sg.app_id = g.steam_appid
+      WHERE sg.user_id = ? AND g.id = ? LIMIT 1`,
+    [userId, gameId],
+  )
+  return rows.length ? { ...rows[0], appId: Number(rows[0].appId) } : null
 }

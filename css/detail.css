@@ -79,10 +79,12 @@
 .game-metrics {
   margin-top: 22px;
   gap: 16px;
+  row-gap: 9px;
+  flex-wrap: wrap;
   font-size: 13px;
   color: #dddfe1;
 }
-.game-metrics span { gap: 7px; }
+.game-metrics span { gap: 7px; white-space: nowrap; }
 .game-metrics span + span { padding-left: 16px; border-left: 1px solid #ffffff3b; }
 .game-metrics b { font: 640 18px/1 var(--display); color: white; }
 .game-metrics svg { width: 17px; height: 17px; color: var(--accent); }
@@ -381,4 +383,92 @@ tbody tr:nth-child(even) { background: #f6f7f7; }
 }
 @media (max-width: 700px) {
   .detail-fav-btn .favorite-flash { left: 21px; }
+}
+
+/* 用户评分：所有用户评分的平均值，登录用户可提交 / 修改自己的 0–10 分（0.5 分一档）。 */
+.metric-count { color: #bfc3c7; font: 600 11px/1 var(--sans); margin-left: -3px; }
+.rating-panel {
+  display: grid;
+  grid-template-columns: minmax(190px, .85fr) auto minmax(280px, 1.45fr);
+  align-items: center;
+  gap: clamp(20px, 2.8vw, 46px);
+  margin-top: 18px;
+  padding: clamp(18px, 1.9vw, 26px) clamp(20px, 2.2vw, 30px);
+  background: white;
+  border-left: 5px solid var(--accent);
+  box-shadow: 0 1px 3px #1117200c;
+}
+.rating-panel-head .eyebrow { color: var(--muted); }
+.rating-panel-head h2 {
+  margin: 7px 0 5px;
+  color: var(--ink);
+  font: 780 clamp(21px, 1.8vw, 27px)/1.2 var(--display);
+  letter-spacing: -.025em;
+}
+.rating-panel-head > p:last-child { margin: 0; max-width: 26em; color: var(--muted); font-size: 12px; line-height: 1.65; }
+.rating-panel-average {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 5px;
+  padding-left: clamp(20px, 2.4vw, 38px);
+  border-left: 1px solid var(--line);
+}
+.rating-panel-average strong {
+  color: var(--ink);
+  font: 800 clamp(40px, 3.6vw, 56px)/1 var(--display);
+  letter-spacing: -.045em;
+  font-variant-numeric: tabular-nums;
+}
+.rating-panel-average > span { color: var(--muted); font: 600 13px/1 var(--display); }
+.rating-panel-average small { flex-basis: 100%; margin-top: 4px; color: var(--muted); font-size: 11.5px; line-height: 1.4; }
+.rating-panel-control { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.rating-control-head { display: flex; align-items: baseline; gap: 8px; color: #4a4e52; font-size: 13px; }
+.rating-mine-label { font-weight: 600; }
+.rating-mine-value { color: var(--ink); font: 700 20px/1 var(--display); }
+.rating-mine-value small { margin-left: 1px; color: var(--muted); font: 600 11px/1 var(--sans); }
+.rating-mine-empty { color: var(--muted); }
+.rating-slider-row { display: flex; align-items: center; gap: 9px; color: var(--muted); font: 600 11px/1 var(--display); }
+.rating-slider { flex: 1; min-width: 0; height: 24px; margin: 0; accent-color: var(--accent); cursor: pointer; }
+.rating-slider:disabled { cursor: wait; opacity: .6; }
+.rating-picked {
+  min-width: 68px;
+  color: var(--ink);
+  text-align: right;
+  white-space: nowrap;
+  font: 760 20px/1 var(--display);
+  font-variant-numeric: tabular-nums;
+}
+.rating-picked small { color: var(--muted); font: 600 11px/1 var(--sans); }
+.rating-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.rating-submit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  padding: 0 15px;
+  color: white;
+  background: var(--ink);
+  font-size: 12.5px;
+  font-weight: 730;
+  transition: background .18s, color .18s;
+}
+.rating-submit:hover:not(:disabled) { color: var(--ink); background: var(--accent); }
+.rating-submit:disabled { opacity: .52; cursor: not-allowed; }
+.rating-clear { padding: 4px 0; color: var(--muted); font-size: 12px; text-decoration: underline; text-underline-offset: 2px; }
+.rating-clear:hover:not(:disabled) { color: var(--ink); }
+.rating-clear:disabled { opacity: .55; cursor: wait; }
+.rating-message { color: #42633f; font-size: 12px; line-height: 1.5; }
+.rating-error { margin: 0; color: #a02519; font-size: 12px; line-height: 1.5; }
+.rating-guest { align-items: flex-start; }
+.rating-guest > p { margin: 0; max-width: 34em; color: var(--muted); font-size: 12.5px; line-height: 1.65; }
+.rating-guest .rating-submit { flex: none; }
+@media (max-width: 920px) {
+  .rating-panel { grid-template-columns: auto minmax(0, 1fr); gap: 16px 24px; }
+  .rating-panel-head { grid-column: 1 / -1; }
+  .rating-panel-average { padding-left: 0; border-left: 0; }
+}
+@media (max-width: 640px) {
+  .rating-panel { grid-template-columns: 1fr; gap: 14px; padding: 18px 16px; }
+  .rating-panel-average { padding-top: 12px; border-top: 1px solid var(--line); }
 }

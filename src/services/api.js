@@ -64,6 +64,8 @@ export function createApi(baseURL, request = fetch) {
     },
     setFavorite: (id, selected) => send(`/me/favorites/${encodeURIComponent(id)}`, selected ? 'PUT' : 'DELETE'),
     recordVisit: id => send(`/me/recent/${encodeURIComponent(id)}`, 'POST'),
+    setRating: (id, score) => send(`/me/ratings/${encodeURIComponent(id)}`, 'PUT', { score }),
+    clearRating: id => send(`/me/ratings/${encodeURIComponent(id)}`, 'DELETE'),
     getSteamLibrary: () => send('/me/steam'),
     // Steam 请求失败时服务端会超时重试一次，等待时间要覆盖两次上游请求。
     syncSteamLibrary: () => send('/me/steam/sync', 'POST', undefined, 45000),

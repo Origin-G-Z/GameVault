@@ -16,6 +16,9 @@ const loaded = ref(false)
 const coverFailed = ref(false)
 const coverSrc = computed(() => coverFailed.value ? assetRoot + 'image/vault.svg' : props.game.cover)
 const rating = computed(() => props.game.rating == null ? '—' : Number(props.game.rating).toFixed(1))
+const ratingLabel = computed(() => props.game.rating == null
+  ? '暂无评分'
+  : `平均评分 ${rating.value}，共 ${props.game.ratingCount || 0} 份评分`)
 const twoWeeks = computed(() => formatPlaytime(props.game.twoWeeksMinutes))
 
 function coverError() {
@@ -63,7 +66,7 @@ const title = computed(() => {
         <div class="card-en" lang="en">{{ game.en }}</div>
       </div>
       <div class="card-meta">
-        <span class="meta-rating" :aria-label="'评分 ' + rating"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="m12 1 3.2 6.9L23 9l-5.6 5.4 1.4 7.6-6.8-3.6L5.2 22l1.4-7.6L1 9l7.8-1.1Z"/></svg>{{ rating }}</span>
+        <span class="meta-rating" :aria-label="ratingLabel" :title="ratingLabel"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="m12 1 3.2 6.9L23 9l-5.6 5.4 1.4 7.6-6.8-3.6L5.2 22l1.4-7.6L1 9l7.8-1.1Z"/></svg>{{ rating }}</span>
         <span class="meta-hours"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></svg>{{ game.hours ?? '—' }} 小时</span>
         <span class="meta-recent" :class="{ active: game.twoWeeksMinutes > 0 }" :title="'最近两周游玩 ' + twoWeeks">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 2.7-6.4L3 8"/><path d="M3 4v4h4M12 7v5l3 2"/></svg>

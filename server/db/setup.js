@@ -202,8 +202,18 @@ try {
       await connection.query('INSERT INTO user_favorites (user_id, game_id) VALUES (?, ?)', [demoUserId, game.id])
     }
 
+    // 示例账户原有的评分算作它的一票；之后页面展示的评分由 user_ratings 实时求平均。
+    await connection.query('DELETE FROM user_ratings WHERE user_id = ?', [demoUserId])
+    for (const game of catalog) {
+      if (game.steamAppId == null) continue
+      await connection.query(
+        'INSERT INTO user_ratings (user_id, app_id, score) VALUES (?, ?, ?)',
+        [demoUserId, game.steamAppId, Number(game.rating) || 0],
+      )
+    }
+
     await connection.commit()
-    console.log(`GameVault schema ready: demo account #${demoUserId}, ${catalog.length} games, ${catalog.length} reviews, ${platformIds.size} platforms, ${genreIds.size} genres.`)
+    console.log(`GameVault schema ready: demo account #${demoUserId}, ${catalog.length} games, ${catalog.length} reviews, ${catalog.length} demo ratings, ${platformIds.size} platforms, ${genreIds.size} genres.`)
     console.log(`Seeded ${reviewCount} reviews into MySQL database "${config.db.database}".`)
   } catch (error) {
     await connection.rollback()

@@ -7,6 +7,7 @@ import { attachUser, csrfGuard } from './auth.js'
 import authRoutes from './routes/auth.js'
 import gameRoutes from './routes/games.js'
 import meRoutes from './routes/me.js'
+import ratingRoutes from './routes/ratings.js'
 import steamRoutes from './routes/steam.js'
 import { SteamError } from './steam.js'
 
@@ -31,6 +32,7 @@ export function createApp() {
   })
   app.use('/api/auth', authRoutes)
   app.use('/api/games', gameRoutes)
+  app.use('/api/me/ratings', ratingRoutes)
   app.use('/api/me/steam', steamRoutes)
   app.use('/api/me', meRoutes)
   app.use('/api', (_req, res) => res.status(404).json({ error: '接口不存在' }))

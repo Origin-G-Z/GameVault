@@ -276,3 +276,19 @@ export async function fetchSteamLibrary() {
 export async function refreshSteamLibrary() {
   return steamRepository().syncSteamLibrary()
 }
+
+export async function rateGame(id, score) {
+  if (!authenticated) {
+    openAuth('login')
+    throw new Error('请先登录后再评分')
+  }
+  return repository.setRating(id, score)
+}
+
+export async function clearGameRating(id) {
+  if (!authenticated) {
+    openAuth('login')
+    throw new Error('请先登录后再评分')
+  }
+  return repository.clearRating(id)
+}

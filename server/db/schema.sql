@@ -116,6 +116,19 @@ CREATE TABLE IF NOT EXISTS user_recent (
   CONSTRAINT fk_user_recent_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
+CREATE TABLE IF NOT EXISTS user_ratings (
+  user_id BIGINT UNSIGNED NOT NULL,
+  app_id BIGINT UNSIGNED NOT NULL,
+  score DECIMAL(3,1) NOT NULL,
+  created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+  PRIMARY KEY (user_id, app_id),
+  KEY idx_user_ratings_app (app_id),
+  KEY idx_user_ratings_score (app_id, score),
+  CONSTRAINT fk_user_ratings_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
+  CONSTRAINT chk_user_ratings_score CHECK (score >= 0 AND score <= 10)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
 CREATE TABLE IF NOT EXISTS user_steam_games (
   user_id BIGINT UNSIGNED NOT NULL,
   app_id BIGINT UNSIGNED NOT NULL,

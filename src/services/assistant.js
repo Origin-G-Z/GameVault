@@ -59,10 +59,13 @@ export function createAssistant({ games: GAMES, favorites, loadReview, page, id 
   }
 
   function byHoursDesc(a, b) { return num(b.hours) - num(a.hours); }
-  function byRatingDesc(a, b) { return num(b.rating) - num(a.rating); }
+  function byRatingDesc(a, b) {
+    return (b.rating == null ? -1 : num(b.rating)) - (a.rating == null ? -1 : num(a.rating));
+  }
+  function ratingText(value) { return value == null ? '暂无评分' : num(value).toFixed(1); }
 
   function gameLine(g) {
-    return '**' + plain(g.title) + '** ★' + num(g.rating).toFixed(1) +
+    return '**' + plain(g.title) + '** ' + (g.rating == null ? '暂无评分' : '★' + num(g.rating).toFixed(1)) +
       ' · ' + fmtH(g.hours) + ' 小时 · ' + (g.platforms || []).join('/');
   }
 
@@ -307,10 +310,12 @@ export function createAssistant({ games: GAMES, favorites, loadReview, page, id 
 
     // 5. 平均
     if (hasAny(n, ['平均', '均值'])) {
-      var avgR = GAMES.reduce(function (s, g) { return s + num(g.rating); }, 0) / GAMES.length;
+      var rated0 = GAMES.filter(function (g) { return g.rating != null; });
+      var avgR = rated0.length ? rated0.reduce(function (s, g) { return s + num(g.rating); }, 0) / rated0.length : null;
       var avgH = totalHours() / GAMES.length;
       return {
-        text: GAMES.length + ' 款游戏平均每款 **' + avgH.toFixed(0) + ' 小时**，平均评分 **' + avgR.toFixed(2) + '**。',
+        text: GAMES.length + ' 款游戏平均每款 **' + avgH.toFixed(0) + ' 小时**，' +
+          (avgR == null ? '当前还没有用户评分。' : '已有评分的 ' + rated0.length + ' 款平均分 **' + avgR.toFixed(2) + '**。'),
         sources: ['游戏库'],
         suggestions: ['我玩得最久的是哪款', '评分最高的是哪款']
       };
@@ -332,10 +337,14 @@ export function createAssistant({ games: GAMES, favorites, loadReview, page, id 
 
     // 7. 评分排行
     if (hasAny(n, ['评分', '分数', '最好', '最高分', '口碑', '好评'])) {
-      var rt = GAMES.slice().sort(byRatingDesc).slice(0, 5);
-      var avg = GAMES.reduce(function (s, g) { return s + num(g.rating); }, 0) / GAMES.length;
+      var rated = GAMES.filter(function (g) { return g.rating != null; }).sort(byRatingDesc);
+      if (!rated.length) {
+        return { text: '当前游戏库里还没有任何评分。', sources: ['游戏库'], suggestions: ['推荐一款游戏', '我玩得最久的是哪款'] };
+      }
+      var rt = rated.slice(0, 5);
+      var avg = rated.reduce(function (s, g) { return s + num(g.rating); }, 0) / rated.length;
       return {
-        text: GAMES.length + ' 款的平均分是 **' + avg.toFixed(2) + '**。评分最高的 ' + rt.length + ' 款：\n' + listPlain(rt.map(gameLine)),
+        text: '已有评分的 ' + rated.length + ' 款平均分是 **' + avg.toFixed(2) + '**。评分最高的 ' + rt.length + ' 款：\n' + listPlain(rt.map(gameLine)),
         sources: ['游戏库 · rating'],
         suggestions: ['有哪些射击游戏', '推荐一款适合新手的']
       };
@@ -504,9 +513,10 @@ export function createAssistant({ games: GAMES, favorites, loadReview, page, id 
       };
     }
 
-    var picks = pool.sort(byRatingDesc).slice(0, 3);
+    var ratedPool = pool.filter(function (g) { return g.rating != null; });
+    var picks = (ratedPool.length ? ratedPool : pool).slice().sort(byRatingDesc).slice(0, 3);
     var cond = genre ? '「' + genre + '」' : (platform ? '「' + platform + '」' : '全库');
-    var text = '从' + cond + '里挑了 ' + picks.length + ' 款评分最高的：\n' + listPlain(picks.map(gameLine)) +
+    var text = '从' + cond + '里挑了 ' + picks.length + ' 款' + (ratedPool.length ? '评分最高的' : '') + '：\n' + listPlain(picks.map(gameLine)) +
       '\n\n' + plain(picks[0].desc);
     return {
       text: text,
@@ -538,13 +548,13 @@ export function createAssistant({ games: GAMES, favorites, loadReview, page, id 
         return {
           text: '结合正文的总结：\n「' + clip(summary[0].text, 180) + '」' +
             (summary[1] ? '\n\n「' + clip(summary[1].text, 120) + '」' : '') +
-            '\n\n我的评分：**' + num(meta.rating).toFixed(1) + '**，记录了 **' + fmtH(meta.hours) + ' 小时**。',
+            '\n\n用户平均评分：**' + ratingText(meta.rating) + '**，记录了 **' + fmtH(meta.hours) + ' 小时**。',
           sources: [summary[0].section || summary[0].chapter || '正文'],
           suggestions: ['多少钱', '适合新手吗']
         };
       }
       return {
-        text: '我的评分是 **' + num(meta.rating).toFixed(1) + '**，玩了 **' + fmtH(meta.hours) + ' 小时**。\n' + plain(meta.desc),
+        text: '用户平均评分是 **' + ratingText(meta.rating) + '**，玩了 **' + fmtH(meta.hours) + ' 小时**。\n' + plain(meta.desc),
         sources: ['游戏库'],
         suggestions: ['核心玩法是什么', '多少钱']
       };
@@ -566,7 +576,7 @@ export function createAssistant({ games: GAMES, favorites, loadReview, page, id 
         if (row) {
           return {
             text: '《' + title + '》的**' + row.label + '**：' + row.value +
-              '\n\n（我在我的记录里玩了 **' + fmtH(meta.hours) + ' 小时**，评分 **' + num(meta.rating).toFixed(1) + '**。）',
+              '\n\n（我在我的记录里玩了 **' + fmtH(meta.hours) + ' 小时**，用户平均评分 **' + ratingText(meta.rating) + '**。）',
             sources: ['基础信息速览'],
             suggestions: ['适合新手吗', '核心玩法是什么', '值得买吗']
           };
@@ -589,8 +599,8 @@ export function createAssistant({ games: GAMES, favorites, loadReview, page, id 
         };
       }
       return {
-        text: '简介里没有专门写上手门槛。\n参考数据：我玩了 **' + fmtH(meta.hours) + ' 小时**，评分 **' +
-          num(meta.rating).toFixed(1) + '**。' + plain(meta.desc),
+        text: '简介里没有专门写上手门槛。\n参考数据：我玩了 **' + fmtH(meta.hours) + ' 小时**，用户平均评分 **' +
+          ratingText(meta.rating) + '**。' + plain(meta.desc),
         sources: ['游戏库'],
         suggestions: ['多少钱', '核心玩法是什么']
       };
@@ -668,14 +678,15 @@ export function createAssistant({ games: GAMES, favorites, loadReview, page, id 
         return (where ? '[' + where + '] ' : '') + c.text;
       }).join('\n');
       return '游戏：' + plain(meta.title) + '（' + plain(meta.en) + '）\n' +
-        '评分：' + meta.rating + '　我的时长：' + meta.hours + ' 小时\n' +
+        '用户平均评分：' + (meta.rating == null ? '暂无评分' : meta.rating) + '　我的时长：' + meta.hours + ' 小时\n' +
         '类型：' + (meta.genres || []).join('、') + '　平台：' + (meta.platforms || []).join('、') + '\n' +
         '基础信息：\n' + rows.map(function (r) { return r.label + '：' + r.value; }).join('\n') +
         '\n正文摘要：\n' + body.slice(0, 5000);
     }
     return GAMES.map(function (g) {
       return '《' + plain(g.title) + '》｜' + plain(g.en) + '｜类型：' + (g.genres || []).join('、') +
-        '｜平台：' + (g.platforms || []).join('、') + '｜评分：' + g.rating + '｜我的时长：' + g.hours + 'h｜' + plain(g.desc);
+        '｜平台：' + (g.platforms || []).join('、') + '｜用户平均评分：' + (g.rating == null ? '暂无评分' : g.rating) +
+        '｜我的时长：' + g.hours + 'h｜' + plain(g.desc);
     }).join('\n');
   }
 

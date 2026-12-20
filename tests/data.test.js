@@ -45,6 +45,14 @@ test('后端记录校验、路径和个人记录去重', () => {
   assert.equal(steamOnly.hasIntro, false)
   assert.deepEqual(steamOnly.platforms, ['PC'])
   assert.equal(steamOnly.twoWeeksMinutes, 0)
+  assert.equal(steamOnly.ratingCount, 0)
+  assert.equal(steamOnly.myRating, null)
+  const [rated] = normalizeGames([{
+    id: 'steam-730', title: 'Counter-Strike 2', rating: 8.75, ratingCount: 4, myRating: 8.5,
+  }], '../')
+  assert.equal(rated.rating, 8.75)
+  assert.equal(rated.ratingCount, 4)
+  assert.equal(rated.myRating, 8.5)
   assert.throws(() => normalizeProfile({}, new Set()))
   const ids = ['8', '9', '10', '11', '12', '13']
   const profile = normalizeProfile({ favorites: [8, 8, 1000], recent: [null, 8, ...ids] }, new Set(ids))
@@ -120,11 +128,14 @@ test('远程模式使用当前会话，按契约读写且允许空的 204 响应
   await api.setFavorite('g1', true)
   await api.setFavorite('g1', false)
   await api.recordVisit('g1')
+  await api.setRating('g1', 8.5)
+  await api.clearRating('g1')
   await api.getSteamLibrary()
   await api.syncSteamLibrary()
   assert.deepEqual(calls, [
     'GET /api/games', 'GET /api/games/g1/review', 'GET /api/me',
     'PUT /api/me/favorites/g1', 'DELETE /api/me/favorites/g1', 'POST /api/me/recent/g1',
+    'PUT /api/me/ratings/g1', 'DELETE /api/me/ratings/g1',
     'GET /api/me/steam', 'POST /api/me/steam/sync',
   ])
 })
@@ -184,4 +195,22 @@ test('本地问答适配动态目录，不为统计下载长评', async () => {
   assert.deepEqual(reads, [])
   await assistant.prepare('单款游戏')
   assert.deepEqual(reads, ['g1'])
+})
+
+test('评分接口提交 0.5 步进的分值，并支持清除自己的评分', async () => {
+  const calls = []
+  const api = createApi('/api', async (url, options) => {
+    calls.push({ url, method: options.method, headers: options.headers, body: options.body })
+    return Response.json({ id: 'ready-or-not', appId: 1144200, rating: 8.7, ratingCount: 2, myRating: 8.5 })
+  })
+  const result = await api.setRating('ready-or-not', 8.5)
+  assert.equal(result.rating, 8.7)
+  assert.equal(result.myRating, 8.5)
+  await api.clearRating('ready-or-not')
+  assert.equal(calls[0].method, 'PUT')
+  assert.equal(calls[0].headers['X-Requested-With'], 'GameVault')
+  assert.equal(calls[0].headers['Content-Type'], 'application/json')
+  assert.deepEqual(JSON.parse(calls[0].body), { score: 8.5 })
+  assert.equal(calls[1].method, 'DELETE')
+  assert.equal(calls[1].body, undefined)
 })

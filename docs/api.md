@@ -1,6 +1,6 @@
 # GameVault HTTP 接口与 MySQL 后端
 
-仓库内的 Express 5 服务位于 `server/`，使用 `mysql2` 连接本机 MySQL 8。在线站点由 [`server/app.js`](../server/app.js) 提供同源 `/api`，并托管 `npm run build` 生成的 `dist/`。31 款游戏、2077 小时记录、31 篇评测和默认收藏都归入同一个「示例账户」，未登录访客默认读取它；登录 / 注册用户全站改用自己绑定 SteamID 的 Steam 官方库存与游玩时长。所有内容都保存在 MySQL 的 `gamevault` 数据库中；`src/data/` 仅作为导入种子与离线构建的数据源。
+仓库内的 Express 5 服务位于 `server/`，使用 `mysql2` 连接本机 MySQL 8。在线站点由 [`server/app.js`](../server/app.js) 提供同源 `/api`，并托管 `npm run build` 生成的 `dist/`。31 款游戏、2077 小时记录、31 篇评测、示例评分和默认收藏都归入同一个「示例账户」，未登录访客默认读取它；登录 / 注册用户全站改用自己绑定 SteamID 的 Steam 官方库存与游玩时长。所有登录用户都可评分，页面显示所有用户评分的平均分。所有内容都保存在 MySQL 的 `gamevault` 数据库中；`src/data/` 仅作为导入种子与离线构建的数据源。
 
 ## 本地启动
 
@@ -44,7 +44,7 @@ STEAM_API_KEY=……
 - 数据库实例：本机 `MySQL80` 服务，`127.0.0.1:3306`；数据库名 `gamevault`，应用连接账号 `gamevault_app`。
 - 表文件：由 MySQL 的 `datadir` 管理，本机为 `C:\ProgramData\MySQL\MySQL Server 8.0\Data\gamevault\`（可在 SQL 中执行 `SELECT @@datadir;` 查看）。Windows 上这个目录默认只允许管理员/MySQL 服务读取，请通过 SQL 或 Workbench 访问，不要直接改 `.ibd` 文件。
 - 连接密码：只在仓库根目录被 Git 忽略的 `.env` 中，未进入 Git、前端代码或 `dist/`。
-- 已入库数据：示例账户的 31 款游戏、31 篇评测、默认收藏、5 个平台、37 个类型，以及按用户隔离的会话、收藏和最近浏览。用户账号和绑定邮箱 / SteamID 在完成注册后产生；登录后首次加载或手动重新同步时，Steam 库存按用户缓存在 `user_steam_games` 与 `user_steam_sync` 两张表，不会改动示例目录。
+- 已入库数据：示例账户的 31 款游戏、31 篇评测、默认收藏、5 个平台、37 个类型，按用户隔离的会话、收藏和最近浏览，以及 `user_ratings` 中的用户评分。用户账号和绑定邮箱 / SteamID 在完成注册后产生；登录后首次加载或手动重新同步时，Steam 库存按用户缓存在 `user_steam_games` 与 `user_steam_sync` 两张表，不会改动示例目录。
 - 备份：用 `mysqldump -u gamevault_app -p --single-transaction gamevault > gamevault.sql`，或使用 MySQL Workbench 的导出功能。
 
 ## 数据表
@@ -53,7 +53,7 @@ STEAM_API_KEY=……
 
 | 表 | 内容 |
 | --- | --- |
-| `games` | 示例账户的 31 款游戏：标题、简介、封面、评分、时长、**近两周分钟数 `two_weeks_minutes`**、收录顺序、默认收藏标记；`steam_appid` 唯一（用于匹配 Steam 库存），`owner_user_id` 指向 `is_demo=1` 的示例账户 |
+| `games` | 示例账户的 31 款游戏：标题、简介、封面、初始示例评分、时长、**近两周分钟数 `two_weeks_minutes`**、收录顺序、默认收藏标记；`steam_appid` 唯一（用于匹配 Steam 库存），`owner_user_id` 指向 `is_demo=1` 的示例账户。对外显示的评分由 `user_ratings` 聚合，不再直接读取 `games.rating` |
 | `platforms`、`game_platforms` | 平台字典及游戏和平台的关联（含标签顺序） |
 | `genres`、`game_genres` | 类型字典及游戏和类型的关联（含标签顺序） |
 | `reviews` | 每款游戏的 `tagline`、`tags` 与结构化正文 `blocks`（JSON） |
@@ -61,10 +61,11 @@ STEAM_API_KEY=……
 | `sessions` | 会话令牌的 SHA-256 摘要、所属用户与过期时间 |
 | `user_favorites` | `(user_id, game_id)` 联合主键的收藏记录；`game_id` 可以是示例游戏 id，或该用户 Steam 库存独有的 `steam-<AppID>` |
 | `user_recent` | 每个用户最近浏览的游戏与时间，读取时按时间倒序取 5 条；同样支持 `steam-<AppID>` |
+| `user_ratings` | 每个登录用户对每款 Steam AppID 的一票：`user_id`、`app_id`、`score`（0–10 分，0.5 步进）、时间戳；`(user_id, app_id)` 联合主键 |
 | `user_steam_games` | 每个用户最近一次成功同步的 Steam 游戏：`app_id`、名称、总时长分钟、近两周分钟、图标 URL |
 | `user_steam_sync` | 每个用户的 Steam 同步摘要：绑定的 SteamID、游戏数、总分钟数与最近同步时间 |
 
-`npm run db:setup` 会执行建表语句并按 `games.id` 幂等更新示例目录、关联表与评测，不会清空用户、收藏和最近浏览。迁移包括：为旧版 `users` 补上 `email` / `steam_id` 及唯一索引，新增 `users.is_demo`、`games.steam_appid`、`games.owner_user_id`、`games.two_weeks_minutes`；确保唯一示例账户存在，并把 31 条 `games` 归到它名下；将种子中的 `isFavorite` 同步为示例账户的 `user_favorites`；移除 `user_favorites` / `user_recent` 指向示例 `games` 的外键以允许记录 `steam-<AppID>`。`users` 与 Steam 缓存表保留 `ON DELETE CASCADE`。
+`npm run db:setup` 会执行建表语句并按 `games.id` 幂等更新示例目录、关联表与评测，不会清空用户、收藏和最近浏览。迁移包括：为旧版 `users` 补上 `email` / `steam_id` 及唯一索引，新增 `users.is_demo`、`games.steam_appid`、`games.owner_user_id`、`games.two_weeks_minutes`、`user_ratings`；确保唯一示例账户存在，并把 31 条 `games` 归到它名下；将种子中的 `isFavorite` 同步为示例账户的 `user_favorites`；把种子里的 31 个评分写为示例账户在 `user_ratings` 的 31 票（重跑只重置示例账户自己的票，不删除真实用户评分）；移除 `user_favorites` / `user_recent` 指向示例 `games` 的外键以允许记录 `steam-<AppID>`。`users`、`user_ratings` 与 Steam 缓存表保留 `ON DELETE CASCADE`。
 
 ## 路由
 
@@ -73,7 +74,7 @@ STEAM_API_KEY=……
 | 方法 | 路径 | 成功结果 |
 | --- | --- | --- |
 | GET | `/health` | 200，`{ "ok": true, "database": "connected" }` |
-| GET | `/games` | 200，按当前会话返回游戏数组：访客是示例账户 31 款；登录用户是自己的 Steam 库存映射结果（按时长倒序）；未同步时为空数组 |
+| GET | `/games` | 200，按当前会话返回游戏数组：访客是示例账户 31 款；登录用户是自己的 Steam 库存映射结果（按时长倒序）；未同步时为空数组。每项含 `rating`（所有用户平均）、`ratingCount`、`myRating` |
 | GET | `/games/:id/review` | 200，返回一篇评测；登录用户的 `steam-<AppID>` 没有示例简介时返回 `pending: true` 的占位正文 |
 | POST | `/auth/register` | 201，创建账号并登录，返回当前用户资料 |
 | POST | `/auth/login` | 200，登录并返回当前用户资料 |
@@ -82,6 +83,8 @@ STEAM_API_KEY=……
 | PUT | `/me/favorites/:id` | 加入收藏，重复操作仍成功 |
 | DELETE | `/me/favorites/:id` | 取消收藏，已经移除也成功 |
 | POST | `/me/recent/:id` | 将一款游戏移动到最近浏览首位 |
+| PUT | `/me/ratings/:id` | 当前用户给游戏打 0–10 分（0.5 步进），新增或修改自己的一票；200 返回最新平均分与人数 |
+| DELETE | `/me/ratings/:id` | 清除当前用户对这款游戏的评分；200 返回最新平均分与人数 |
 | GET | `/me/steam` | 200，当前用户的 Steam 同步摘要与已缓存游戏列表（未同步时 `synced: false`） |
 | POST | `/me/steam/sync` | 200，用当前账号绑定的 SteamID 请求 Steam Web API，写入缓存并返回最新库 |
 
@@ -89,7 +92,7 @@ STEAM_API_KEY=……
 
 错误统一返回 `{ "error": "可读的中文说明" }`，例如：
 
-- 400：请求体缺失或格式错误。
+- 400：请求体缺失或格式错误，或评分不是 0–10 之间、0.5 步进的数值。
 - 401：未登录时调用个人写接口或 `/me/steam*`，或用户名 / 密码不正确。
 - 403：写请求缺少 `X-Requested-With`。
 - 404：游戏或评测不存在；收藏 / 浏览的 id 不在当前用户的库存中也会返回「找不到这款游戏」。
@@ -175,10 +178,12 @@ Content-Type: application/json
 
 登录用户调用 `GET /api/games` 读取 `user_steam_games` 缓存，按 `playtime_forever_minutes` 倒序返回；**不回退到示例目录**。服务端 `server/library.js` 把每一行与示例目录按 `steam_appid` 匹配：
 
-| 情况 | `id` | 标题 / 简介 / 封面 / 类型 / 评分 | 时长 |
+| 情况 | `id` | 标题 / 简介 / 封面 / 类型 | 时长 |
 | --- | --- | --- | --- |
-| Steam AppID 命中示例 | 示例游戏 `id`（如 `ready-or-not`） | 沿用示例账户的中文名、英文名、简介、封面、平台、类型与评分；`hasIntro: true` | `hours` = Steam 分钟 / 60 并保留 1 位小数；`twoWeeksMinutes` 来自 Steam 的 `playtime_2weeks` |
-| 未命中示例（如 ELDEN RING） | `steam-<AppID>`（如 `steam-1245620`） | Steam 名称；`desc` 为「该游戏简介仍在更新，请稍后再来」；`cover` 使用 Steam 官方库封面 URL；`platforms: ["PC"]`、`genres: []`、`rating: null`；`hasIntro: false` | 同上 |
+| Steam AppID 命中示例 | 示例游戏 `id`（如 `ready-or-not`） | 沿用示例账户的中文名、英文名、简介、封面、平台与类型；`hasIntro: true` | `hours` = Steam 分钟 / 60 并保留 1 位小数；`twoWeeksMinutes` 来自 Steam 的 `playtime_2weeks` |
+| 未命中示例（如 ELDEN RING） | `steam-<AppID>`（如 `steam-1245620`） | Steam 名称；`desc` 为「该游戏简介仍在更新，请稍后再来」；`cover` 使用 Steam 官方库封面 URL；`platforms: ["PC"]`、`genres: []`、`hasIntro: false`；尚无用户评分时 `rating: null` | 同上 |
+
+无论是否命中示例，`rating`、`ratingCount`、`myRating` 都由 `user_ratings` 按同一个 `steam_appid` 聚合，规则见 [用户评分](#用户评分)；示例简介只提供标题、文字、封面与类型等资料。
 
 登录用户看到的游戏字段示例（命中示例的严阵以待）：
 
@@ -192,14 +197,18 @@ Content-Type: application/json
   "cover": "./image/ready-or-not.jpg",
   "platforms": ["PC"],
   "genres": ["射击", "战术", "硬核"],
-  "rating": 8.9,
+  "rating": 8.7,
+  "ratingCount": 2,
+  "myRating": 8.5,
   "hours": 10.2,
   "hasIntro": true,
   "twoWeeksMinutes": 40
 }
 ```
 
-未命中示例的 Steam 游戏会以 `steam-<AppID>` 出现在同一个游戏库数组里，`hours` 与 `twoWeeksMinutes` 全来自 Steam；前端卡片显示「—」评分、Steam 封面与占位简介。游戏库摘要、首页足迹、数据看板和时长排序都使用当前查看者的这份数组，因此登录后不会混入示例账户的 2077 小时或 31 款数量。登录用户收藏 / 浏览 `steam-<AppID>` 时，`PUT/DELETE /me/favorites/:id` 与 `POST /me/recent/:id` 会用 `user_steam_games` 校验归属；`user_favorites` / `user_recent` 不再外键到示例 `games`。
+未命中示例的 Steam 游戏会以 `steam-<AppID>` 出现在同一个游戏库数组里，`hours` 与 `twoWeeksMinutes` 全来自 Steam；尚无评分时前端卡片显示「—」、Steam 封面与占位简介。游戏库摘要、首页足迹、数据看板和时长排序都使用当前查看者的这份数组，因此登录后不会混入示例账户的 2077 小时或 31 款数量。登录用户收藏 / 浏览 `steam-<AppID>` 时，`PUT/DELETE /me/favorites/:id` 与 `POST /me/recent/:id` 会用 `user_steam_games` 校验归属；`user_favorites` / `user_recent` 不再外键到示例 `games`。
+
+这里的 `rating` 已是所有用户评分平均分（保留一位小数，见下一节），不是示例目录的静态评分；`ratingCount` 是参与平均的评分份数（示例账户初始占 1 份），`myRating` 仅当前登录用户有值时返回其自己的 0–10 分，访客为 `null`。如果 Steam 独有游戏还没有任何评分，`rating` 为 `null`、`ratingCount: 0`。
 
 ### 简介缺失时的响应
 
@@ -273,6 +282,8 @@ GET https://api.steampowered.com/IPlayerService/GetOwnedGames/v1/
     "platforms": ["PC"],
     "genres": ["射击", "电竞", "硬核"],
     "rating": 9.4,
+    "ratingCount": 1,
+    "myRating": null,
     "hours": 1027,
     "twoWeeksMinutes": 330,
     "hasIntro": true
@@ -281,7 +292,7 @@ GET https://api.steampowered.com/IPlayerService/GetOwnedGames/v1/
 ```
 
 - 上例是访客（示例账户）看到的 `GET /api/games` 条目。每个条目 `id` 和非空 `title` 必填，匹配 `^[\w-]+$`；示例账户 31 个 ID 与 `reviews.game_id` 一一对应。登录用户的条目按 Steam 库存映射，字段见上文；未匹配示例的条目 `rating` 为 `null`、`id` 为 `steam-<AppID>`。
-- `rating` 为 0–10 或 `null`（Steam 独有游戏没有示例评分）；`hours` 为非负小时数（登录用户由 Steam 分钟换算）；`twoWeeksMinutes` 是近两周游玩分钟数。`hasIntro` 表示是否匹配到示例简介；`steamAppId` 是 Steam AppID。
+- `rating` 为所有用户评分的平均（0–10，保留 1 位小数）或 `null`（还没有任何评分）；`ratingCount` 是评分份数；`myRating` 是当前用户自己的评分、未评为 `null`。`hours` 为非负小时数（登录用户由 Steam 分钟换算）；`twoWeeksMinutes` 是近两周游玩分钟数。`hasIntro` 表示是否匹配到示例简介；`steamAppId` 是 Steam AppID。
 - 封面支持站内 `./image/文件名`、以单个斜杠开头的站点路径及 HTTP(S) URL。无有效地址时使用站标。
 - `platforms`、`genres` 为字符串数组，示例游戏顺序由 `game_platforms.position` / `game_genres.position` 决定；Steam 独有游戏为 `["PC"]` 和空数组。看板、筛选和推荐直接从当前查看者的目录计算。
 - 接口模式收藏以 `GET /me` 为准，不使用内置数据的 `isFavorite`。
@@ -291,6 +302,41 @@ GET https://api.steampowered.com/IPlayerService/GetOwnedGames/v1/
 - 访客的 `twoWeeksMinutes` 来自示例账户的 `games.two_weeks_minutes`。示例种子在 `src/data/games.js` 的 8 款游戏上写入该字段（合计 3465 分钟 / 57.8 小时），其余为 0。登录用户的 `twoWeeksMinutes` 来自 `user_steam_games.playtime_2weeks_minutes`，和总时长一样以 Steam 为准。
 - 游戏库的「近两周」筛选完全在前端对 `/api/games` 全量结果计算，不影响接口；对应 URL 参数是 `twoWeeks`，可选值为：`有游玩`、`未游玩`、`不足 1 小时`（1–59 分钟）、`1–5 小时`（60–299 分钟）、`5–20 小时`（300–1199 分钟）、`20 小时以上`（≥1200 分钟）。不传即全部。
 - 排序参数 `sort=twoWeeks` 先按 `twoWeeksMinutes` 倒序，相同再按总时长倒序、名称升序。`GET /api/games` 本身不接收筛选参数，仍返回当前查看者的完整游戏数组。
+
+## 用户评分
+
+所有登录 / 注册用户都可以给自己游戏库里的游戏评分；访客只能看平均分，写评分接口会返回 401。每人每个 Steam AppID 只有一票，重复 `PUT` 会更新同一票，`DELETE` 可以清除自己的评分。分值范围为 0–10 分，以 0.5 为步进（`0`、`0.5`、`1.0` … `10`）；其他数值返回 400。
+
+- 评分存储在 `user_ratings(user_id, app_id, score)`，以 `(user_id, app_id)` 为联合主键。`app_id` 是 Steam AppID，因此同一款游戏的不同用户评分会汇总；`games` 的 31 款示例游戏也通过各自的 `steam_appid` 参与同一套聚合。
+- 原有示例评分已迁移为示例账户的一票：初始每个示例游戏 `ratingCount = 1`，`rating` 仍是原来的一位小数分数。之后 `rating` = 所有票的 `ROUND(AVG(score), 1)`，`ratingCount` = 票数；`games.rating` 仅保留为示例种子，不再作为展示来源。
+- `GET /api/games` 的每一项都带这三个评分字段：`rating`（无票时为 `null`）、`ratingCount`、`myRating`（当前登录用户自己的分数，未评为 `null`，访客始终为 `null`）。卡片、详情、看板、排序与推荐都使用这里的 `rating`。
+
+### 提交 / 修改评分
+
+```http
+PUT /api/me/ratings/ready-or-not
+Content-Type: application/json
+X-Requested-With: GameVault
+
+{ "score": 6.5 }
+```
+
+返回 200：
+
+```json
+{
+  "id": "ready-or-not",
+  "appId": 1144200,
+  "score": 6.5,
+  "rating": 7.7,
+  "ratingCount": 2,
+  "myRating": 6.5
+}
+```
+
+上例中示例账户原有 8.9 分，加上当前用户的 6.5 分后，平均分为 `(8.9 + 6.5) / 2 = 7.7`，共 2 份评分。再次提交 `{ "score": 9.5 }` 会更新同一票，平均分为 9.2；`DELETE /api/me/ratings/ready-or-not` 返回 `{ "id", "appId", "rating": 8.9, "ratingCount": 1, "myRating": null }`，恢复为只有示例账户的一票。
+
+`id` 可以是示例游戏 id（如 `ready-or-not`），也可以是 Steam 库存独有的 `steam-<AppID>`。该游戏必须在当前用户的游戏库中，否则返回 404「找不到这款游戏」；非法的分值返回 400「评分需为 0–10 分，以 0.5 分为步进」。详情页的 `GameRating.vue` 在提交 / 更新 / 清除成功后直接用响应里的 `rating`、`ratingCount`、`myRating` 更新 Hero 与评分面板；重新加载页面后会从 `GET /api/games` 取回同样的数值。
 
 ## 评测正文
 
