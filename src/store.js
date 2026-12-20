@@ -1,0 +1,168 @@
+import { ref, shallowRef } from 'vue'
+import { createApi } from './services/api.js'
+import { normalizeGames, normalizeProfile } from './services/catalog.js'
+import { profileKeys } from './services/local.js'
+export { motion } from './motion.js'
+
+// 每个 HTML 入口创建独立应用。基础信息载入后再挂载页面，个人记录则持续同步。
+export const page = document.body.dataset.page
+export const root = page === 'home' ? './' : '../'
+export const games = []
+export const favorites = shallowRef([])
+export const recent = shallowRef([])
+export const homeSection = ref(0)
+export const headerQuery = ref('')
+export const terminal = {}
+export const notice = ref('')
+
+const params = ref('')
+const pages = page === 'home' ? './pages/' : './'
+export const links = {
+  review(id) {
+    return pages + 'detail.html?id=' + encodeURIComponent(id) + (params.value ? '&' + params.value : '')
+  },
+  update(input) {
+    const query = new URLSearchParams()
+    for (const key of ['q', 'platform', 'genre', 'tab', 'sort']) {
+      if (input.get(key)) query.set(key, input.get(key))
+    }
+    params.value = query.toString()
+  },
+  get library() { return pages + 'library.html' + (params.value ? '?' + params.value : '') },
+  get stats() { return pages + 'stats.html' + (params.value ? '?' + params.value : '') },
+}
+if (page !== 'home') links.update(new URLSearchParams(location.search))
+
+const apiBase = import.meta.env.VITE_API_BASE_URL
+const knownIds = new Set()
+const reviews = new Map()
+const pending = new Map()
+let repository, channel, noticeTimer
+let authenticated = false
+let revision = 0
+
+export function notify(message) {
+  notice.value = message
+  clearTimeout(noticeTimer)
+  noticeTimer = setTimeout(() => { notice.value = '' }, 4800)
+}
+
+function applyProfile(profile) {
+  const values = normalizeProfile(profile ?? { favorites: [], recent: [] }, knownIds)
+  authenticated = profile != null
+  favorites.value = values.favorites
+  recent.value = values.recent
+}
+
+export async function initialize() {
+  repository = apiBase ? createApi(apiBase) : (await import('./services/builtin.js')).builtin
+  const [list, profile] = await Promise.all([repository.listGames(), repository.readProfile()])
+  const next = normalizeGames(list, root)
+  knownIds.clear()
+  next.forEach(game => knownIds.add(game.id))
+  applyProfile(profile)
+  games.length = 0
+  next.forEach(game => games.push(game))
+}
+
+export function loadReview(id) {
+  if (!knownIds.has(id)) return Promise.reject(new Error('找不到这款游戏'))
+  if (!reviews.has(id)) {
+    const result = Promise.resolve().then(() => repository.loadReview(id)).then(review => {
+      if (String(review?.id) !== id || !Array.isArray(review.blocks) || !review.blocks.length) {
+        throw new Error('评测数据不完整')
+      }
+      return { ...review, id }
+    }).catch(error => {
+      reviews.delete(id)
+      throw error
+    })
+    reviews.set(id, result)
+  }
+  return reviews.get(id)
+}
+
+async function refresh() {
+  const request = ++revision
+  try {
+    await Promise.allSettled([...pending.values()])
+    if (request !== revision) return
+    const profile = await repository.readProfile()
+    if (request === revision) applyProfile(profile)
+  } catch (error) {
+    notify(error.message)
+  }
+}
+
+// 标签页之间只广播“已更新”，个人数据总是从当前会话重新读取。
+export function watchProfile() {
+  const events = new AbortController()
+  const { signal } = events
+  if (apiBase) {
+    if ('BroadcastChannel' in window) {
+      channel = new BroadcastChannel('gv-profile')
+      channel.onmessage = refresh
+    }
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh() }, { signal })
+  } else {
+    window.addEventListener('storage', event => {
+      if (!event.key || profileKeys.includes(event.key)) refresh()
+    }, { signal })
+  }
+  window.addEventListener('pageshow', event => { if (event.persisted) refresh() }, { signal })
+  return () => {
+    events.abort()
+    channel?.close()
+    clearTimeout(noticeTimer)
+  }
+}
+
+function updateFavorites(id, selected) {
+  favorites.value = selected
+    ? [...new Set([...favorites.value, id])]
+    : favorites.value.filter(value => value !== id)
+}
+
+export function toggleFavorite(id) {
+  if (!knownIds.has(id)) return
+  if (!authenticated) return notify('请先登录后再收藏')
+  revision++
+  if (!apiBase) {
+    repository.toggleFavorite(id)
+    applyProfile(repository.readProfile())
+    return
+  }
+
+  // 同一游戏按点击顺序写入。较早的响应不能覆盖后来一次点按的界面状态。
+  const selected = !favorites.value.includes(id)
+  updateFavorites(id, selected)
+  const previous = pending.get(id)
+  const write = async (lastConfirmed) => {
+    try {
+      await repository.setFavorite(id, selected)
+      channel?.postMessage('changed')
+      return selected
+    } catch (error) {
+      if (pending.get(id) === task) {
+        updateFavorites(id, lastConfirmed)
+        notify('收藏未同步，' + error.message)
+      }
+      return lastConfirmed
+    }
+  }
+  const task = (previous ?? Promise.resolve(!selected)).then(write)
+  pending.set(id, task)
+  task.finally(() => { if (pending.get(id) === task) pending.delete(id) })
+}
+
+export async function recordVisit(id) {
+  if (!authenticated || !knownIds.has(id)) return
+  revision++
+  try {
+    await repository.recordVisit(id)
+    recent.value = [id, ...recent.value.filter(key => key !== id)].slice(0, 5)
+    channel?.postMessage('changed')
+  } catch (error) {
+    notify('浏览记录未同步，' + error.message)
+  }
+}

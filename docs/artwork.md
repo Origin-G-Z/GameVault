@@ -2,15 +2,15 @@
 
 边境勘察、云上中继、空港巡航三张插画使用内置的 OpenAI 图像生成工具（`image_gen`）生成，再用 FFmpeg 转成 2079 × 756 像素的本地 WebP。画面为原创角色和场景，设计参考《明日方舟：终末地》的工业科幻美术。标题、导航、按钮和辅助线由网页单独绘制，便于适配不同屏幕和主题色。
 
-首屏海岸环线使用透明的 `image/coast.webp`，列车、星轨和标记由 `js/scenes.js` 绘制。游玩足迹使用 `image/relief.webp` 作为地图。其他三张插画在切换站点时加载，看板页头使用云上中继的局部。裁切和动效定位见 [场景样式](../css/scenes.css)。
+首屏海岸环线使用透明的 `public/image/coast.webp`，列车、星轨和标记由 `js/scenes.js` 绘制。游玩足迹使用 `public/image/relief.webp` 作为地图。其他三张插画在切换站点时加载，看板页头使用云上中继的局部。裁切和动效定位见 [场景样式](../css/scenes.css)。
 
-栏目导航的 `image/dial-terrain.webp` 使用内置 `image_gen` 生成，经 FFmpeg 转为 1460 × 608 像素的本地 WebP。轨道、站点标记、刻度盘与弧形声纹由网页绘制，随操作和主题色变化。
+栏目导航的 `public/image/dial-terrain.webp` 使用内置 `image_gen` 生成，经 FFmpeg 转为 1460 × 608 像素的本地 WebP。轨道、站点标记、刻度盘与弧形声纹由网页绘制，随操作和主题色变化。
 
 ## 生成提示词
 
 以下记录生成时使用的原始提示词。提示词中的尺寸为构图目标，站点实际采用上文标注的分辨率。
 
-### 01　[边境勘察员](../image/frontier.webp)
+### 01　[边境勘察员](../public/image/frontier.webp)
 
 ```text
 Use case: stylized-concept
@@ -22,7 +22,7 @@ Scene: Behind her from center to right an astonishing vast and layered distant a
 Palette: luminous near-white sky and pearl gray fog, stone, desaturated cool gray mountain blue shadows, deep inky charcoal, striking pure neon safety yellow fabric details. A clean bright day, directional backlit sun and rim light. A tasteful mix of expansive negative space with intricately detailed, sharp confident character art. Edge to edge. Avoid cartoon, chibi, flat vector, gloomy, muddy, warm orange, watermark, signature, any text, lettering, emblems, interface, borders, extra people, existing characters.
 ```
 
-### 02　[云上中继站](../image/relay.webp)
+### 02　[云上中继站](../public/image/relay.webp)
 
 ```text
 Use case: stylized-concept
@@ -32,7 +32,7 @@ Composition: asymmetric very wide panorama. Entire left 43 percent is quiet and 
 Style/medium: exquisite hand-drawn game world key illustration, painterly atmospheric matte painting blended with clean cel-shaded graphic planes, sharp precise industrial design details, impeccable AAA concept art, a strong aesthetic composition. A clear luminous cold alpine day. Restricted colors: pearl near white, misty desaturated pale blue-gray and graphite gray rock, very deep inky black, vivid lemon-yellow painted accents. Sunbeams raking from top left. Edge to edge. Avoid: heavy saturated colors, sunset, flat graphics, text, letters, graphics, interface, UI, logos, watermarks, borders.
 ```
 
-### 03　[空港飞行员](../image/airfield.webp)
+### 03　[空港飞行员](../public/image/airfield.webp)
 
 ```text
 Use case: stylized-concept
@@ -49,7 +49,7 @@ Constraints: original art only, no existing characters, no text, lettering, titl
 
 同样使用内置工具生成并转换成 WebP，尺寸分别为 1706 × 922 和 1254 × 1254。
 
-### [海岸环线](../image/coast.webp)
+### [海岸环线](../public/image/coast.webp)
 
 ```text
 Use case: stylized-concept
@@ -60,7 +60,7 @@ Composition and transparency: The main tower rises at x=77% with spire at y=7%. 
 Constraints: Isolated subject with clean transparent cutout edges, transparent sky. No sky color. No sun. No geological background beyond the built-up island. No text, no numbers, no symbols, no logos or watermark, no characters, no train, no typography or graphic design elements or mockup. Image asset only.
 ```
 
-### [游玩足迹地图](../image/relief.webp)
+### [游玩足迹地图](../public/image/relief.webp)
 
 ```text
 Use case: stylized-concept
@@ -70,7 +70,7 @@ Styling: premium science-fiction industrial design, white alabaster and pale war
 Avoid: typography, map labels, lines or icons, numbers, logos, framework, visible UI, surrounding borders, compass circles, plinths, any text anywhere. No trees, vegetation, people. No vivid colors.
 ```
 
-## [栏目导航地形底图](../image/dial-terrain.webp)
+## [栏目导航地形底图](../public/image/dial-terrain.webp)
 
 ```text
 Use case: stylized-concept

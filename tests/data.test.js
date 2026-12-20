@@ -1,0 +1,106 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { readdir } from 'node:fs/promises'
+import catalog from '../src/data/games.js'
+import { normalizeGames, normalizeProfile } from '../src/services/catalog.js'
+import { createLocalProfile } from '../src/services/local.js'
+import { createApi } from '../src/services/api.js'
+import { createAssistant } from '../src/services/assistant.js'
+
+test('内置目录、封面和评测一一对应', async () => {
+  const games = normalizeGames(catalog, '../')
+  const files = await readdir(new URL('../src/data/reviews/', import.meta.url))
+  const images = await readdir(new URL('../public/image/', import.meta.url))
+  assert.deepEqual(files.sort(), games.map(game => game.id + '.js').sort())
+  for (const game of games) {
+    const { default: review } = await import(`../src/data/reviews/${game.id}.js`)
+    assert.equal(game.id, review.id)
+    assert.ok(review.blocks.length, game.id)
+    assert.ok(images.includes(game.cover.split('/').pop()), game.cover)
+  }
+})
+
+test('后端记录校验、路径和个人记录去重', () => {
+  const game = { id: 8, title: '新游戏', cover: 'image/new.jpg', rating: 12, hours: -5 }
+  const [item] = normalizeGames([game], '../')
+  assert.equal(item.cover, '../image/new.jpg')
+  assert.equal(item.id, '8')
+  assert.equal(item.rating, 10)
+  assert.equal(item.hours, 0)
+  assert.throws(() => normalizeGames([game, game], './'))
+  assert.throws(() => normalizeGames([{ ...game, id: '../wrong' }], './'))
+  assert.throws(() => normalizeProfile({}, new Set()))
+  const ids = ['8', '9', '10', '11', '12', '13']
+  const profile = normalizeProfile({ favorites: [8, 8, 1000], recent: [null, 8, ...ids] }, new Set(ids))
+  assert.deepEqual(profile, { favorites: ['8'], recent: ids.slice(0, 5) })
+})
+
+test('本地模式保留旧收藏，最近浏览按时间去重且只保留五条', t => {
+  const storage = new Map([['gv_favorites', '["cs2"]']])
+  const descriptor = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
+  const install = value => Object.defineProperty(globalThis, 'localStorage', { configurable: true, value })
+  t.after(() => {
+    if (descriptor) Object.defineProperty(globalThis, 'localStorage', descriptor)
+    else delete globalThis.localStorage
+  })
+  install({ getItem: key => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, value) })
+  const local = createLocalProfile(['another'])
+  assert.deepEqual(local.readProfile().favorites, ['cs2'])
+  local.toggleFavorite('cs2')
+  assert.deepEqual(createLocalProfile(['another']).readProfile().favorites, [])
+  for (const id of 'abcdefa') local.recordVisit(id)
+  assert.deepEqual(local.readProfile().recent, ['a', 'f', 'e', 'd', 'c'])
+  install(null)
+  const memory = createLocalProfile([])
+  memory.toggleFavorite('new')
+  assert.deepEqual(memory.readProfile().favorites, ['new'])
+})
+
+test('远程模式使用当前会话，按契约读写且允许空的 204 响应', async () => {
+  const calls = []
+  const api = createApi('/api/', async (url, options) => {
+    assert.equal(options.credentials, 'include')
+    assert.equal(options.cache, 'no-store')
+    assert.equal(options.headers.Authorization, undefined)
+    calls.push(`${options.method} ${url}`)
+    if (options.method === 'GET') return Response.json({ url })
+    assert.equal(options.headers['X-Requested-With'], 'GameVault')
+    return new Response(null, { status: 204 })
+  })
+  await api.listGames()
+  await api.loadReview('g1')
+  await api.readProfile()
+  await api.setFavorite('g1', true)
+  await api.setFavorite('g1', false)
+  await api.recordVisit('g1')
+  assert.deepEqual(calls, [
+    'GET /api/games', 'GET /api/games/g1/review', 'GET /api/me',
+    'PUT /api/me/favorites/g1', 'DELETE /api/me/favorites/g1', 'POST /api/me/recent/g1',
+  ])
+})
+
+test('只有个人信息的 401 会进入访客模式，其他异常交给页面处理', async () => {
+  const unavailable = status => createApi('/api', async () => new Response(null, { status }))
+  assert.equal(await unavailable(401).readProfile(), null)
+  await assert.rejects(unavailable(401).setFavorite('g1', true), { status: 401 })
+  await assert.rejects(unavailable(403).readProfile(), { status: 403 })
+  await assert.rejects(unavailable(503).listGames(), { status: 503 })
+  const html = createApi('/api', async () => new Response('<!doctype html>'))
+  await assert.rejects(html.listGames(), /响应格式/)
+})
+
+test('本地问答适配动态目录，不为统计下载长评', async () => {
+  const games = normalizeGames([{ id: 'g1', title: '单款游戏', hours: 0 }], './')
+  const reads = []
+  const assistant = createAssistant({
+    games, favorites: { value: [] }, page: 'home',
+    async loadReview(id) { reads.push(id); return { id, blocks: [] } },
+  })
+  for (const question of ['平均分', '玩得最久', '推荐一款游戏', '收藏']) {
+    await assistant.prepare(question)
+    assert.doesNotMatch(assistant.answerLocal(question).text, /31 款|NaN|undefined|Infinity/)
+  }
+  assert.deepEqual(reads, [])
+  await assistant.prepare('单款游戏')
+  assert.deepEqual(reads, ['g1'])
+})

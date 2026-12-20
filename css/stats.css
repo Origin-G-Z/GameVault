@@ -7,7 +7,7 @@
   gap: clamp(30px, 5vw, 86px);
   padding-inline: max(var(--gutter), (100% - var(--max)) / 2);
   background: linear-gradient(90deg, #f8f8f86e, transparent 62%),
-              url('../image/relay.webp') 55% 52% / cover no-repeat, #e3e5e7;
+              url('/image/relay.webp') 55% 52% / cover no-repeat, #e3e5e7;
 }
 .stats-hero h1 {
   margin: 14px 0 0;
@@ -304,7 +304,7 @@ li:first-child .bar-fill { background: var(--accent); }
   pointer-events: none;
 }
 .stats-hero::before {
-  background: url('../image/terrain.svg') 0 53% / min(870px,80vw) auto no-repeat;
+  background: url('/image/terrain.svg') 0 53% / min(870px,80vw) auto no-repeat;
   opacity: .15;
   mask-image: linear-gradient(90deg, black, transparent 48%);
 }

@@ -26,7 +26,7 @@ html:has(.terminal-screen[open]) { overflow: hidden; }
   z-index: -1;
 }
 .terminal-screen::before {
-  background: url('../image/terrain.svg') 0 0 / min(86vw,1200px) auto;
+  background: url('/image/terrain.svg') 0 0 / min(86vw,1200px) auto;
   opacity: .22;
   mask-image: linear-gradient(120deg, black, transparent 48%, black 107%);
 }

@@ -1,6 +1,6 @@
 /* 游戏库页首与档案摘要 */
 .summary {
-  background: linear-gradient(90deg, #171a1ee0, #181a1ef9 60%), url('../image/terrain.svg') left 32% / 960px auto, var(--dark);
+  background: linear-gradient(90deg, #171a1ee0, #181a1ef9 60%), url('/image/terrain.svg') left 32% / 960px auto, var(--dark);
   color: white;
   position: relative;
 }

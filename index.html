@@ -3,6 +3,7 @@
 
 <head>
   <meta charset="UTF-8">
+  <style id="page-transitions">@view-transition { navigation: auto; }</style>
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
   <script>
@@ -12,12 +13,12 @@
       location.replace('./pages/library.html' + location.search);
     }
   </script>
-  <link rel="icon" href="./image/vault.svg" type="image/svg+xml">
+  <link rel="icon" href="/image/vault.svg" type="image/svg+xml">
 
   <title>GameVault 游戏鉴赏库 | 个人游戏档案与深度评测</title>
 
   <!-- ================= SEO 基础信息 ================= -->
-  <meta name="description" content="GameVault 是一个纯前端的个人游戏鉴赏库，收录 31 款游戏，包含简单评测长文、平台与类型多维筛选、关键词搜索与收藏功能。">
+  <meta name="description" content="GameVault 个人游戏鉴赏库，提供游戏长评、平台与类型筛选、关键词搜索与收藏。">
   <meta name="keywords" content="GameVault,游戏鉴赏,游戏评测,游戏库,单机游戏,FPS,模拟经营,竞速,Web前端">
   <meta name="author" content="高梓源">
 
@@ -25,7 +26,7 @@
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="GameVault">
   <meta property="og:title" content="GameVault 游戏鉴赏库">
-  <meta property="og:description" content="记录我的游玩足迹，分享游戏体验。收录 31 款游戏的简单评测。">
+  <meta property="og:description" content="记录我的游玩足迹，分享游戏体验。浏览游戏评测与游玩记录。">
   <meta property="og:image" content="./image/hero-bg.jpg">
   <meta property="og:locale" content="zh_CN">
   <meta name="twitter:card" content="summary_large_image">
@@ -33,8 +34,6 @@
   <meta name="twitter:description" content="记录我的游玩足迹，分享游戏体验。">
   <meta name="twitter:image" content="./image/hero-bg.jpg">
 
-  <script src="./js/motion.js"></script>
-  <script src="./js/theme.js"></script>
   <link rel="stylesheet" href="./css/style.css">
   <link rel="stylesheet" href="./css/common.css">
   <link rel="stylesheet" href="./css/ai.css">
@@ -45,342 +44,9 @@
   <link rel="stylesheet" href="./css/dial.css">
 </head>
 
-<body id="top" class="page-home">
-  <header class="site-header">
-    <div class="header-inner frame">
-      <a class="brand" href="#top">GameVault</a>
-      <nav class="site-nav" id="site-nav" aria-label="主导航">
-        <a href="#top" aria-current="page">首页</a>
-        <a href="#featured" data-icon="featured">精选评测</a>
-        <a href="#journey" data-icon="journey">游玩足迹</a>
-      </nav>
-      <div class="header-right">
-        <button type="button" class="search-toggle header-icon" aria-label="搜索游戏" aria-controls="header-search" aria-expanded="false" title="搜索游戏 (/)">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10.6" cy="10.6" r="7.5"/><path d="m16 16 5.2 5.2"/></svg>
-        </button>
-        <form class="header-search" id="header-search" action="./pages/library.html" method="get" role="search" hidden>
-          <input type="search" id="header-search-input" name="q" placeholder="搜索游戏名称" autocomplete="off" aria-label="在游戏库中搜索">
-          <button type="submit" class="header-icon" aria-label="查看搜索结果">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 12h17m-7-7 7 7-7 7"/></svg>
-          </button>
-        </form>
-        <div class="theme-picker" id="theme-picker"></div>
-        <a class="header-github"
-           href="https://github.com/Origin-G-Z/GameVault"
-           target="_blank"
-           rel="noopener noreferrer"
-           title="查看 GitHub 仓库"
-           aria-label="GitHub 仓库">
-          <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
-            <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/>
-          </svg>
-        </a>
-        <button type="button" class="menu-toggle header-icon" aria-label="主菜单" aria-controls="site-nav" aria-expanded="false">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M2 5h20M2 12h20M2 19h20"/></svg>
-        </button>
-      </div>
-    </div>
-  </header>
-
-  <main>
-    <section id="hero-section" aria-labelledby="archive-title" data-scene="0">
-      <div class="hero-stage">
-        <div class="hero-art" aria-hidden="true">
-          <div class="scene coast current">
-            <div class="observation">
-              <div class="station-no">01</div>
-              <svg class="orbit-chart" viewBox="0 0 1100 720"></svg>
-              <div class="viaduct">
-                <img src="./image/coast.webp" width="1706" height="922" fetchpriority="high" alt="">
-                <svg class="rail" viewBox="0 0 1706 922"></svg>
-              </div>
-            </div>
-          </div>
-          <div class="scene frontier">
-            <div class="panorama">
-              <img data-src="./image/frontier.webp" width="2079" height="756" alt="">
-              <svg viewBox="0 0 860 313" fill="none">
-                <g transform="translate(435 18)">
-                  <circle class="pulse" r="26" stroke="white" stroke-width=".9"/>
-                  <circle class="pulse echo" r="26" stroke="white" stroke-width=".9"/>
-                  <circle r="1.9" fill="var(--accent)"/>
-                </g>
-                <path class="rail-light" d="M294 248C301 225 383 221 454 200L492 187" stroke="var(--accent)" stroke-width="1.18" pathLength="100"/>
-                <g class="snow"></g>
-              </svg>
-            </div>
-          </div>
-          <div class="scene relay">
-            <div class="panorama">
-              <img data-src="./image/relay.webp" width="2079" height="756" alt="">
-              <svg viewBox="0 0 860 313" fill="none">
-                <g transform="translate(650 81) rotate(-38) scale(1 .59)">
-                  <g class="signal-ring">
-                    <circle r="78" stroke="white" stroke-opacity=".77" stroke-width=".45"/>
-                    <circle r="71" stroke="#f4fcff" stroke-width="3" stroke-dasharray=".45 4.2"/>
-                    <circle r="78" stroke="var(--accent)" stroke-width="1.65" stroke-dasharray="16 61 36 162 7 208"/>
-                    <path stroke="white" stroke-width=".6" d="M-13 0H13M0-13V13"/>
-                  </g>
-                </g>
-                <path class="rail-light" d="M340 224L444 205L554 185L634 155L687 130L774 100" stroke="white" stroke-width="1.1" pathLength="100"/>
-                <path class="flyby" stroke="white" stroke-width=".7" stroke-linecap="round" d="M455 128h19m-11 1.3h6"/>
-              </svg>
-            </div>
-          </div>
-          <div class="scene airfield">
-            <div class="panorama">
-              <img data-src="./image/airfield.webp" width="2079" height="756" alt="">
-              <svg viewBox="0 0 860 313" fill="none">
-                <g transform="translate(496 122)">
-                  <path class="reticle" stroke="white" stroke-width="1.1" d="M-33-14V-23H-24M-33 14V23H-24M33-14V-23H24M33 14V23H24"/>
-                  <circle class="locator" r="37" stroke="var(--accent)" stroke-width="1.4" stroke-dasharray="8 50.12"/>
-                  <circle class="pulse" cx="9" r="17" stroke="var(--accent)" stroke-width=".7"/>
-                </g>
-                <g class="engine-light" fill="#fffecc">
-                  <ellipse cx="369" cy="89" rx="2.8" ry="3.7"/>
-                  <ellipse cx="425" cy="84" rx="1.85" ry="2.5"/>
-                  <path d="M371 88l-53 4 54-1zm54-5-29 4 30-2z"/>
-                </g>
-              </svg>
-            </div>
-          </div>
-        </div>
-        <div class="map-grid" aria-hidden="true"></div>
-        <div class="hero-inner frame">
-          <div class="hero-content">
-            <h1 class="hero-title" id="archive-title">GameVault</h1>
-            <div class="hero-ident"><span>个人游戏档案</span><span lang="en">Personal Game Archive</span></div>
-            <div class="hero-actions">
-              <a class="library-entry" href="./pages/library.html">
-                <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M1 3h22v18H1z"/><path d="m5 8 4 4-4 4m6 0h7" fill="none" stroke="var(--accent)" stroke-width="2"/></svg>
-                探索游戏库
-                <svg class="action-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" aria-hidden="true"><path d="m4 5 7 7-7 7m9-14 7 7-7 7"/></svg>
-              </a>
-              <button id="hero-lucky" class="random-pick" type="button" aria-haspopup="dialog">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-                  <g transform="rotate(-12 12 12)"><rect x="3.5" y="3.5" width="17" height="17" rx="3"/><path d="M8 8h.1M16 8h.1M12 12h.1M8 16h.1M16 16h.1" stroke-width="2.8" stroke-linecap="round"/></g>
-                </svg>随机推荐
-              </button>
-            </div>
-          </div>
-          <a class="scroll-next" href="#featured">精选评测 <span aria-hidden="true">↓</span></a>
-          <a class="record-plot" href="./pages/stats.html" aria-label="查看游玩时长统计">
-            <svg viewBox="0 0 320 60" aria-hidden="true"></svg>
-          </a>
-        </div>
-        <i class="scene-sweep" aria-hidden="true"></i>
-      </div>
-      <div class="scene-controls frame" role="group" aria-label="首页场景">
-        <div class="scene-pager">
-          <button type="button" data-step="-1" aria-label="上一张插画"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
-          <span class="scene-index" aria-live="polite" aria-atomic="true"><b id="scene-number">01</b><span>/</span>04</span>
-          <button type="button" data-step="1" aria-label="下一张插画"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
-        </div>
-        <div class="scene-route">
-          <i class="route-track" aria-hidden="true"></i>
-          <button type="button" data-station="0" aria-pressed="true"><b>01</b>海岸环线</button>
-          <button type="button" data-station="1" aria-pressed="false"><b>02</b>边境勘察</button>
-          <button type="button" data-station="2" aria-pressed="false"><b>03</b>云上中继</button>
-          <button type="button" data-station="3" aria-pressed="false"><b>04</b>空港巡航</button>
-        </div>
-        <button type="button" class="motion-switch" data-motion-switch>
-          <i aria-hidden="true"><b></b><b></b><b></b><b></b><b></b></i>
-          <span>暂停动效</span>
-        </button>
-      </div>
-    </section>
-
-    <section class="chapter featured" id="featured" aria-labelledby="featured-title" aria-roledescription="轮播">
-      <div class="chapter-layout frame">
-        <div class="chapter-head">
-          <h2 id="featured-title">
-            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="m11 1 2.4 8.6L22 12l-8.6 2.4L11 23l-2.4-8.6L0 12l8.6-2.4ZM20 1l.85 3.15L24 5l-3.15.85L20 9l-.85-3.15L16 5l3.15-.85Z"/></svg>
-            精选评测
-          </h2>
-          <a class="chapter-link" href="./pages/library.html">全部游戏 <span aria-hidden="true">↗</span></a>
-        </div>
-
-        <div class="feature-show">
-          <div class="feature-info">
-            <div class="feature-copy" aria-live="polite" aria-atomic="true">
-              <div class="feature-en" lang="en"></div>
-              <h3></h3>
-              <div class="feature-meta">
-                <strong><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="m12 1 3.2 6.9L23 9l-5.6 5.4 1.4 7.6-6.8-3.6L5.2 22l1.4-7.6L1 9l7.8-1.1Z"/></svg><span></span></strong>
-                <span class="feature-hours"></span>
-                <span class="feature-genres"></span>
-              </div>
-              <p></p>
-            </div>
-            <div class="chapter-actions">
-              <a class="chapter-cta read-feature">阅读评测 <span aria-hidden="true">↗</span></a>
-              <button type="button" class="feature-fav" aria-pressed="false">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M12 21 3.8 12.9C-1 7.5 5.4 1 10.9 5.6L12 6.7l1.1-1.1C18.6 1 25 7.5 20.2 12.9Z"/></svg>
-                <span>加入喜欢</span>
-              </button>
-            </div>
-          </div>
-
-          <div class="edition">
-            <button type="button" class="change-edition" title="点击换一款，或左右拖动" aria-label="切换到下一款精选游戏"></button>
-            <span class="disc-set" aria-hidden="true">
-              <span class="disc">
-                <svg viewBox="0 0 400 400" fill="none">
-                  <defs><path id="disc-ring" d="M200 200m-181 0a181 181 0 1 1 362 0a181 181 0 1 1 -362 0"/></defs>
-                  <circle cx="200" cy="200" r="189" stroke="#181a1d" stroke-width="5" stroke-dasharray=".75 4.2"/>
-                  <circle cx="200" cy="200" r="157" stroke="#17191c" stroke-dasharray="220 95 14 5 5 5 2 213"/>
-                  <circle cx="200" cy="200" r="149" stroke="var(--accent)" stroke-width="4" stroke-dasharray="115 167 18 2 5 2 5 300"/>
-                  <text fill="#111518" letter-spacing="3" font-size="12" font-weight="800" dy="16"><textPath href="#disc-ring"></textPath></text>
-                </svg>
-              </span>
-              <span class="sleeve">
-                <span class="sleeve-label"><i></i> GameVault <b></b></span>
-                <img class="sleeve-cover" decoding="async" loading="lazy" alt="" draggable="false">
-                <span class="sleeve-headline"></span>
-                <span class="sleeve-base"><i></i><b></b><em></em></span>
-              </span>
-            </span>
-          </div>
-        </div>
-
-        <div class="chapter-foot">
-          <div class="feature-picker" role="group" aria-label="切换精选评测">
-            <button type="button" data-shift="-1" aria-label="上一款精选游戏">←</button>
-            <span class="feature-index"></span>
-            <button type="button" data-shift="1" aria-label="下一款精选游戏">→</button>
-          </div>
-          <div class="feature-tabs" role="group" aria-label="精选游戏"></div>
-          <a class="chapter-link" href="#journey">游玩足迹 <span aria-hidden="true">↓</span></a>
-        </div>
-      </div>
-    </section>
-
-    <section class="chapter journey" id="journey" aria-labelledby="journey-title">
-      <div class="chapter-layout frame">
-        <div class="chapter-head">
-          <h2 id="journey-title">
-            <svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.1" fill="none" aria-hidden="true"><path d="m2 6 7-3 6 3 7-3v15l-7 3-6-3-7 3ZM9 3v15m6-12v15"/></svg>
-            游玩足迹
-          </h2>
-          <a class="chapter-link" href="./pages/stats.html">数据看板 <span aria-hidden="true">↗</span></a>
-        </div>
-        <div class="atlas">
-          <div class="journey-info">
-            <div class="journey-data" aria-live="polite" aria-atomic="true">
-              <h3></h3>
-              <p class="journey-counter"><b class="stat-num"></b><span></span></p>
-              <p class="journey-detail"></p>
-            </div>
-            <div class="chapter-actions">
-              <a class="chapter-cta journey-open"><span></span> <span aria-hidden="true">↗</span></a>
-              <button type="button" class="journey-next" title="下一站" aria-label="下一站">→</button>
-            </div>
-          </div>
-
-          <div class="relief" role="group" aria-label="选择足迹站点">
-            <img src="./image/relief.webp" alt="" width="1254" height="1254" loading="lazy" decoding="async">
-            <svg class="track" viewBox="0 0 660 660" fill="none" aria-hidden="true">
-              <defs>
-                <g id="map-carriage" stroke-linejoin="round">
-                  <rect x="-9.7" y="-3.6" width="19.4" height="9.5" rx="1.8" fill="#121619" fill-opacity=".52"/>
-                  <rect x="-9.1" y="-4.25" width="18.2" height="8.5" rx="2.1" fill="#262b31" stroke="#101214" stroke-width=".7"/>
-                  <rect x="-8.4" y="-3.6" width="16.8" height="7.2" rx="1.7" fill="var(--accent)"/>
-                  <rect x="-7" y="-2.1" width="14" height="4.2" rx=".8" fill="white" stroke="#2b3034" stroke-width="1"/>
-                  <path d="M-5-1.6v3.2M-3-1.6v3.2M4-1.6v3.2" stroke="#65707a"/>
-                </g>
-                <path id="ridge-path" pathLength="1" d="M12 392C51 390 57 437 97 403S127 390 151 369Q181 357 201 381C228 406 249 396 268 390Q285 384 318 388L357 380Q411 378 427 384C468 388 467 349 471 339C477 315 496 318 516 317C554 317 554 308 569 296C602 267 631 287 682 269"/>
-              </defs>
-              <use href="#ridge-path" stroke="#14181d" stroke-width="7"/>
-              <use href="#ridge-path" stroke="white" stroke-width="5.6" stroke-dasharray=".001 .006"/>
-              <use href="#ridge-path" stroke="#14181d" stroke-width="3.9"/>
-              <use href="#ridge-path" class="track-live" stroke="var(--accent)" stroke-width="2.2"/>
-              <use class="map-car" href="#map-carriage" style="--car: -2.65%"/>
-              <use class="map-car" href="#map-carriage" style="--car: 0%"/>
-              <use class="map-car" href="#map-carriage" style="--car: 2.65%"/>
-            </svg>
-            <button type="button" class="map-stop" style="--x:22%;--y:52%" data-stop="0" data-distance="20"><b>01</b>收录游戏</button>
-            <button type="button" class="map-stop" style="--x:53%;--y:56%" data-stop="1" data-distance="49.2"><b>02</b>游玩时长</button>
-            <button type="button" class="map-stop" style="--x:79%;--y:39.5%" data-stop="2" data-distance="76.9"><b>03</b>我喜欢的</button>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <div class="fab-stack"></div>
-  </main>
-
-  <!-- ================= 页面底部版权页脚 ================= -->
-  <footer class="site-footer">
-    <div class="footer-inner">
-      <!-- 左上角品牌区 -->
-      <div class="footer-brand">
-        <span class="footer-logo">GameVault</span>
-        <p class="footer-slogan">记录我的游玩足迹，分享深度体验。</p>
-      </div>
-
-      <!-- 中间：各大游戏平台官网 -->
-      <nav class="footer-platforms" aria-label="游戏平台官网">
-        <span class="footer-col-title">游戏平台</span>
-        <div class="fp-links">
-          <a class="fp-link" href="https://store.steampowered.com/" target="_blank" rel="noopener noreferrer" title="Steam 商店（PC）">Steam</a>
-          <a class="fp-link" href="https://store.epicgames.com/" target="_blank" rel="noopener noreferrer" title="Epic Games Store（PC）">Epic</a>
-          <a class="fp-link" href="https://www.playstation.com/" target="_blank" rel="noopener noreferrer" title="PlayStation 官网（PS5）">PlayStation</a>
-          <a class="fp-link" href="https://www.xbox.com/" target="_blank" rel="noopener noreferrer" title="Xbox 官网（Xbox）">Xbox</a>
-          <a class="fp-link" href="https://www.nintendo.com/" target="_blank" rel="noopener noreferrer" title="Nintendo 官网（Switch / NS2）">Nintendo</a>
-          <a class="fp-link" href="https://www.gog.com/" target="_blank" rel="noopener noreferrer" title="GOG 商店（PC）">GOG</a>
-        </div>
-      </nav>
-
-      <!-- 右侧：返回顶部 + 技术栈 + 版权，垂直排列 -->
-      <div class="footer-right">
-        <nav class="footer-links" aria-label="页脚导航">
-          <a href="#top" class="footer-link" id="footer-top-link">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M12 19V5M5 12l7-7 7 7" />
-            </svg>
-            返回顶部
-          </a>
-          <a href="./pages/library.html" data-page="library" class="footer-link">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-              <path d="M2 4h6v16H2zM11 4h3v16h-3zM16 5l3-1 3 15-3 1Z"/>
-            </svg>
-            游戏库
-          </a>
-          <a href="./pages/stats.html" data-page="stats" class="footer-link">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M4 20V10M10 20V4M16 20v-7M22 20H2" />
-            </svg>
-            数据看板
-          </a>
-        </nav>
-
-        <p class="footer-tech">
-          技术栈：<span>HTML5</span><span>CSS3</span><span>原生 JavaScript</span>
-        </p>
-
-        <p class="footer-badge">
-          <span class="badge-ver">v6.1.0</span>
-          <span class="badge-sep">·</span>
-          <span>纯静态</span>
-          <span class="badge-sep">·</span>
-          <span>零依赖</span>
-        </p>
-
-        <p class="footer-copy">© 2026 GameVault · 保留所有权利</p>
-      </div>
-    </div>
-  </footer>
-
-  <!-- ================= 脚本引入区 ================= -->
-
-  <script src="./js/registry.js"></script>
-
-  <script src="./js/header.js"></script>
-  <script src="./js/dial.js"></script>
-  <script src="./js/terminal.js"></script>
-  <script src="./js/scenes.js"></script>
-  <script src="./js/home.js"></script>
-  <script src="./js/ai.js"></script>
+<body id="top" class="page-home" data-page="home">
+  <div id="gamevault"></div>
+  <noscript>请启用 JavaScript 来浏览 GameVault。</noscript>
+  <script type="module" src="/src/main.js"></script>
 </body>
-
 </html>
