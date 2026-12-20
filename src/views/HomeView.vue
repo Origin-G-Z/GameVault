@@ -37,7 +37,7 @@ function shortcut(event) {
 function trackMotion() {
   animated.forEach(element => motion.forget(element))
   animated = [...(main.value?.querySelectorAll(
-    '.chapter-head h2, .chapter-actions, .feature-info, .edition, .journey-info, .relief, .auth-gate-panel'
+    '.chapter-head h2, .chapter-actions, .feature-info, .edition, .journey-info, .relief, .auth-gate-copy, .auth-gate-panel'
   ) || [])]
   motion.watch(animated)
 }
