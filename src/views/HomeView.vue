@@ -4,7 +4,7 @@ import { homeSection, motion, user } from '../store.js'
 import HeroStage from '../components/home/HeroStage.vue'
 import FeaturedReviews from '../components/home/FeaturedReviews.vue'
 import JourneyMap from '../components/home/JourneyMap.vue'
-import HomeDemoAccess from '../components/auth/HomeDemoAccess.vue'
+import HomeLoginPrompt from '../components/auth/HomeLoginPrompt.vue'
 
 const main = ref(null)
 let frame
@@ -37,7 +37,7 @@ function shortcut(event) {
 function trackMotion() {
   animated.forEach(element => motion.forget(element))
   animated = [...(main.value?.querySelectorAll(
-    '.chapter-head h2, .chapter-actions, .feature-info, .edition, .journey-info, .relief, .auth-gate-copy, .auth-gate-panel'
+    '.chapter-head h2, .chapter-actions, .feature-info, .edition, .journey-info, .relief, .auth-gate-panel'
   ) || [])]
   motion.watch(animated)
 }
@@ -68,8 +68,8 @@ onBeforeUnmount(() => {
   <main ref="main">
     <HeroStage />
     <FeaturedReviews />
-    <HomeDemoAccess v-if="!user" />
-    <JourneyMap />
+    <HomeLoginPrompt v-if="!user" />
+    <JourneyMap v-else />
     <div class="fab-stack"></div>
   </main>
 </template>

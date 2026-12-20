@@ -200,19 +200,9 @@ html:has(dialog.auth-dialog[open]) { overflow: hidden; }
 .auth-dialog-card h2 { margin: 12px 0 8px; font: 820 clamp(27px, 4vw, 38px)/1.16 var(--display); letter-spacing: -.035em; }
 .auth-dialog-lead { margin: 0 0 20px; color: var(--muted); font-size: 13.5px; line-height: 1.7; }
 
-/* 首页示例账户说明区：未登录时展示登录 / 注册表单，下方继续展示示例账户的游玩足迹。 */
+/* 首页登录区：未登录时只显示「登录后查看游玩足迹」与登录 / 注册表单；登录后由 JourneyMap 接管 #journey。 */
 .auth-gate .chapter-layout { grid-template-rows: auto 1fr; }
 .auth-gate .chapter-head h2 svg { background: var(--ink); color: var(--accent); }
-.auth-gate-flag {
-  display: inline-block;
-  margin-left: .55em;
-  padding: 4px 8px;
-  color: var(--ink);
-  background: var(--accent);
-  font: 750 11px/1.2 var(--sans);
-  letter-spacing: .05em;
-  white-space: nowrap;
-}
 .demo-account-tag {
   display: inline-flex;
   align-items: center;
@@ -224,27 +214,15 @@ html:has(dialog.auth-dialog[open]) { overflow: hidden; }
   letter-spacing: .08em;
   white-space: nowrap;
 }
-.auth-gate-grid {
+.home-login-stage {
   position: relative;
   z-index: 1;
-  display: grid;
-  grid-template-columns: minmax(0, 1.08fr) minmax(330px, .82fr);
-  align-items: center;
-  gap: clamp(28px, 5vw, 94px);
-  padding: clamp(14px, 3svh, 38px) 0 clamp(42px, 7svh, 96px);
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: clamp(18px, 3.5svh, 46px) 0 clamp(42px, 7svh, 96px);
 }
-.auth-gate-copy .eyebrow { color: var(--muted); }
-.auth-gate-copy h3 {
-  margin: .45em 0 .55em;
-  font: 820 clamp(38px, 4.9vw, 83px)/1.12 var(--display);
-  letter-spacing: -.045em;
-  color: var(--ink);
-}
-.auth-gate-copy h3 strong { color: var(--ink); font-weight: inherit; background: linear-gradient(transparent 61%, var(--accent) 61% 91%, transparent 91%); }
-.auth-gate-lead { max-width: 34em; margin: 0; color: #4f575e; font-size: clamp(14px, 1.13vw, 18px); line-height: 1.85; }
-.auth-gate-points { display: grid; gap: 0; max-width: 35em; margin: clamp(22px, 4svh, 40px) 0 0; padding: 0; list-style: none; }
-.auth-gate-points li { display: flex; align-items: baseline; gap: 13px; padding: 10px 0; border-top: 1px solid #181c2128; font-size: clamp(12px, 1vw, 15px); font-weight: 610; }
-.auth-gate-points b { flex: none; padding: 4px 6px; color: var(--ink); background: var(--accent); font: 800 10px/1 var(--display); letter-spacing: .04em; }
+.home-login-panel { width: min(100%, 560px); }
 .auth-gate-panel {
   padding: clamp(18px, 2.25vw, 34px);
   background: var(--paper);
@@ -271,10 +249,7 @@ html:has(dialog.auth-dialog[open]) { overflow: hidden; }
   .account-name { max-width: 5.5em; }
 }
 @media (max-width: 880px) {
-  .auth-gate-grid { grid-template-columns: 1fr; align-items: start; gap: 26px; padding-bottom: 42px; }
-  .auth-gate-copy h3 { font-size: clamp(34px, 7vw, 58px); }
-  .auth-gate-points { display: none; }
-  .auth-gate-panel { width: min(100%, 560px); }
+  .home-login-stage { padding-bottom: 42px; }
 }
 @media (max-width: 740px) {
   .header-account .account-button { height: 35px; min-height: 35px; }
@@ -283,7 +258,6 @@ html:has(dialog.auth-dialog[open]) { overflow: hidden; }
   .account-button.account-signed { width: 35px; padding: 0; }
   .account-login { width: 35px; }
   .account-popover { top: calc(100% + 12px); }
-  .auth-gate-flag { font-size: 10px; }
 }
 @media (max-width: 640px) {
   .account-button { width: 35px; padding: 0; }
@@ -291,7 +265,6 @@ html:has(dialog.auth-dialog[open]) { overflow: hidden; }
   .auth-gate-panel { padding: 18px; box-shadow: 5px 5px 0 #17191c0c; }
   .auth-gate .chapter-head { flex-wrap: wrap; gap: 0 14px; }
   .auth-gate .chapter-head h2 { font-size: 25px; }
-  .auth-gate-flag { padding: 3px 6px; }
   .auth-dialog-card { padding: 26px 20px 24px; }
 }
 @media (max-width: 350px) {

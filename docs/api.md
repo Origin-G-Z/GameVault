@@ -1,6 +1,6 @@
 # GameVault HTTP 接口与 MySQL 后端
 
-仓库内的 Express 5 服务位于 `server/`，使用 `mysql2` 连接本机 MySQL 8。在线站点由 [`server/app.js`](../server/app.js) 提供同源 `/api`，并托管 `npm run build` 生成的 `dist/`。31 款游戏、2077 小时记录、31 篇评测、示例评分和默认收藏都归入同一个「示例账户」，未登录访客默认读取它；登录 / 注册用户全站改用自己绑定 SteamID 的 Steam 官方库存与游玩时长。所有登录用户都可评分，页面显示所有用户评分的平均分。所有内容都保存在 MySQL 的 `gamevault` 数据库中；`src/data/` 仅作为导入种子与离线构建的数据源。
+仓库内的 Express 5 服务位于 `server/`，使用 `mysql2` 连接本机 MySQL 8。在线站点由 [`server/app.js`](../server/app.js) 提供同源 `/api`，并托管 `npm run build` 生成的 `dist/`。31 款游戏、2077 小时记录、31 篇评测、示例评分和默认收藏都归入同一个「示例账户」，未登录访客在游戏库、数据看板与详情页默认读取它；首页第三部分未登录时只显示登录 / 注册，不展示示例账户提示与示例游玩足迹。登录 / 注册用户全站改用自己绑定 SteamID 的 Steam 官方库存与游玩时长。所有登录用户都可评分，页面显示所有用户评分的平均分。所有内容都保存在 MySQL 的 `gamevault` 数据库中；`src/data/` 仅作为导入种子与离线构建的数据源。
 
 ## 本地启动
 
@@ -163,7 +163,7 @@ Content-Type: application/json
 }
 ```
 
-访客的收藏、最近浏览和游戏目录都来自示例账户，因此首页「游玩足迹」、游戏库、数据看板、详情简介均默认展示示例数据；收藏、浏览等写操作仍由 `requireUser` 拦截并返回 401，前端提示登录或打开登录框。
+访客的收藏、最近浏览和游戏目录都来自示例账户，因此游戏库、数据看板、详情简介与评分面板默认展示示例数据并带「示例账户」标记；收藏、浏览、评分等写操作仍由 `requireUser` 拦截并返回 401，前端提示登录或打开登录框。**首页第三部分例外**：未登录时只渲染 `HomeLoginPrompt`（标题「登录后查看游玩足迹」+ 登录 / 注册表单），不渲染 `JourneyMap`，也不出现示例账户文案；`GET /api/me` 与 `GET /api/games` 的访客返回不受影响。
 
 ## 示例账户与 Steam 数据
 
@@ -206,7 +206,7 @@ Content-Type: application/json
 }
 ```
 
-未命中示例的 Steam 游戏会以 `steam-<AppID>` 出现在同一个游戏库数组里，`hours` 与 `twoWeeksMinutes` 全来自 Steam；尚无评分时前端卡片显示「—」、Steam 封面与占位简介。游戏库摘要、首页足迹、数据看板和时长排序都使用当前查看者的这份数组，因此登录后不会混入示例账户的 2077 小时或 31 款数量。登录用户收藏 / 浏览 `steam-<AppID>` 时，`PUT/DELETE /me/favorites/:id` 与 `POST /me/recent/:id` 会用 `user_steam_games` 校验归属；`user_favorites` / `user_recent` 不再外键到示例 `games`。
+未命中示例的 Steam 游戏会以 `steam-<AppID>` 出现在同一个游戏库数组里，`hours` 与 `twoWeeksMinutes` 全来自 Steam；尚无评分时前端卡片显示「—」、Steam 封面与占位简介。游戏库摘要、登录后的首页足迹、数据看板和时长排序都使用当前查看者的这份数组，因此登录后不会混入示例账户的 2077 小时或 31 款数量。登录用户收藏 / 浏览 `steam-<AppID>` 时，`PUT/DELETE /me/favorites/:id` 与 `POST /me/recent/:id` 会用 `user_steam_games` 校验归属；`user_favorites` / `user_recent` 不再外键到示例 `games`。
 
 这里的 `rating` 已是所有用户评分平均分（保留一位小数，见下一节），不是示例目录的静态评分；`ratingCount` 是参与平均的评分份数（示例账户初始占 1 份），`myRating` 仅当前登录用户有值时返回其自己的 0–10 分，访客为 `null`。如果 Steam 独有游戏还没有任何评分，`rating` 为 `null`、`ratingCount: 0`。
 
