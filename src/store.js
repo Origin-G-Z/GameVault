@@ -1,6 +1,6 @@
 import { ref, shallowRef } from 'vue'
 import { createApi } from './services/api.js'
-import { normalizeGames, normalizeProfile } from './services/catalog.js'
+import { normalizeGames, normalizeProfile, normalizeUser } from './services/catalog.js'
 import { profileKeys } from './services/local.js'
 export { motion } from './motion.js'
 
@@ -12,6 +12,8 @@ export const assetRoot = root + (import.meta.env.MODE === 'standalone' ? 'public
 export const games = []
 export const favorites = shallowRef([])
 export const recent = shallowRef([])
+export const user = ref(null)
+export const authMode = ref('')
 export const homeSection = ref(0)
 export const headerQuery = ref('')
 export const terminal = {}
@@ -35,7 +37,9 @@ export const links = {
 }
 if (page !== 'home') links.update(new URLSearchParams(location.search))
 
-const apiBase = import.meta.env.VITE_API_BASE_URL
+// Web 构建始终连接后端；独立的离线构建仍保留内置数据，但账号与足迹只属于在线服务。
+const localBuild = import.meta.env.MODE === 'standalone'
+const apiBase = localBuild ? '' : (import.meta.env.VITE_API_BASE_URL || '/api')
 const knownIds = new Set()
 const reviews = new Map()
 const pending = new Map()
@@ -49,9 +53,18 @@ export function notify(message) {
   noticeTimer = setTimeout(() => { notice.value = '' }, 4800)
 }
 
+export function openAuth(mode = 'login') {
+  authMode.value = mode === 'register' ? 'register' : 'login'
+}
+
+export function closeAuth() {
+  authMode.value = ''
+}
+
 function applyProfile(profile) {
   const values = normalizeProfile(profile ?? { favorites: [], recent: [] }, knownIds)
   authenticated = profile != null
+  user.value = authenticated ? normalizeUser(profile.user) : null
   favorites.value = values.favorites
   recent.value = values.recent
 }
@@ -127,7 +140,10 @@ function updateFavorites(id, selected) {
 
 export function toggleFavorite(id) {
   if (!knownIds.has(id)) return
-  if (!authenticated) return notify('请先登录后再收藏')
+  if (!authenticated) {
+    openAuth('login')
+    return notify('请先登录后再收藏')
+  }
   revision++
   if (!apiBase) {
     repository.toggleFavorite(id)
@@ -167,4 +183,34 @@ export async function recordVisit(id) {
   } catch (error) {
     notify('浏览记录未同步，' + error.message)
   }
+}
+
+function accountRepository() {
+  if (!repository?.login) throw new Error('离线版本不含账号服务，请使用连接 MySQL 后端的在线版本')
+  return repository
+}
+
+export async function signIn(credentials) {
+  const profile = await accountRepository().login(credentials)
+  revision++
+  applyProfile(profile)
+  channel?.postMessage('changed')
+  return user.value
+}
+
+export async function signUp(details) {
+  const profile = await accountRepository().register(details)
+  revision++
+  applyProfile(profile)
+  channel?.postMessage('changed')
+  return user.value
+}
+
+export async function signOut() {
+  const repo = accountRepository()
+  if (!repo.logout) return
+  await repo.logout()
+  revision++
+  applyProfile(null)
+  channel?.postMessage('changed')
 }

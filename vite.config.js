@@ -28,12 +28,16 @@ function webEntry() {
 
 export default defineConfig(({ mode }) => {
   const { API_PROXY_TARGET } = loadEnv(mode, process.cwd(), 'API_')
+  const target = API_PROXY_TARGET || 'http://127.0.0.1:3000'
   return {
     base: './',
     plugins: [webEntry(), vue()],
     optimizeDeps: { entries: ['src/main.js'] },
     server: {
-      proxy: API_PROXY_TARGET ? { '/api': { target: API_PROXY_TARGET, changeOrigin: true } } : undefined,
+      proxy: { '/api': { target, changeOrigin: true } },
+    },
+    preview: {
+      proxy: { '/api': { target, changeOrigin: true } },
     },
     build: { rollupOptions: { input: pages.map(file => resolve(file)) } },
   }

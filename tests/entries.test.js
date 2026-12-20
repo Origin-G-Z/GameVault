@@ -54,4 +54,10 @@ test('Web 构建仅加载打包后的 Vue 模块，图标使用站点路径', as
     const icon = html.match(/rel="icon" href="([^"]+)"/)?.[1]
     assert.equal(new URL(icon, base).pathname, '/games/image/vault.svg')
   }
+  const scripts = output
+    .filter(asset => asset.fileName.endsWith('.js'))
+    .map(asset => asset.code ?? asset.source ?? '')
+    .join('\n')
+  assert.match(scripts, /\/api/, 'Web 构建应请求 HTTP 接口')
+  assert.doesNotMatch(scripts, /内核极度保守/, '在线构建不应内联游戏目录和评测正文')
 })

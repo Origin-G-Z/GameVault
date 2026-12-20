@@ -2,6 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { page, links, headerQuery, homeSection, motion } from '../store.js'
 import SiteIcon from './SiteIcon.vue'
+import HeaderAccount from './auth/HeaderAccount.vue'
 
 defineEmits(['navigate'])
 defineExpose({ search: () => show('search') })
@@ -144,6 +145,7 @@ onBeforeUnmount(() => events.abort())
             </button>
           </div>
         </div>
+        <HeaderAccount />
         <a class="header-github"
            href="https://github.com/Origin-G-Z/GameVault"
            target="_blank"

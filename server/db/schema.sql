@@ -1,0 +1,108 @@
+-- GameVault MySQL 8 schema. Safe to run repeatedly.
+SET NAMES utf8mb4;
+
+CREATE TABLE IF NOT EXISTS users (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  username VARCHAR(32) NOT NULL,
+  display_name VARCHAR(64) NOT NULL,
+  password_hash VARCHAR(255) NOT NULL,
+  created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_users_username (username)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE IF NOT EXISTS sessions (
+  token_hash CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  user_id BIGINT UNSIGNED NOT NULL,
+  expires_at_ms BIGINT UNSIGNED NOT NULL,
+  created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  PRIMARY KEY (token_hash),
+  KEY idx_sessions_user (user_id),
+  KEY idx_sessions_expires (expires_at_ms),
+  CONSTRAINT fk_sessions_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE IF NOT EXISTS games (
+  id VARCHAR(64) NOT NULL,
+  title VARCHAR(120) NOT NULL,
+  en VARCHAR(160) NOT NULL DEFAULT '',
+  description TEXT NOT NULL,
+  cover VARCHAR(255) NOT NULL,
+  rating DECIMAL(3,1) NOT NULL DEFAULT 0,
+  hours DECIMAL(8,1) NOT NULL DEFAULT 0,
+  is_favorite TINYINT(1) NOT NULL DEFAULT 0,
+  sort_order INT NOT NULL DEFAULT 0,
+  created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+  PRIMARY KEY (id),
+  KEY idx_games_sort (sort_order),
+  CONSTRAINT chk_games_rating CHECK (rating >= 0 AND rating <= 10),
+  CONSTRAINT chk_games_hours CHECK (hours >= 0)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE IF NOT EXISTS platforms (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  name VARCHAR(64) NOT NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_platforms_name (name)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE IF NOT EXISTS genres (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  name VARCHAR(64) NOT NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_genres_name (name)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE IF NOT EXISTS game_platforms (
+  game_id VARCHAR(64) NOT NULL,
+  platform_id INT UNSIGNED NOT NULL,
+  position SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+  PRIMARY KEY (game_id, platform_id),
+  KEY idx_game_platforms_platform (platform_id),
+  CONSTRAINT fk_game_platforms_game FOREIGN KEY (game_id) REFERENCES games (id) ON DELETE CASCADE,
+  CONSTRAINT fk_game_platforms_platform FOREIGN KEY (platform_id) REFERENCES platforms (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE IF NOT EXISTS game_genres (
+  game_id VARCHAR(64) NOT NULL,
+  genre_id INT UNSIGNED NOT NULL,
+  position SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+  PRIMARY KEY (game_id, genre_id),
+  KEY idx_game_genres_genre (genre_id),
+  CONSTRAINT fk_game_genres_game FOREIGN KEY (game_id) REFERENCES games (id) ON DELETE CASCADE,
+  CONSTRAINT fk_game_genres_genre FOREIGN KEY (genre_id) REFERENCES genres (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE IF NOT EXISTS reviews (
+  game_id VARCHAR(64) NOT NULL,
+  title VARCHAR(120) NOT NULL,
+  en VARCHAR(160) NOT NULL DEFAULT '',
+  tagline TEXT NOT NULL,
+  tags JSON NOT NULL,
+  blocks JSON NOT NULL,
+  updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+  PRIMARY KEY (game_id),
+  CONSTRAINT fk_reviews_game FOREIGN KEY (game_id) REFERENCES games (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE IF NOT EXISTS user_favorites (
+  user_id BIGINT UNSIGNED NOT NULL,
+  game_id VARCHAR(64) NOT NULL,
+  created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  PRIMARY KEY (user_id, game_id),
+  KEY idx_user_favorites_game (game_id),
+  CONSTRAINT fk_user_favorites_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
+  CONSTRAINT fk_user_favorites_game FOREIGN KEY (game_id) REFERENCES games (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE IF NOT EXISTS user_recent (
+  user_id BIGINT UNSIGNED NOT NULL,
+  game_id VARCHAR(64) NOT NULL,
+  viewed_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  PRIMARY KEY (user_id, game_id),
+  KEY idx_user_recent_time (user_id, viewed_at),
+  KEY idx_user_recent_game (game_id),
+  CONSTRAINT fk_user_recent_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
+  CONSTRAINT fk_user_recent_game FOREIGN KEY (game_id) REFERENCES games (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;

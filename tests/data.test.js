@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readdir } from 'node:fs/promises'
 import catalog from '../src/data/games.js'
-import { normalizeGames, normalizeProfile } from '../src/services/catalog.js'
+import { normalizeGames, normalizeProfile, normalizeUser } from '../src/services/catalog.js'
 import { createLocalProfile } from '../src/services/local.js'
 import { createApi } from '../src/services/api.js'
 import { createAssistant } from '../src/services/assistant.js'
@@ -33,6 +33,13 @@ test('后端记录校验、路径和个人记录去重', () => {
   const ids = ['8', '9', '10', '11', '12', '13']
   const profile = normalizeProfile({ favorites: [8, 8, 1000], recent: [null, 8, ...ids] }, new Set(ids))
   assert.deepEqual(profile, { favorites: ['8'], recent: ids.slice(0, 5) })
+  assert.equal(normalizeUser(null), null)
+  assert.equal(normalizeUser({ id: 1, username: '   ' }), null)
+  assert.deepEqual(normalizeUser({ id: 7, username: 'alice' }), { id: '7', username: 'alice', displayName: 'alice' })
+  assert.deepEqual(
+    normalizeUser({ id: 7, username: 'alice', displayName: ' 爱丽丝 ' }),
+    { id: '7', username: 'alice', displayName: '爱丽丝' },
+  )
 })
 
 test('本地模式保留旧收藏，最近浏览按时间去重且只保留五条', t => {
@@ -87,6 +94,31 @@ test('只有个人信息的 401 会进入访客模式，其他异常交给页面
   await assert.rejects(unavailable(503).listGames(), { status: 503 })
   const html = createApi('/api', async () => new Response('<!doctype html>'))
   await assert.rejects(html.listGames(), /响应格式/)
+})
+
+test('账号接口发送 JSON，并保留服务端的错误说明', async () => {
+  const calls = []
+  const api = createApi('/api', async (url, options) => {
+    calls.push({ url, method: options.method, headers: options.headers, body: options.body })
+    if (url.endsWith('/logout')) return new Response(null, { status: 204 })
+    return Response.json({ user: { id: 1, username: 'alice' }, favorites: [], recent: [] })
+  })
+  await api.login({ username: 'alice', password: 'password123' })
+  await api.register({ username: 'alice', password: 'password123', displayName: 'Alice' })
+  await api.logout()
+  assert.deepEqual(calls.map(call => `${call.method} ${call.url}`), [
+    'POST /api/auth/login', 'POST /api/auth/register', 'POST /api/auth/logout',
+  ])
+  assert.equal(calls[0].headers['X-Requested-With'], 'GameVault')
+  assert.equal(calls[0].headers['Content-Type'], 'application/json')
+  assert.deepEqual(JSON.parse(calls[0].body), { username: 'alice', password: 'password123' })
+  assert.deepEqual(JSON.parse(calls[1].body), { username: 'alice', password: 'password123', displayName: 'Alice' })
+  assert.equal(calls[2].body, undefined)
+
+  const rejected = createApi('/api', async () => Response.json({ error: '用户名或密码不正确' }, { status: 401 }))
+  await assert.rejects(rejected.login({ username: 'alice', password: 'wrong' }), {
+    status: 401, message: '用户名或密码不正确',
+  })
 })
 
 test('本地问答适配动态目录，不为统计下载长评', async () => {

@@ -1,10 +1,11 @@
 <script setup>
 import { defineAsyncComponent, nextTick, onBeforeUnmount, ref, shallowRef } from 'vue'
-import { games, initialize, motion, notice, page, terminal, watchProfile } from './store.js'
+import { authMode, closeAuth, games, initialize, motion, notice, page, terminal, watchProfile } from './store.js'
 import SiteHeader from './components/SiteHeader.vue'
 import SiteFooter from './components/SiteFooter.vue'
 import NavigationDial from './components/NavigationDial.vue'
 import PosterDeck from './components/PosterDeck.vue'
+import AuthDialog from './components/auth/AuthDialog.vue'
 
 const Assistant = defineAsyncComponent(() => import('./components/Assistant.vue'))
 const loaders = {
@@ -50,6 +51,7 @@ onBeforeUnmount(() => stop?.())
     <NavigationDial ref="dial" @search="header.search()" />
     <PosterDeck ref="deck" />
     <Assistant v-if="page !== 'stats' && games.length" />
+    <AuthDialog v-if="authMode" :initial-mode="authMode" @close="closeAuth" />
   </template>
   <main v-else class="boot-screen" aria-live="polite">
     <strong>GameVault</strong>

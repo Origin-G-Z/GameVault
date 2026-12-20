@@ -30,3 +30,14 @@ export function normalizeProfile(profile, knownIds) {
   }
   return { favorites: list(profile.favorites), recent: list(profile.recent).slice(0, 5) }
 }
+
+export function normalizeUser(value) {
+  if (!value || typeof value !== 'object') return null
+  const username = typeof value.username === 'string' ? value.username.trim() : ''
+  const id = String(value.id ?? '')
+  if (!id || !username) return null
+  const displayName = typeof value.displayName === 'string' && value.displayName.trim()
+    ? value.displayName.trim()
+    : username
+  return { id, username, displayName }
+}
