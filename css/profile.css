@@ -119,14 +119,53 @@
 .pf-badges strong { font: 800 24px/1 var(--display); }
 .pf-badges small { font-size: 13px; color: var(--muted); }
 .pf-rack { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 1px; border: 1px solid var(--line); background: var(--line); }
-.pf-rack > button { background: white; text-align: center; padding: 11px 2px; display: grid; justify-items: center; gap: 4px; }
+.pf-rack > button {
+  background: white;
+  text-align: center;
+  padding: 11px 2px;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  perspective: 360px;
+  perspective-origin: center 39px;
+}
 .pf-rack > button:hover { background: var(--paper); }
 .pf-rack > button:focus-visible { outline-offset: -3px; }
 .pf-rack b { font-size: 13px; }
 .pf-rack small { font: 550 11px/1.3 var(--display); }
 .pf-hex, .pf-hex::before, .pf-hex::after { clip-path: polygon(50% 0,95% 22%,95% 75%,50% 100%,5% 75%,5% 22%); }
-.pf-hex { width: 52px; height: 56px; position: relative; isolation: isolate; display: grid; place-items: center; background: #93989e; color: #777e85; transition: transform .32s var(--ease); }
-.pf-rack > button:is(:hover, :focus) .pf-hex { transform: translateY(-4px) rotateY(25deg); }
+.pf-hex { position: relative; isolation: isolate; display: grid; place-items: center; background: #93989e; color: #777e85; }
+.pf-coin {
+  position: relative;
+  width: 52px;
+  height: 56px;
+  transform-style: preserve-3d;
+  pointer-events: none;
+}
+.pf-coin .pf-hex { position: absolute; inset: 0; backface-visibility: hidden; transform: translateZ(2px); }
+.pf-coin .pf-hex:nth-child(2) { transform: rotateY(180deg) translateZ(2px); }
+.pf-glint {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(110deg, transparent 22%, #fff9 46%, #fff3 50%, transparent 64%);
+  transform: translateX(110%);
+}
+/* 从六边形左侧的两个顶点铺出三条棱，再镜像到右侧。 */
+.pf-coin > i {
+  position: absolute;
+  left: 5%;
+  top: 22%;
+  width: 26.5px;
+  height: 4px;
+  margin-top: -2px;
+  background: linear-gradient(#626973, #c2c8ce 45%, #717881);
+  transform-origin: left center;
+  transform: scaleX(var(--side, 1)) rotate(var(--angle, -27.8deg)) rotateX(90deg);
+}
+.earned .pf-coin > i { background: linear-gradient(var(--ink), var(--accent) 45%, var(--ink)); }
+.pf-coin > i:nth-of-type(n+4) { left: 95%; --side: -1; }
+.pf-coin > i:nth-of-type(3n+2) { width: 29.7px; --angle: 90deg; }
+.pf-coin > i:nth-of-type(3n) { top: 75%; width: 27.3px; --angle: 30.9deg; }
 .pf-award { text-align: center; }
 .pf-award .pf-hex { width: 96px; height: 104px; margin: 0 auto; animation: pf-rise .45s var(--ease); }
 .pf-award .pf-hex svg { width: 42px; height: 42px; }

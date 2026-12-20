@@ -48,6 +48,24 @@ const back = ref(null)
 let request = 0
 let swipe
 
+function spinBadge(event) {
+  if (event.pointerType === 'touch') return
+  const coin = event.currentTarget.querySelector('.pf-coin')
+  if (coin.getAnimations().length) return
+  const timing = { duration: 880, easing: 'cubic-bezier(.32,.08,.28,1)' }
+  const spin = motion.play(coin, { transform: ['rotateY(0deg)', 'rotateY(-360deg)'] }, timing)
+  if (!spin) return
+  // 反光只在各自朝向屏幕的半圈内扫过勋章。
+  coin.querySelectorAll('.pf-glint').forEach((glint, side) => {
+    const start = side ? .3 : .78
+    motion.play(glint, [
+      { offset: start, transform: 'translateX(110%)' },
+      { offset: start + .2, transform: 'translateX(-110%)' },
+      { offset: 1, transform: 'translateX(-110%)' },
+    ], timing)
+  })
+}
+
 async function load(more = false) {
   if (!user.value) return
   const serial = ++request
@@ -261,9 +279,14 @@ onBeforeUnmount(() => window.removeEventListener('hashchange', handleLink))
           <header><h2><i></i>档案勋章</h2><strong>{{ medals }} <small>/ {{ badges.length }}</small></strong></header>
           <div class="pf-rack">
             <button type="button" v-for="badge in badges" :key="badge.title" :class="{ earned: badge.done }"
-                 aria-haspopup="dialog" @click="badgeDetail = badge"
+                 aria-haspopup="dialog" @pointerenter="spinBadge" @click="badgeDetail = badge"
                  :aria-label="badge.title + ' ' + badge.label + ' ' + badge.value + '/' + badge.total">
-              <div class="pf-hex"><SiteIcon :name="badge.icon" /></div>
+              <span class="pf-coin" aria-hidden="true">
+                <span v-for="face in 2" :key="face" class="pf-hex">
+                  <SiteIcon :name="badge.icon" /><span class="pf-glint"></span>
+                </span>
+                <i v-for="edge in 6" :key="'edge' + edge"></i>
+              </span>
               <b>{{ badge.title }}</b>
               <small>{{ badge.label }} {{ badge.done ? '✓' : badge.value + '/' + badge.total }}</small>
             </button>
