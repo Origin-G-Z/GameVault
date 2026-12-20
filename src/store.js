@@ -15,6 +15,7 @@ export const recent = shallowRef([])
 export const user = ref(null)
 export const authMode = ref('')
 export const steamOpen = ref(false)
+export const libraryError = ref('')
 export const homeSection = ref(0)
 export const headerQuery = ref('')
 export const terminal = {}
@@ -75,17 +76,35 @@ export function closeSteam() {
 }
 
 function applyProfile(profile) {
-  const values = normalizeProfile(profile ?? { favorites: [], recent: [] }, knownIds)
-  authenticated = profile != null
-  user.value = authenticated ? normalizeUser(profile.user) : null
+  const source = profile && typeof profile === 'object' ? profile : { favorites: [], recent: [] }
+  const values = normalizeProfile(source, knownIds)
+  user.value = source.user ? normalizeUser(source.user) : null
+  authenticated = user.value !== null
   if (!authenticated) steamOpen.value = false
   favorites.value = values.favorites
   recent.value = values.recent
 }
 
 export async function initialize() {
+  libraryError.value = ''
   repository = apiBase ? createApi(apiBase) : (await import('./services/builtin.js')).builtin
-  const [list, profile] = await Promise.all([repository.listGames(), repository.readProfile()])
+  let [list, profile] = await Promise.all([repository.listGames(), repository.readProfile()])
+
+  // 注册用户首次进入时没有缓存：同步一次 Steam 库存，再按其 Steam 数据组装全站目录。
+  if (profile?.user && profile.steam && !profile.steam.synced) {
+    try {
+      await repository.syncSteamLibrary()
+      list = await repository.listGames()
+      profile = await repository.readProfile()
+    } catch (error) {
+      libraryError.value = 'Steam 游戏库同步失败：' + (error?.message || '请稍后重试')
+      list = []
+    }
+  }
+  if (profile?.user && !libraryError.value && !list.length) {
+    libraryError.value = 'Steam 游戏库暂无数据，请打开账户菜单重新同步 Steam 游戏库'
+  }
+
   const next = normalizeGames(list, assetRoot)
   knownIds.clear()
   next.forEach(game => knownIds.add(game.id))
@@ -116,8 +135,15 @@ async function refresh() {
   try {
     await Promise.allSettled([...pending.values()])
     if (request !== revision) return
+    const previousUserId = user.value?.id ?? null
     const profile = await repository.readProfile()
-    if (request === revision) applyProfile(profile)
+    if (request !== revision) return
+    const nextUserId = profile?.user?.id ?? null
+    if (previousUserId !== nextUserId) {
+      window.location.reload()
+      return
+    }
+    applyProfile(profile)
   } catch (error) {
     notify(error.message)
   }
@@ -154,7 +180,7 @@ function updateFavorites(id, selected) {
 
 export function toggleFavorite(id) {
   if (!knownIds.has(id)) return
-  if (!authenticated) {
+  if (!authenticated && apiBase) {
     openAuth('login')
     return notify('请先登录后再收藏')
   }
@@ -188,7 +214,7 @@ export function toggleFavorite(id) {
 }
 
 export async function recordVisit(id) {
-  if (!authenticated || !knownIds.has(id)) return
+  if ((!authenticated && apiBase) || !knownIds.has(id)) return
   revision++
   try {
     await repository.recordVisit(id)
@@ -209,6 +235,7 @@ export async function signIn(credentials) {
   revision++
   applyProfile(profile)
   channel?.postMessage('changed')
+  if (typeof window !== 'undefined') window.location.reload()
   return user.value
 }
 
@@ -217,6 +244,7 @@ export async function signUp(details) {
   revision++
   applyProfile(profile)
   channel?.postMessage('changed')
+  if (typeof window !== 'undefined') window.location.reload()
   return user.value
 }
 
@@ -228,6 +256,10 @@ export async function signOut() {
   applyProfile(null)
   steamOpen.value = false
   channel?.postMessage('changed')
+  if (typeof window !== 'undefined') {
+    if (page === 'detail') window.location.href = root + 'index.html'
+    else window.location.reload()
+  }
 }
 
 function steamRepository() {

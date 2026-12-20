@@ -1,11 +1,16 @@
 <script setup>
 import { onBeforeUnmount, onMounted, ref } from 'vue'
-import { games as catalog, links, motion } from '../store.js'
+import { games as catalog, links, motion, user } from '../store.js'
 import GenreRing from '../components/stats/GenreRing.vue'
 
 const root = ref(null)
 const number = value => Number.isFinite(Number(value)) ? Number(value) : 0
-const games = catalog.map(game => ({ ...game, rating: number(game.rating), hours: number(game.hours) }))
+const games = catalog.map(game => ({
+  ...game,
+  rating: game.rating == null ? null : number(game.rating),
+  hours: number(game.hours),
+}))
+const rated = games.filter(game => game.rating != null)
 const count = games.length
 const hours = list => list.reduce((sum, game) => sum + game.hours, 0)
 const fmtHours = value => Number.isInteger(value) ? String(value) : value.toFixed(1)
@@ -25,11 +30,11 @@ function aggregate(key) {
 }
 
 const totalHours = hours(games)
-const average = count ? games.reduce((sum, game) => sum + game.rating, 0) / count : 0
+const average = rated.length ? rated.reduce((sum, game) => sum + game.rating, 0) / rated.length : null
 const genres = aggregate('genres')
 const platforms = aggregate('platforms').map(item => ({ ...item, percent: percent(item.count, count) }))
 const longest = [...games].sort((a, b) => b.hours - a.hours).slice(0, 10)
-const highest = [...games].sort((a, b) => b.rating - a.rating).slice(0, 5)
+const highest = [...rated].sort((a, b) => b.rating - a.rating).slice(0, 5)
 const maxHours = longest[0]?.hours ?? 0
 const topThree = hours(longest.slice(0, 3))
 const rest = Math.max(0, totalHours - topThree)
@@ -37,7 +42,7 @@ const rest = Math.max(0, totalHours - topThree)
 const overview = [
   { label: '收录游戏', value: count, decimals: 0, icon: 'M3 4h18v5H3zM5 9v11h14V9M9 13h6' },
   { label: '游玩时长', value: totalHours, decimals: Number.isInteger(totalHours) ? 0 : 1, unit: 'h' },
-  { label: '平均评分', value: average, decimals: 1, icon: 'm12 2 3 6.4 7 1-5 5 1.2 7-6.2-3.3-6.2 3.3 1.2-7-5-5 7-1Z' },
+  { label: rated.length === count && count ? '平均评分' : '示例均分', value: average, decimals: 1, icon: 'm12 2 3 6.4 7 1-5 5 1.2 7-6.2-3.3-6.2 3.3 1.2-7-5-5 7-1Z' },
   { label: '覆盖类型', value: genres.length, decimals: 0, icon: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z' }
 ]
 
@@ -65,7 +70,7 @@ onBeforeUnmount(() => {
     <section class="stats-hero">
       <div>
         <div class="eyebrow" lang="en">Game Statistics</div>
-        <h1>数据看板</h1>
+        <h1>数据看板<span v-if="!user" class="demo-account-tag">示例账户</span></h1>
       </div>
       <a class="back-btn" :href="links.library" data-page="library">返回游戏库
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
@@ -85,7 +90,7 @@ onBeforeUnmount(() => {
           </svg>
           <div>
             <span class="kpi-label">{{ item.label }}</span>
-            <span class="kpi-num" :data-target="item.value" :data-dec="item.decimals">{{ item.value.toFixed(item.decimals) }}</span>
+            <span class="kpi-num" :data-target="item.value ?? ''" :data-dec="item.decimals">{{ item.value == null ? '—' : item.value.toFixed(item.decimals) }}</span>
             <small v-if="item.unit">{{ item.unit }}</small>
           </div>
         </div>
@@ -147,7 +152,7 @@ onBeforeUnmount(() => {
 
         <section class="panel">
           <h2 class="panel-title">评分最高 <span class="panel-sub">TOP 5</span></h2>
-          <ol class="rating-list">
+          <ol v-if="highest.length" class="rating-list">
             <li v-for="(game, i) in highest" :key="game.id" class="rating-row" :style="rowStyle(i)">
               <span class="rating-rank">{{ rank(i) }}</span>
               <a class="rating-name" :href="links.review(game.id)" :title="game.title">{{ game.title }}</a>
@@ -155,6 +160,7 @@ onBeforeUnmount(() => {
               <span class="rating-hours">{{ fmtHours(game.hours) }} h</span>
             </li>
           </ol>
+          <p v-else class="panel-note">示例账户还没有这些游戏的评分记录。</p>
         </section>
       </div>
       <p v-if="count" class="stats-footnote">

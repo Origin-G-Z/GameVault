@@ -128,8 +128,8 @@ async function submit() {
     </label>
 
     <p v-if="errorMessage" class="auth-error" role="alert">{{ errorMessage }}</p>
-    <p v-else-if="isRegister" class="auth-note">邮箱和 SteamID 各只能绑定一个账号；注册成功会直接登录。</p>
-    <p v-else class="auth-note">登录后才会显示游玩足迹；收藏与最近浏览会保存到你的账号。</p>
+      <p v-else-if="isRegister" class="auth-note">邮箱和 SteamID 各只能绑定一个账号；注册后会直接登录并尝试同步公开的 Steam 游戏库。</p>
+      <p v-else class="auth-note">登录后全站切换为你的 Steam 游戏库与游玩时长；收藏与最近浏览会保存到你的账号。</p>
 
     <button class="auth-submit" type="submit" :disabled="busy">
       <span>{{ busy ? '正在验证…' : isRegister ? '注册并登录' : '登录' }}</span>

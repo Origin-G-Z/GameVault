@@ -46,6 +46,7 @@ async function sync(initial = false) {
   try {
     library.value = await refreshSteamLibrary()
     if (!initial) notify('Steam 游戏库已重新同步')
+    window.location.reload()
   } catch (error) {
     errorMessage.value = error?.message || 'Steam 同步失败，请稍后重试'
   } finally {
@@ -59,7 +60,7 @@ async function loadInitial() {
   try {
     const data = await fetchSteamLibrary()
     library.value = data
-    if (!data.synced) await sync(true)
+    if (!data.synced || !data.gameCount) await sync(true)
   } catch (error) {
     errorMessage.value = error?.message || '无法读取 Steam 游戏库'
   } finally {

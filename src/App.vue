@@ -1,7 +1,8 @@
 <script setup>
 import { defineAsyncComponent, nextTick, onBeforeUnmount, ref, shallowRef } from 'vue'
 import {
-  authMode, closeAuth, closeSteam, games, initialize, motion, notice, page, steamOpen, terminal, watchProfile,
+  authMode, closeAuth, closeSteam, games, initialize, libraryError, motion, notice, openSteam, page, steamOpen,
+  terminal, watchProfile,
 } from './store.js'
 import SiteHeader from './components/SiteHeader.vue'
 import SiteFooter from './components/SiteFooter.vue'
@@ -42,6 +43,10 @@ async function boot() {
   motion.watch(document.querySelectorAll('.footer-inner > *'))
 }
 
+function reloadPage() {
+  window.location.reload()
+}
+
 boot()
 onBeforeUnmount(() => stop?.())
 </script>
@@ -49,11 +54,24 @@ onBeforeUnmount(() => stop?.())
 <template>
   <template v-if="view">
     <SiteHeader ref="header" @navigate="dial.open()" />
-    <component :is="view" />
+    <main v-if="libraryError" class="steam-unavailable">
+      <p class="eyebrow" lang="en">STEAM LIBRARY SYNC</p>
+      <h1>Steam 游戏库暂未同步</h1>
+      <p class="steam-unavailable-reason">{{ libraryError }}</p>
+      <p class="steam-unavailable-tip">
+        请确认该账号的 Steam「游戏详情」隐私设置为公开，并检查本机到 Steam API 的网络连接。
+        同步成功后，游戏库、游玩时长与总览都会使用你的 Steam 数据。
+      </p>
+      <div class="steam-unavailable-actions">
+        <button type="button" @click="reloadPage">重试同步 ↗</button>
+        <button type="button" class="secondary" @click="openSteam()">打开 Steam 游戏库</button>
+      </div>
+    </main>
+    <component v-else :is="view" />
     <SiteFooter />
     <NavigationDial ref="dial" @search="header.search()" />
     <PosterDeck ref="deck" />
-    <Assistant v-if="page !== 'stats' && games.length" />
+    <Assistant v-if="page !== 'stats' && games.length && !libraryError" />
     <AuthDialog v-if="authMode" :initial-mode="authMode" @close="closeAuth" />
     <SteamLibraryDialog v-if="steamOpen" @close="closeSteam" />
   </template>

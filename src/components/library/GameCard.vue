@@ -1,6 +1,6 @@
 <script setup>
 import { computed, ref } from 'vue'
-import { links } from '../../store.js'
+import { assetRoot, links } from '../../store.js'
 
 const props = defineProps({
   game: { type: Object, required: true },
@@ -12,7 +12,15 @@ const props = defineProps({
 defineEmits(['preview', 'favorite'])
 
 const loaded = ref(false)
+const coverFailed = ref(false)
+const coverSrc = computed(() => coverFailed.value ? assetRoot + 'image/vault.svg' : props.game.cover)
 const rating = computed(() => props.game.rating == null ? '—' : Number(props.game.rating).toFixed(1))
+
+function coverError() {
+  if (coverFailed.value) return
+  coverFailed.value = true
+  loaded.value = true
+}
 
 // 按字面值拆分匹配片段，由模板插值转义标题和查询文本。
 const title = computed(() => {
@@ -37,8 +45,8 @@ const title = computed(() => {
     <div class="card-cover" :class="{ loaded }">
       <div class="skeleton"></div>
       <img class="cover-img" :class="loaded ? 'is-loaded' : 'is-loading'" alt=""
-           :src="showCover || loaded ? game.cover : undefined" :data-src="game.cover"
-           @load="loaded = true" @error="loaded = true">
+           :src="showCover || loaded ? coverSrc : undefined" :data-src="coverSrc"
+           @load="loaded = true" @error="coverError">
     </div>
     <div class="card-content">
       <div class="card-heading">

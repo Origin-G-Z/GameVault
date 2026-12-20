@@ -4,6 +4,7 @@ SET NAMES utf8mb4;
 CREATE TABLE IF NOT EXISTS users (
   id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   username VARCHAR(32) NOT NULL,
+  is_demo TINYINT(1) NOT NULL DEFAULT 0,
   email VARCHAR(254) NOT NULL,
   steam_id VARCHAR(32) NOT NULL,
   display_name VARCHAR(64) NOT NULL,
@@ -28,6 +29,8 @@ CREATE TABLE IF NOT EXISTS sessions (
 
 CREATE TABLE IF NOT EXISTS games (
   id VARCHAR(64) NOT NULL,
+  steam_appid BIGINT UNSIGNED NULL,
+  owner_user_id BIGINT UNSIGNED NULL,
   title VARCHAR(120) NOT NULL,
   en VARCHAR(160) NOT NULL DEFAULT '',
   description TEXT NOT NULL,
@@ -39,7 +42,10 @@ CREATE TABLE IF NOT EXISTS games (
   created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
   PRIMARY KEY (id),
+  UNIQUE KEY uq_games_steam_appid (steam_appid),
   KEY idx_games_sort (sort_order),
+  KEY idx_games_owner (owner_user_id),
+  CONSTRAINT fk_games_owner FOREIGN KEY (owner_user_id) REFERENCES users (id) ON DELETE SET NULL,
   CONSTRAINT chk_games_rating CHECK (rating >= 0 AND rating <= 10),
   CONSTRAINT chk_games_hours CHECK (hours >= 0)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
@@ -96,8 +102,7 @@ CREATE TABLE IF NOT EXISTS user_favorites (
   created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   PRIMARY KEY (user_id, game_id),
   KEY idx_user_favorites_game (game_id),
-  CONSTRAINT fk_user_favorites_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
-  CONSTRAINT fk_user_favorites_game FOREIGN KEY (game_id) REFERENCES games (id) ON DELETE CASCADE
+  CONSTRAINT fk_user_favorites_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 CREATE TABLE IF NOT EXISTS user_recent (
@@ -107,8 +112,7 @@ CREATE TABLE IF NOT EXISTS user_recent (
   PRIMARY KEY (user_id, game_id),
   KEY idx_user_recent_time (user_id, viewed_at),
   KEY idx_user_recent_game (game_id),
-  CONSTRAINT fk_user_recent_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
-  CONSTRAINT fk_user_recent_game FOREIGN KEY (game_id) REFERENCES games (id) ON DELETE CASCADE
+  CONSTRAINT fk_user_recent_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 CREATE TABLE IF NOT EXISTS user_steam_games (

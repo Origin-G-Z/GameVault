@@ -125,7 +125,7 @@ onBeforeUnmount(() => {
             <div class="feature-en" lang="en">{{ game.en }}</div>
             <h3>{{ game.title }}</h3>
             <div class="feature-meta">
-              <strong><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="m12 1 3.2 6.9L23 9l-5.6 5.4 1.4 7.6-6.8-3.6L5.2 22l1.4-7.6L1 9l7.8-1.1Z"/></svg><span>{{ game.rating.toFixed(1) }}</span></strong>
+              <strong><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="m12 1 3.2 6.9L23 9l-5.6 5.4 1.4 7.6-6.8-3.6L5.2 22l1.4-7.6L1 9l7.8-1.1Z"/></svg><span>{{ game.rating == null ? '—' : game.rating.toFixed(1) }}</span></strong>
               <span class="feature-hours">{{ game.hours }} 小时</span>
               <span class="feature-genres">{{ game.genres.join(' · ') }}</span>
             </div>

@@ -41,9 +41,77 @@ async function ensureIdentityColumns() {
   }
 }
 
+// v8.2.0 之前 games 是全局目录，没有示例账户。将它们归到 is_demo=1 的示例账户名下，
+// 并加 steam_appid 供 Steam 库存中的同名作品复用示例简介。
+async function ensureDemoColumns() {
+  const [userColumns] = await connection.query('SHOW COLUMNS FROM users')
+  if (!userColumns.some(column => column.Field === 'is_demo')) {
+    await connection.query('ALTER TABLE users ADD COLUMN is_demo TINYINT(1) NOT NULL DEFAULT 0 AFTER username')
+  }
+  const [gameColumns] = await connection.query('SHOW COLUMNS FROM games')
+  const columns = new Set(gameColumns.map(column => column.Field))
+  if (!columns.has('steam_appid')) {
+    await connection.query('ALTER TABLE games ADD COLUMN steam_appid BIGINT UNSIGNED NULL AFTER id')
+  }
+  if (!columns.has('owner_user_id')) {
+    await connection.query('ALTER TABLE games ADD COLUMN owner_user_id BIGINT UNSIGNED NULL AFTER steam_appid')
+  }
+
+  const [indexes] = await connection.query('SHOW INDEX FROM games')
+  const names = new Set(indexes.map(index => index.Key_name))
+  if (!names.has('uq_games_steam_appid')) {
+    await connection.query('ALTER TABLE games ADD UNIQUE KEY uq_games_steam_appid (steam_appid)')
+  }
+  if (!names.has('idx_games_owner')) {
+    await connection.query('ALTER TABLE games ADD KEY idx_games_owner (owner_user_id)')
+  }
+  const [foreignKeys] = await connection.query(
+    `SELECT CONSTRAINT_NAME FROM information_schema.TABLE_CONSTRAINTS
+      WHERE CONSTRAINT_SCHEMA = DATABASE() AND TABLE_NAME = 'games' AND CONSTRAINT_NAME = 'fk_games_owner'`,
+  )
+  if (!foreignKeys.length) {
+    await connection.query(
+      'ALTER TABLE games ADD CONSTRAINT fk_games_owner FOREIGN KEY (owner_user_id) REFERENCES users (id) ON DELETE SET NULL',
+    )
+  }
+}
+
+async function ensureDemoAccount() {
+  const [existing] = await connection.query('SELECT id, is_demo FROM users WHERE is_demo = 1 OR username = ? LIMIT 1', ['__demo__'])
+  let id
+  if (existing.length) {
+    id = existing[0].id
+    if (!existing[0].is_demo) await connection.query('UPDATE users SET is_demo = 1 WHERE id = ?', [id])
+  } else {
+    const [result] = await connection.query(
+      `INSERT INTO users (username, is_demo, email, steam_id, display_name, password_hash)
+       VALUES ('__demo__', 1, 'demo@gamevault.local', '0', '示例账户', '!demo-account-disabled')`,
+    )
+    id = result.insertId
+  }
+  await connection.query('UPDATE games SET owner_user_id = ? WHERE owner_user_id IS NULL', [id])
+  return id
+}
+
+// 注册用户收藏/浏览的可能是 Steam 库存里独有的 steam-<appid>，不能再外键到示例 games 表。
+async function allowSteamGameHistory() {
+  const [rows] = await connection.query(
+    `SELECT TABLE_NAME, CONSTRAINT_NAME FROM information_schema.TABLE_CONSTRAINTS
+      WHERE CONSTRAINT_SCHEMA = DATABASE() AND CONSTRAINT_TYPE = 'FOREIGN KEY'
+        AND ((TABLE_NAME = 'user_favorites' AND CONSTRAINT_NAME = 'fk_user_favorites_game')
+          OR (TABLE_NAME = 'user_recent' AND CONSTRAINT_NAME = 'fk_user_recent_game'))`,
+  )
+  for (const row of rows) {
+    await connection.query(`ALTER TABLE ${row.TABLE_NAME} DROP FOREIGN KEY ${row.CONSTRAINT_NAME}`)
+  }
+}
+
 try {
   await connection.query(await readFile(new URL('./schema.sql', import.meta.url), 'utf8'))
   await ensureIdentityColumns()
+  await ensureDemoColumns()
+  await allowSteamGameHistory()
+  const demoUserId = await ensureDemoAccount()
 
   const reviewDir = new URL('../../src/data/reviews/', import.meta.url)
   const reviewFiles = (await readdir(reviewDir)).filter(name => name.endsWith('.js')).sort()
@@ -77,13 +145,14 @@ try {
       const genres = Array.isArray(game.genres) ? game.genres : []
 
       await connection.query(
-        `INSERT INTO games (id, title, en, description, cover, rating, hours, is_favorite, sort_order)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) AS new
+        `INSERT INTO games (id, steam_appid, owner_user_id, title, en, description, cover, rating, hours, is_favorite, sort_order)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) AS new
          ON DUPLICATE KEY UPDATE
+           steam_appid = new.steam_appid, owner_user_id = new.owner_user_id,
            title = new.title, en = new.en, description = new.description, cover = new.cover,
            rating = new.rating, hours = new.hours, is_favorite = new.is_favorite, sort_order = new.sort_order`,
         [
-          id, game.title, game.en || '', game.desc || '', game.cover,
+          id, game.steamAppId || null, demoUserId, game.title, game.en || '', game.desc || '', game.cover,
           Number(game.rating) || 0, Number(game.hours) || 0, game.isFavorite ? 1 : 0, index + 1,
         ],
       )
@@ -121,8 +190,14 @@ try {
       reviewCount += 1
     }
 
+    // 示例账户的收藏来自种子里的 isFavorite，游客默认读取这份账户数据。
+    await connection.query('DELETE FROM user_favorites WHERE user_id = ?', [demoUserId])
+    for (const game of catalog.filter(item => item.isFavorite)) {
+      await connection.query('INSERT INTO user_favorites (user_id, game_id) VALUES (?, ?)', [demoUserId, game.id])
+    }
+
     await connection.commit()
-    console.log(`GameVault schema ready: ${catalog.length} games, ${catalog.length} reviews, ${platformIds.size} platforms, ${genreIds.size} genres.`)
+    console.log(`GameVault schema ready: demo account #${demoUserId}, ${catalog.length} games, ${catalog.length} reviews, ${platformIds.size} platforms, ${genreIds.size} genres.`)
     console.log(`Seeded ${reviewCount} reviews into MySQL database "${config.db.database}".`)
   } catch (error) {
     await connection.rollback()

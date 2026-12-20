@@ -1,10 +1,10 @@
 <script setup>
-import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { homeSection, motion, user } from '../store.js'
 import HeroStage from '../components/home/HeroStage.vue'
 import FeaturedReviews from '../components/home/FeaturedReviews.vue'
 import JourneyMap from '../components/home/JourneyMap.vue'
-import HomeLoginGate from '../components/auth/HomeLoginGate.vue'
+import HomeDemoAccess from '../components/auth/HomeDemoAccess.vue'
 
 const main = ref(null)
 let frame
@@ -55,13 +55,6 @@ onMounted(() => {
   document.addEventListener('keydown', shortcut)
 })
 
-// 登录后把登录门控替换为真实的游玩足迹，并让滚动定位与入场动画接管新节点。
-watch(user, async () => {
-  await nextTick()
-  trackMotion()
-  followScroll()
-})
-
 onBeforeUnmount(() => {
   cancelAnimationFrame(frame)
   animated?.forEach(motion.forget)
@@ -75,8 +68,8 @@ onBeforeUnmount(() => {
   <main ref="main">
     <HeroStage />
     <FeaturedReviews />
-    <JourneyMap v-if="user" />
-    <HomeLoginGate v-else />
+    <HomeDemoAccess v-if="!user" />
+    <JourneyMap />
     <div class="fab-stack"></div>
   </main>
 </template>

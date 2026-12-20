@@ -1,6 +1,6 @@
 # GameVault HTTP 接口与 MySQL 后端
 
-仓库内的 Express 5 服务位于 `server/`，使用 `mysql2` 连接本机 MySQL 8。在线站点由 [`server/app.js`](../server/app.js) 提供同源 `/api`，并托管 `npm run build` 生成的 `dist/`。游戏目录、31 篇评测、注册用户、会话、收藏和最近浏览都保存在 MySQL 的 `gamevault` 数据库中；`src/data/` 仅作为导入种子与离线构建的数据源。
+仓库内的 Express 5 服务位于 `server/`，使用 `mysql2` 连接本机 MySQL 8。在线站点由 [`server/app.js`](../server/app.js) 提供同源 `/api`，并托管 `npm run build` 生成的 `dist/`。31 款游戏、2077 小时记录、31 篇评测和默认收藏都归入同一个「示例账户」，未登录访客默认读取它；登录 / 注册用户全站改用自己绑定 SteamID 的 Steam 官方库存与游玩时长。所有内容都保存在 MySQL 的 `gamevault` 数据库中；`src/data/` 仅作为导入种子与离线构建的数据源。
 
 ## 本地启动
 
@@ -16,11 +16,11 @@ GRANT ALL PRIVILEGES ON gamevault.* TO 'gamevault_app'@'127.0.0.1';
 
 ```sh
 npm ci
-npm run db:setup     # 建表，并把 src/data 中的 31 款游戏与评测写入 MySQL（可重复执行）
+npm run db:setup     # 建表 / 迁移、建立示例账户，并写入 src/data 的 31 款游戏与评测数据（可重复执行）
 npm start            # 先 npm run build，再启动 http://127.0.0.1:3000
 ```
 
-开发时分别在两个终端运行 `npm run dev:server` 和 `npm run dev`。Vite 把 `/api` 代理到 `.env` 的 `API_PROXY_TARGET`（默认 `http://127.0.0.1:3000`）。生产环境可反向代理 Express，或直接由 Express 托管 `dist/`。`npm run build:offline` 仍会生成不依赖服务器的单用户离线浏览包，但离线包不包含账号服务，登录后的「游玩足迹」只存在于在线站点。
+开发时分别在两个终端运行 `npm run dev:server` 和 `npm run dev`。Vite 把 `/api` 代理到 `.env` 的 `API_PROXY_TARGET`（默认 `http://127.0.0.1:3000`）。生产环境可反向代理 Express，或直接由 Express 托管 `dist/`。`npm run build:offline` 仍会生成不依赖服务器的单用户离线浏览包，但离线包不包含账号服务或 Steam 同步，仍显示内置示例目录。
 
 主要环境变量见 [`.env.example`](../.env.example)：
 
@@ -44,8 +44,7 @@ STEAM_API_KEY=……
 - 数据库实例：本机 `MySQL80` 服务，`127.0.0.1:3306`；数据库名 `gamevault`，应用连接账号 `gamevault_app`。
 - 表文件：由 MySQL 的 `datadir` 管理，本机为 `C:\ProgramData\MySQL\MySQL Server 8.0\Data\gamevault\`（可在 SQL 中执行 `SELECT @@datadir;` 查看）。Windows 上这个目录默认只允许管理员/MySQL 服务读取，请通过 SQL 或 Workbench 访问，不要直接改 `.ibd` 文件。
 - 连接密码：只在仓库根目录被 Git 忽略的 `.env` 中，未进入 Git、前端代码或 `dist/`。
-- 已入库数据：31 款游戏、31 篇评测、5 个平台、37 个类型，以及按用户隔离的会话、收藏和最近浏览。用户账号和绑定邮箱 / SteamID 在完成注册后产生。
-- Steam 同步结果按用户缓存在 `user_steam_games` 与 `user_steam_sync` 两张表；重新同步不会影响账号、收藏或游戏目录。
+- 已入库数据：示例账户的 31 款游戏、31 篇评测、默认收藏、5 个平台、37 个类型，以及按用户隔离的会话、收藏和最近浏览。用户账号和绑定邮箱 / SteamID 在完成注册后产生；登录后首次加载或手动重新同步时，Steam 库存按用户缓存在 `user_steam_games` 与 `user_steam_sync` 两张表，不会改动示例目录。
 - 备份：用 `mysqldump -u gamevault_app -p --single-transaction gamevault > gamevault.sql`，或使用 MySQL Workbench 的导出功能。
 
 ## 数据表
@@ -54,18 +53,18 @@ STEAM_API_KEY=……
 
 | 表 | 内容 |
 | --- | --- |
-| `games` | 游戏基础目录：标题、简介、封面、评分、时长、收录顺序、默认收藏标记 |
+| `games` | 示例账户的 31 款游戏：标题、简介、封面、评分、时长、收录顺序、默认收藏标记；`steam_appid` 唯一（用于匹配 Steam 库存），`owner_user_id` 指向 `is_demo=1` 的示例账户 |
 | `platforms`、`game_platforms` | 平台字典及游戏和平台的关联（含标签顺序） |
 | `genres`、`game_genres` | 类型字典及游戏和类型的关联（含标签顺序） |
 | `reviews` | 每款游戏的 `tagline`、`tags` 与结构化正文 `blocks`（JSON） |
-| `users` | 用户名、邮箱、SteamID64、显示名称和 `scrypt` 密码哈希；用户名、邮箱、SteamID 均为唯一索引 |
+| `users` | 用户名、邮箱、SteamID64、显示名称和 `scrypt` 密码哈希；用户名、邮箱、SteamID 均为唯一索引；`is_demo=1` 是保留的示例账户（不能登录） |
 | `sessions` | 会话令牌的 SHA-256 摘要、所属用户与过期时间 |
-| `user_favorites` | `(user_id, game_id)` 联合主键的收藏记录 |
-| `user_recent` | 每个用户最近浏览的游戏与时间，读取时按时间倒序取 5 条 |
+| `user_favorites` | `(user_id, game_id)` 联合主键的收藏记录；`game_id` 可以是示例游戏 id，或该用户 Steam 库存独有的 `steam-<AppID>` |
+| `user_recent` | 每个用户最近浏览的游戏与时间，读取时按时间倒序取 5 条；同样支持 `steam-<AppID>` |
 | `user_steam_games` | 每个用户最近一次成功同步的 Steam 游戏：`app_id`、名称、总时长分钟、近两周分钟、图标 URL |
 | `user_steam_sync` | 每个用户的 Steam 同步摘要：绑定的 SteamID、游戏数、总分钟数与最近同步时间 |
 
-`npm run db:setup` 会执行建表语句并按 `games.id` 幂等更新目录、关联表与评测，不会清空用户、收藏和最近浏览。它还会为旧版 `users` 表补上 `email`、`steam_id` 两列及唯一索引（对历史账号写入 `legacy-<id>@local.invalid` 与 `legacy-<id>` 占位值，以保证旧账号仍可登录）。外键 `ON DELETE CASCADE` 保证删除用户或游戏时清理相关记录。
+`npm run db:setup` 会执行建表语句并按 `games.id` 幂等更新示例目录、关联表与评测，不会清空用户、收藏和最近浏览。迁移包括：为旧版 `users` 补上 `email` / `steam_id` 及唯一索引，新增 `users.is_demo`、`games.steam_appid`、`games.owner_user_id`；确保唯一示例账户存在，并把 31 条 `games` 归到它名下；将种子中的 `isFavorite` 同步为示例账户的 `user_favorites`；移除 `user_favorites` / `user_recent` 指向示例 `games` 的外键以允许记录 `steam-<AppID>`。`users` 与 Steam 缓存表保留 `ON DELETE CASCADE`。
 
 ## 路由
 
@@ -74,26 +73,26 @@ STEAM_API_KEY=……
 | 方法 | 路径 | 成功结果 |
 | --- | --- | --- |
 | GET | `/health` | 200，`{ "ok": true, "database": "connected" }` |
-| GET | `/games` | 200，按收录顺序返回游戏数组，无分页 |
-| GET | `/games/:id/review` | 200，返回一篇评测 |
+| GET | `/games` | 200，按当前会话返回游戏数组：访客是示例账户 31 款；登录用户是自己的 Steam 库存映射结果（按时长倒序）；未同步时为空数组 |
+| GET | `/games/:id/review` | 200，返回一篇评测；登录用户的 `steam-<AppID>` 没有示例简介时返回 `pending: true` 的占位正文 |
 | POST | `/auth/register` | 201，创建账号并登录，返回当前用户资料 |
 | POST | `/auth/login` | 200，登录并返回当前用户资料 |
 | POST | `/auth/logout` | 204，删除当前会话并清除 Cookie（未登录也可调用） |
-| GET | `/me` | 200，返回当前会话的用户、收藏和最近浏览；访客返回 401 |
+| GET | `/me` | 200，返回当前查看者资料、收藏、最近浏览与 Steam 同步状态；访客返回 `user: null, demo: true` 的示例账户档案 |
 | PUT | `/me/favorites/:id` | 加入收藏，重复操作仍成功 |
 | DELETE | `/me/favorites/:id` | 取消收藏，已经移除也成功 |
 | POST | `/me/recent/:id` | 将一款游戏移动到最近浏览首位 |
 | GET | `/me/steam` | 200，当前用户的 Steam 同步摘要与已缓存游戏列表（未同步时 `synced: false`） |
 | POST | `/me/steam/sync` | 200，用当前账号绑定的 SteamID 请求 Steam Web API，写入缓存并返回最新库 |
 
-所有写请求（`POST` / `PUT` / `DELETE`）都要带 `X-Requested-With: GameVault`。`/auth/login` 和 `/auth/register` 请求体为 JSON，响应会设置 `gv_session` HttpOnly Cookie；浏览器端的 `fetch` 需要 `credentials: 'include'`。客户端每个请求的超时为 12 秒。
+所有写请求（`POST` / `PUT` / `DELETE`）都要带 `X-Requested-With: GameVault`。`/auth/login` 和 `/auth/register` 请求体为 JSON，响应会设置 `gv_session` HttpOnly Cookie；浏览器端的 `fetch` 需要 `credentials: 'include'`。客户端普通请求超时 12 秒，Steam 同步请求超时 45 秒（覆盖服务端 15 秒超时 + 一次重试）。
 
 错误统一返回 `{ "error": "可读的中文说明" }`，例如：
 
 - 400：请求体缺失或格式错误。
-- 401：未登录、用户名或密码不正确。
+- 401：未登录时调用个人写接口或 `/me/steam*`，或用户名 / 密码不正确。
 - 403：写请求缺少 `X-Requested-With`。
-- 404：游戏或评测不存在。
+- 404：游戏或评测不存在；收藏 / 浏览的 id 不在当前用户的库存中也会返回「找不到这款游戏」。
 - 409：注册时用户名已被占用，或邮箱 / SteamID 已绑定其他账号（`{ "error": "这个邮箱已绑定其他账号" }` 等具体说明）。
 - 422：Steam 游戏详情未公开 / 无游戏可读取（`code: "STEAM_PRIVATE"`）。
 - 502 / 503：Steam API Key 被拒绝、Steam 网络失败或未配置 `STEAM_API_KEY`；具体原因见 `error`。
@@ -126,7 +125,7 @@ Content-Type: application/json
 { "username": "alice", "password": "at-least-8-chars" }
 ```
 
-登录成功返回 `200`、设置新的会话 Cookie 并销毁请求带来的旧会话。新账号的收藏与最近浏览为空；旧账号恢复数据库中的记录。
+登录成功返回 `200`、设置新的会话 Cookie 并销毁请求带来的旧会话。新账号的收藏与最近浏览为空，`steam.synced` 初始为 `false`（前端随后自动调用同步接口）；旧账号恢复数据库中的记录与已有 Steam 缓存。`demo` 为 `false`，表示下面返回的是真实账号资料。
 
 ```json
 {
@@ -137,14 +136,92 @@ Content-Type: application/json
     "email": "alice@example.com",
     "steamId": "76561198012345678"
   },
+  "demo": false,
   "favorites": ["cs2", "titanfall2"],
-  "recent": ["titanfall2", "cs2"]
+  "recent": ["titanfall2", "cs2"],
+  "steam": {
+    "synced": true,
+    "syncedAt": "2026-12-20T03:18:50.613Z",
+    "gameCount": 2,
+    "totalMinutes": 750
+  }
 }
 ```
 
-`GET /api/me` 使用相同结构并只返回当前会话自己的邮箱与 SteamID。访客收到 401，前端把它当作未登录状态：可以阅读公开内容，但不会显示首页的「游玩足迹」，收藏、最近浏览也不可用；点击收藏会打开登录界面。
+`GET /api/me` 使用相同结构：登录用户只返回自己的邮箱、SteamID、收藏、最近浏览与 Steam 同步摘要。**访客不再收到 401**，而是得到 `200`：
 
-## Steam 游戏库同步
+```json
+{
+  "user": null,
+  "demo": true,
+  "favorites": ["cs2", "cities-skylines2", "…"],
+  "recent": [],
+  "steam": null
+}
+```
+
+访客的收藏、最近浏览和游戏目录都来自示例账户，因此首页「游玩足迹」、游戏库、数据看板、详情简介均默认展示示例数据；收藏、浏览等写操作仍由 `requireUser` 拦截并返回 401，前端提示登录或打开登录框。
+
+## 示例账户与 Steam 数据
+
+### 示例账户
+
+- `users.is_demo = 1` 的记录是保留的「示例账户」（`username='__demo__'`，`display_name='示例账户'`，密码哈希不可验证，登录接口也排除 `is_demo=1`）。`__demo__` 用户名不允许注册。
+- 原 `games` 的 31 条记录 `owner_user_id` 全部指向它；其 `games.steam_appid` 是 Steam 官方 AppID，例如严阵以待 `ready-or-not` 对应 `1144200`，反恐精英2 `cs2` 对应 `730`。`reviews` 通过 `game_id` 关联这些示例游戏。种子里的 `isFavorite` 同步为示例账户的 `user_favorites`（当前 10 条）。
+- 访客调用 `GET /api/games` 时返回这 31 款示例游戏（按收录顺序）；调用 `GET /api/games/:id/review` 返回对应完整评测。即使原示例游戏的 `rating` / `hours` 被保留为示例账户自己的记录，访客也看到这组示例数据。
+- `GET /api/me/steam` 仍要求登录；访客只能读示例数据，不能访问公开 Steam 同步接口。
+
+### 登录用户的游戏库
+
+登录用户调用 `GET /api/games` 读取 `user_steam_games` 缓存，按 `playtime_forever_minutes` 倒序返回；**不回退到示例目录**。服务端 `server/library.js` 把每一行与示例目录按 `steam_appid` 匹配：
+
+| 情况 | `id` | 标题 / 简介 / 封面 / 类型 / 评分 | 时长 |
+| --- | --- | --- | --- |
+| Steam AppID 命中示例 | 示例游戏 `id`（如 `ready-or-not`） | 沿用示例账户的中文名、英文名、简介、封面、平台、类型与评分；`hasIntro: true` | `hours` = Steam 分钟 / 60 并保留 1 位小数；`steamTwoWeeksMinutes` 来自 Steam |
+| 未命中示例（如 ELDEN RING） | `steam-<AppID>`（如 `steam-1245620`） | Steam 名称；`desc` 为「该游戏简介仍在更新，请稍后再来」；`cover` 使用 Steam 官方库封面 URL；`platforms: ["PC"]`、`genres: []`、`rating: null`；`hasIntro: false` | 同上 |
+
+登录用户看到的游戏字段示例（命中示例的严阵以待）：
+
+```json
+{
+  "id": "ready-or-not",
+  "steamAppId": 1144200,
+  "title": "严阵以待",
+  "en": "Ready or Not",
+  "desc": "硬核拟真的SWAT特警战术射击游戏……",
+  "cover": "./image/ready-or-not.jpg",
+  "platforms": ["PC"],
+  "genres": ["射击", "战术", "硬核"],
+  "rating": 8.9,
+  "hours": 10.2,
+  "hasIntro": true,
+  "steamTwoWeeksMinutes": 40
+}
+```
+
+未命中示例的 Steam 游戏会以 `steam-<AppID>` 出现在同一个游戏库数组里，`hours` 与 `playtimeTwoWeeksMinutes` 全来自 Steam；前端卡片显示「—」评分、Steam 封面与占位简介。游戏库摘要、首页足迹、数据看板和时长排序都使用当前查看者的这份数组，因此登录后不会混入示例账户的 2077 小时或 31 款数量。登录用户收藏 / 浏览 `steam-<AppID>` 时，`PUT/DELETE /me/favorites/:id` 与 `POST /me/recent/:id` 会用 `user_steam_games` 校验归属；`user_favorites` / `user_recent` 不再外键到示例 `games`。
+
+### 简介缺失时的响应
+
+`GET /api/games/steam-1245620/review`（已登录且拥有该 AppID，但示例账户没有对应简介）返回 200：
+
+```json
+{
+  "id": "steam-1245620",
+  "title": "ELDEN RING",
+  "en": "ELDEN RING",
+  "tagline": "该游戏简介仍在更新，请稍后再来",
+  "tags": ["Steam 游戏"],
+  "blocks": [
+    { "type": "callout", "tone": "accent", "title": "游戏简介仍在更新", "text": "该游戏简介仍在更新，请稍后再来。" }
+  ],
+  "pending": true
+}
+```
+
+未登录、或该 Steam AppID 不属于当前用户库存时，此路径仍返回 404。命中示例的 `ready-or-not` 等则返回原来的完整评测正文。
+
+### Steam 官方拉取与同步
 
 需在 `.env` 配置站点级 `STEAM_API_KEY`（[申请地址](https://steamcommunity.com/dev/apikey)）。所有注册用户共用这一个 Key；它不会下发给浏览器，也不会进入 `VITE_*` 或 `dist/`。服务端会调用 Steam 官方接口：
 
@@ -177,8 +254,10 @@ GET https://api.steampowered.com/IPlayerService/GetOwnedGames/v1/
 
 - `playtimeForeverMinutes` 来自 Steam 的 `playtime_forever`（分钟）；`playtimeTwoWeeksMinutes` 来自 `playtime_2weeks`，可能为 0 或缺失。游戏按总时长降序返回。
 - 只有 Steam 隐私设置里的「游戏详情」公开时才能读到列表；私密资料下 Steam 会返回空的 `{"response":{}}`，本站转为 422 并保留用户上一次成功同步的数据，不会清空缓存。
-- 这是**只读、按需缓存**：打开 Steam 游戏库弹窗时读取 MySQL；首次无缓存时自动同步一次，之后由「重新同步 Steam」按钮触发。同步只读公开游戏列表，不改动账号、收藏或全局游戏目录。需要 Steam OpenID 才能验证 SteamID 确实属于登录用户；当前的手动绑定只做唯一性约束。
-- 网络请求由服务端完成，设置了超时与一次重试；不要把 API Key 放在 URL 中交给前端、不要提交 `.env`。生产环境可设置 `STEAM_API_BASE` 指向代理，`STEAM_TIMEOUT_MS` 调整超时。
+- **自动同步流程**　登录 / 注册成功后前端刷新页面；`initialize()` 读取 `/api/me`，看到 `user` 存在且 `steam.synced === false` 时先调用 `POST /api/me/steam/sync`，再读取 `/api/games` 组装全站。已有缓存则直接用 MySQL 缓存，不再请求 Steam。同步失败时把具体错误写入 `libraryError`，用带页头账户菜单的「Steam 游戏库暂未同步」页替代内容，保留重试与退出登录入口。
+- **手动同步**　账户菜单的「Steam 游戏库」弹窗读取 `GET /api/me/steam` 的缓存；未同步或 `gameCount=0` 时自动触发同步。点击「重新同步 Steam」成功后整页刷新，以新的 Steam 时长 / 库存更新全站。同步只读公开游戏列表，不改动账号、收藏或示例目录。
+- **超时与重试**　网络请求由服务端完成，单次超时 15 秒并重试一次；前端同步请求等待 45 秒。网络错误返回 `STEAM_NETWORK`，未配置 Key 返回 503，无效 Key 返回 `STEAM_KEY_REJECTED`，请求频繁返回 `STEAM_RATE_LIMITED`。Key 不进入任何响应或错误文本；相关实现见 `server/steam.js` 与 `server/library.js`。
+- 需要 Steam OpenID 才能验证 SteamID 确实属于登录用户；当前的手动绑定只做唯一性约束。不要把 API Key 放在 URL 中交给前端、不要提交 `.env`。生产环境可设置 `STEAM_API_BASE` 指向代理，`STEAM_TIMEOUT_MS` 调整超时。
 
 ## 游戏目录
 
@@ -186,6 +265,7 @@ GET https://api.steampowered.com/IPlayerService/GetOwnedGames/v1/
 [
   {
     "id": "cs2",
+    "steamAppId": 730,
     "title": "反恐精英2",
     "en": "Counter-Strike 2",
     "desc": "战术竞技射击游戏",
@@ -193,14 +273,17 @@ GET https://api.steampowered.com/IPlayerService/GetOwnedGames/v1/
     "platforms": ["PC"],
     "genres": ["射击", "电竞", "硬核"],
     "rating": 9.4,
-    "hours": 1027
+    "hours": 1027,
+    "hasIntro": true,
+    "steamTwoWeeksMinutes": null
   }
 ]
 ```
 
-- `id` 和非空 `title` 必填，匹配 `^[\w-]+$`。当前 31 个 ID 与 `reviews.game_id` 一一对应。
+- 上例是访客（示例账户）看到的 `GET /api/games` 条目。每个条目 `id` 和非空 `title` 必填，匹配 `^[\w-]+$`；示例账户 31 个 ID 与 `reviews.game_id` 一一对应。登录用户的条目按 Steam 库存映射，字段见上文；未匹配示例的条目 `rating` 为 `null`、`id` 为 `steam-<AppID>`。
+- `rating` 为 0–10 或 `null`（Steam 独有游戏没有示例评分）；`hours` 为非负小时数（登录用户由 Steam 分钟换算）。`hasIntro` 表示是否匹配到示例简介。`steamAppId` 是 Steam AppID，`steamTwoWeeksMinutes` 是 Steam 近两周分钟数（示例数据为 `null`）。
 - 封面支持站内 `./image/文件名`、以单个斜杠开头的站点路径及 HTTP(S) URL。无有效地址时使用站标。
-- `platforms`、`genres` 为字符串数组，顺序由 `game_platforms.position` / `game_genres.position` 决定。评分 0–10，时长为非负小时数。看板、筛选和推荐直接从目录计算。
+- `platforms`、`genres` 为字符串数组，示例游戏顺序由 `game_platforms.position` / `game_genres.position` 决定；Steam 独有游戏为 `["PC"]` 和空数组。看板、筛选和推荐直接从当前查看者的目录计算。
 - 接口模式收藏以 `GET /me` 为准，不使用内置数据的 `isFavorite`。
 
 ## 评测正文
@@ -237,9 +320,9 @@ GET https://api.steampowered.com/IPlayerService/GetOwnedGames/v1/
 
 - 会话令牌是随机的 32 字节 base64url 字符串，只放在名为 `gv_session` 的 `HttpOnly`、`SameSite=Lax` Cookie 中；数据库只保存其 SHA-256 摘要与过期时间（`SESSION_TTL_DAYS`，默认 30 天）。生产 HTTPS 部署请设置 `COOKIE_SECURE=true`。
 - 写接口要求自定义请求头 `X-Requested-With: GameVault`，跨站表单无法设置它；这能与 `SameSite` Cookie 一起缓解 CSRF。个人记录路径不接受用户 ID，归属完全由当前会话决定；所有 SQL 使用参数绑定。
-- 前端 [`src/services/api.js`](../src/services/api.js) 提供 `listGames`、`loadReview`、`readProfile`、`setFavorite`、`recordVisit`，以及 `login`、`register`、`logout`。`GET /me` 的 401 会转成访客模式 `null`，其他错误会显示原因并允许重新载入。
+- 前端 [`src/services/api.js`](../src/services/api.js) 提供 `listGames`、`loadReview`、`readProfile`、`setFavorite`、`recordVisit`、`getSteamLibrary`、`syncSteamLibrary`，以及 `login`、`register`、`logout`。`GET /me` 对访客正常返回 `user: null` 的示例档案；`readProfile` 仍兼容 401 并转为 `null`。`initialize()` 会在登录账号 `steam.synced === false` 时自动调用同步，同步失败则展示 `libraryError` 页；登录 / 注册 / 退出成功后整页刷新，以切换全站数据源。
 - 在线 Web 构建的数据源固定为 `/api`（可用 `VITE_API_BASE_URL` 改前缀）；`npm run build:offline` 的内置数据构建才使用本地数据。正常构建的产物不包含内置游戏目录和评测，只从 MySQL 读取。
-- 用户访问详情页时调用 `POST /me/recent/:id`，写入 `user_recent`；`GET /me` 返回该用户最近 5 条。收藏是乐观更新、按游戏 ID 排队写入；失败会回滚已确认的状态并提示原因。同源标签页通过 `BroadcastChannel` 刷新个人记录，登录或退出后也会刷新。
+- 用户访问详情页时调用 `POST /me/recent/:id`，写入 `user_recent`；`GET /me` 返回该用户最近 5 条（访客得到示例账户的最近记录，但不会写入）。收藏是乐观更新、按游戏 ID 排队写入；失败会回滚已确认的状态并提示原因。同源标签页通过 `BroadcastChannel` 刷新个人记录；检测到登录身份变化时会刷新页面以切换游戏库。登录或退出后也会刷新。
 - 登录失败信息来自服务端 `{ error }`，`api.js` 会保留该说明（如“用户名或密码不正确”）而不是只显示通用状态码。
 
 ## 原有 AI 接口

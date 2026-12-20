@@ -1,4 +1,4 @@
-/* 页头账号入口、登录弹窗与首页登录门控。配色继续使用全站主题变量。 */
+/* 页头账号入口、登录弹窗与首页示例账户入口。配色继续使用全站主题变量。 */
 .header-account { position: relative; display: flex; align-items: center; }
 .account-button {
   display: flex;
@@ -200,7 +200,7 @@ html:has(dialog.auth-dialog[open]) { overflow: hidden; }
 .auth-dialog-card h2 { margin: 12px 0 8px; font: 820 clamp(27px, 4vw, 38px)/1.16 var(--display); letter-spacing: -.035em; }
 .auth-dialog-lead { margin: 0 0 20px; color: var(--muted); font-size: 13.5px; line-height: 1.7; }
 
-/* 首页第三部分：未登录时只出现登录门控，登录后由 JourneyMap 替换。 */
+/* 首页示例账户说明区：未登录时展示登录 / 注册表单，下方继续展示示例账户的游玩足迹。 */
 .auth-gate .chapter-layout { grid-template-rows: auto 1fr; }
 .auth-gate .chapter-head h2 svg { background: var(--ink); color: var(--accent); }
 .auth-gate-flag {
@@ -211,6 +211,17 @@ html:has(dialog.auth-dialog[open]) { overflow: hidden; }
   background: var(--accent);
   font: 750 11px/1.2 var(--sans);
   letter-spacing: .05em;
+  white-space: nowrap;
+}
+.demo-account-tag {
+  display: inline-flex;
+  align-items: center;
+  align-self: center;
+  padding: 5px 8px 4px;
+  color: var(--ink);
+  background: var(--accent);
+  font: 800 12px/1 var(--sans);
+  letter-spacing: .08em;
   white-space: nowrap;
 }
 .auth-gate-grid {

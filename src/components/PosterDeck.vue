@@ -175,7 +175,7 @@ onBeforeUnmount(() => {
             <div class="draw-kicker" lang="en">{{ current.en }}</div>
             <h3 :class="{ long: longTitle }">{{ current.title }}</h3>
             <div class="draw-data">
-              <strong>★ {{ current.rating.toFixed(1) }}</strong><span>{{ current.hours }} 小时</span>
+            <strong>★ {{ current.rating == null ? '—' : Number(current.rating).toFixed(1) }}</strong><span>{{ current.hours }} 小时</span>
               <span>{{ current.genres.slice(0, 3).join(' · ') }}</span>
             </div>
             <p>{{ current.desc }}</p>

@@ -9,6 +9,9 @@ import { createAssistant } from '../src/services/assistant.js'
 
 test('内置目录、封面和评测一一对应', async () => {
   const games = normalizeGames(catalog, '../')
+  const steamAppIds = games.map(game => game.steamAppId)
+  assert.ok(steamAppIds.every(id => Number.isSafeInteger(id) && id > 0))
+  assert.equal(new Set(steamAppIds).size, steamAppIds.length)
   const files = await readdir(new URL('../src/data/reviews/', import.meta.url))
   const images = await readdir(new URL('../public/image/', import.meta.url))
   assert.deepEqual(files.sort(), games.map(game => game.id + '.js').sort())
@@ -29,6 +32,14 @@ test('后端记录校验、路径和个人记录去重', () => {
   assert.equal(item.hours, 0)
   assert.throws(() => normalizeGames([game, game], './'))
   assert.throws(() => normalizeGames([{ ...game, id: '../wrong' }], './'))
+  const [steamOnly] = normalizeGames([{
+    id: 'steam-123', title: 'Steam 游戏', rating: null, hours: 2.5,
+    platforms: ['PC'], genres: [], desc: '该游戏简介仍在更新，请稍后再来', hasIntro: false,
+  }], '../')
+  assert.equal(steamOnly.rating, null)
+  assert.equal(steamOnly.hours, 2.5)
+  assert.equal(steamOnly.hasIntro, false)
+  assert.deepEqual(steamOnly.platforms, ['PC'])
   assert.throws(() => normalizeProfile({}, new Set()))
   const ids = ['8', '9', '10', '11', '12', '13']
   const profile = normalizeProfile({ favorites: [8, 8, 1000], recent: [null, 8, ...ids] }, new Set(ids))

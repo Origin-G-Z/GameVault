@@ -1,6 +1,6 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { games, toggleFavorite, links, headerQuery, terminal, motion } from '../store.js'
+import { games, toggleFavorite, links, headerQuery, terminal, motion, user } from '../store.js'
 import DiceIcon from '../components/library/DiceIcon.vue'
 import GameCard from '../components/library/GameCard.vue'
 import SortMenu from '../components/library/SortMenu.vue'
@@ -206,7 +206,7 @@ onBeforeUnmount(() => {
   <main>
     <section class="summary" aria-label="个人游戏档案">
       <div class="library-heading frame">
-        <h1><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M2 4h6v16H2zM11 4h3v16h-3zM16 5l3-1 3 15-3 1Z"/></svg>游戏库</h1>
+        <h1><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M2 4h6v16H2zM11 4h3v16h-3zM16 5l3-1 3 15-3 1Z"/></svg>游戏库<span v-if="!user" class="demo-account-tag">示例账户</span></h1>
         <div ref="stats" class="stats-board">
           <div class="stat-item">
             <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M10 8c-4 0-5.5 2-6.5 7L2 22c-.6 3.5 2.4 5.3 5.2 3.1l4.3-4.1h9l4.3 4.1c2.8 2.2 5.8.4 5.2-3.1l-1.5-7C27.5 10 26 8 22 8H10Z"/><path d="M7.5 14.5h6M10.5 11.5v6M20 15.6h.1M24 13h.1" stroke-linecap="round"/></svg>

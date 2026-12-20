@@ -16,7 +16,7 @@ function path(values) {
 }
 
 const hoursPath = path(hours.map(value => value / max))
-const ratingPath = path(games.map(game => game.rating / 10))
+const ratingPath = path(games.map(game => game.rating == null ? 0 : game.rating / 10))
 const index = ref(-1)
 const inspected = computed(() => games[index.value])
 
@@ -45,7 +45,7 @@ function inspect(event) {
       </g>
     </svg>
     <span class="plot-tip" aria-hidden="true">
-      <template v-if="inspected">{{ inspected.title }}    {{ inspected.hours }} h  /  ★ {{ inspected.rating.toFixed(1) }}</template>
+      <template v-if="inspected">{{ inspected.title }}    {{ inspected.hours }} h  /  ★ {{ inspected.rating == null ? '—' : inspected.rating.toFixed(1) }}</template>
     </span>
   </a>
 </template>

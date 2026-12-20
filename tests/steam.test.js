@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { normalizeSteamLibrary } from '../server/steam.js'
+import { buildViewerGames, PENDING_INTRO } from '../server/library.js'
 
 test('Steam 返回的 games 被整理为去重、按游玩时长倒序的库', () => {
   const library = normalizeSteamLibrary({
@@ -35,4 +36,38 @@ test('私密资料或无游戏时 Steam 的 response 视为不可用而不是空
   assert.equal(normalizeSteamLibrary({ response: { games: [] } }), null)
   assert.equal(normalizeSteamLibrary(null), null)
   assert.equal(normalizeSteamLibrary({ response: { games: [{ appid: 'bad' }] } }), null)
+})
+
+test('登录用户的 Steam 库存命中示例简介，未命中时给出占位简介和 Steam 时长', () => {
+  const demo = [
+    {
+      id: 'ready-or-not', steamAppId: 1144200, title: '严阵以待', en: 'Ready or Not',
+      desc: '示例简介', cover: './image/ready-or-not.jpg', platforms: ['PC'], genres: ['射击'],
+      rating: 8.9, hours: 999, hasIntro: true,
+    },
+    { id: 'cs2', steamAppId: 730, title: '反恐精英2', desc: 'CS2 简介', platforms: ['PC'], genres: ['射击'], rating: 9.4, hours: 1027 },
+  ]
+  const steam = [
+    { app_id: 1144200, name: 'Ready or Not', playtime_forever_minutes: 612, playtime_2weeks_minutes: 40 },
+    { app_id: 1245620, name: 'ELDEN RING', playtime_forever_minutes: 150, playtime_2weeks_minutes: 0 },
+    { app_id: 730, name: 'Counter-Strike 2', playtime_forever_minutes: 5, playtime_2weeks_minutes: 5 },
+    { app_id: 1091500, name: 'Cyberpunk 2077', playtime_forever_minutes: 0, playtime_2weeks_minutes: 0 },
+  ]
+  const games = buildViewerGames(demo, steam)
+  assert.deepEqual(games.map(game => game.id), ['ready-or-not', 'steam-1245620', 'cs2', 'steam-1091500'])
+  assert.equal(games[0].hours, 10.2)
+  assert.equal(games[0].rating, 8.9)
+  assert.equal(games[0].desc, '示例简介')
+  assert.equal(games[0].hasIntro, true)
+  assert.equal(games[0].steamTwoWeeksMinutes, 40)
+  assert.equal(games[1].title, 'ELDEN RING')
+  assert.equal(games[1].hours, 2.5)
+  assert.equal(games[1].rating, null)
+  assert.equal(games[1].desc, PENDING_INTRO)
+  assert.equal(games[1].hasIntro, false)
+  assert.deepEqual(games[1].platforms, ['PC'])
+  assert.deepEqual(games[1].genres, [])
+  assert.match(games[1].cover, /\/steam\/apps\/1245620\/library_600x900_2x\.jpg$/)
+  assert.equal(games[2].hours, 0.1)
+  assert.equal(games[3].hours, 0)
 })

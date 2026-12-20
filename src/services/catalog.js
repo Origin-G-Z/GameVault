@@ -5,6 +5,7 @@ export function normalizeGames(items, root) {
   const labels = arr => Array.isArray(arr) ? [...new Set(arr.filter(s => typeof s === 'string' && s.trim()))] : []
   const text = s => typeof s === 'string' ? s : ''
   const numeric = n => Number.isFinite(Number(n)) ? Number(n) : 0
+  const optionalNumber = n => n === null || n === undefined || n === '' ? null : numeric(n)
   return items.map(item => {
     const id = String(item?.id ?? '')
     if (!/^[\w-]+$/.test(id) || ids.has(id) || !text(item.title).trim()) {
@@ -15,10 +16,16 @@ export function normalizeGames(items, root) {
     const path = text(item.cover)
     if (/^https?:\/\//i.test(path) || /^\/(?!\/)/.test(path)) cover = path
     else if (/^(?:\.\/)?image\//.test(path)) cover = root + path.replace(/^\.\//, '')
+    const rating = optionalNumber(item.rating)
+    const steamAppId = optionalNumber(item.steamAppId)
+    const steamTwoWeeksMinutes = optionalNumber(item.steamTwoWeeksMinutes)
     return {
       id, title: item.title, en: text(item.en) || item.title, desc: text(item.desc), cover,
-      rating: Math.min(10, Math.max(0, numeric(item.rating))), hours: Math.max(0, numeric(item.hours)),
+      rating: rating == null ? null : Math.min(10, Math.max(0, rating)), hours: Math.max(0, numeric(item.hours)),
       platforms: labels(item.platforms), genres: labels(item.genres), isFavorite: item.isFavorite === true,
+      steamAppId: steamAppId == null ? null : steamAppId,
+      steamTwoWeeksMinutes: steamTwoWeeksMinutes == null ? null : Math.max(0, steamTwoWeeksMinutes),
+      hasIntro: item.hasIntro !== false,
     }
   })
 }

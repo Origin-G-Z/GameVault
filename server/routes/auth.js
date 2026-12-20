@@ -36,6 +36,9 @@ router.post('/register', async (req, res) => {
   if (!USERNAME_RE.test(username)) {
     return res.status(400).json({ error: '用户名需为 2–24 位字母、数字、下划线或中文' })
   }
+  if (username === '__demo__') {
+    return res.status(400).json({ error: '这个用户名为示例账户保留，请换一个' })
+  }
   if (password.length < 8 || password.length > 128) {
     return res.status(400).json({ error: '密码长度需为 8–128 位' })
   }
@@ -94,7 +97,7 @@ router.post('/login', async (req, res) => {
   }
 
   const rows = await query(
-    'SELECT id, password_hash FROM users WHERE username = ? LIMIT 1',
+    'SELECT id, password_hash FROM users WHERE username = ? AND is_demo = 0 LIMIT 1',
     [username],
   )
   const user = rows[0]

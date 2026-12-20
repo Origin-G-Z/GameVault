@@ -18,13 +18,14 @@ const neighbors = [
 ]
 const related = game ? games
   .filter(other => other.id !== id && other.genres?.some(genre => game.genres?.includes(genre)))
-  .sort((a, b) => b.rating - a.rating)
+  .sort((a, b) => (b.rating ?? -1) - (a.rating ?? -1))
   .slice(0, 3) : []
 
 const main = ref(null)
 const review = shallowRef(null)
 const loading = ref(Boolean(game))
 const chapters = computed(() => review.value?.blocks.filter(block => block.type === 'h2') ?? [])
+const pending = computed(() => review.value?.pending === true)
 const showTop = ref(false)
 const progress = ref(0)
 let frame
@@ -158,7 +159,7 @@ onBeforeUnmount(() => {
         </button>
       </div>
 
-      <article class="game">
+      <article class="game" :class="{ 'is-pending': pending }">
         <header class="game-hero">
           <img class="game-art" :src="game.cover" alt="" fetchpriority="high">
           <div class="hero-overlay">
@@ -172,7 +173,7 @@ onBeforeUnmount(() => {
               <span>
                 <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                   <path d="m12 1 3.2 6.9L23 9l-5.6 5.4 1.4 7.6-6.8-3.6L5.2 22l1.4-7.6L1 9l7.8-1.1Z"/>
-                </svg>评分 <b>{{ Number(game.rating ?? 0).toFixed(1) }}</b>
+                </svg>评分 <b>{{ game.rating == null ? '暂无' : Number(game.rating).toFixed(1) }}</b>
               </span>
               <span>
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
@@ -208,7 +209,7 @@ onBeforeUnmount(() => {
             <img :src="other.cover" alt="" loading="lazy">
             <div class="related-info">
               <span class="related-name">{{ other.title }}</span>
-              <span class="related-meta">★ {{ Number(other.rating ?? 0).toFixed(1) }} · {{ other.hours ?? 0 }} 小时</span>
+              <span class="related-meta">★ {{ other.rating == null ? '—' : Number(other.rating).toFixed(1) }} · {{ other.hours ?? 0 }} 小时</span>
             </div>
           </a>
         </div>
