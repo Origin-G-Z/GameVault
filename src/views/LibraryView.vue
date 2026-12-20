@@ -1,6 +1,7 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { games, toggleFavorite, links, headerQuery, terminal, motion, user } from '../store.js'
+import { formatPlaytime } from '../services/playtime.js'
 import DiceIcon from '../components/library/DiceIcon.vue'
 import GameCard from '../components/library/GameCard.vue'
 import SortMenu from '../components/library/SortMenu.vue'
@@ -8,7 +9,7 @@ import { useLibraryFilters } from '../components/library/useLibraryFilters.js'
 import { useCardMotion } from '../components/library/useCardMotion.js'
 
 const {
-  numbers, totalHours, recentGames, favoriteIds, visibleGames, query, filters, groups, chips,
+  numbers, totalHours, twoWeeksMinutes, twoWeeksCount, recentGames, favoriteIds, visibleGames, query, filters, groups, chips,
   genreLimit, view, filtersOpen, expanded, clearFilter, reset, applyFilter
 } = useLibraryFilters()
 const library = ref(null)
@@ -286,6 +287,11 @@ onBeforeUnmount(() => {
             </div>
 
             <div id="filters" :hidden="!filtersOpen">
+              <p class="two-week-summary" role="note">
+                <span class="two-week-summary-kicker">近两周</span>
+                <template v-if="twoWeeksCount">共游玩 <b>{{ formatPlaytime(twoWeeksMinutes) }}</b>，{{ twoWeeksCount }} 款游戏有记录</template>
+                <template v-else>暂无游玩记录</template>
+              </p>
               <div v-for="group in groups" :key="group.type" class="filter-group" :class="{ 'filter-group-genre': group.type === 'genre' }">
                 <span class="filter-label">{{ group.label }}</span>
                 <div class="filter-chips">

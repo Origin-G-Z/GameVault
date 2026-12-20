@@ -10,6 +10,7 @@ export default [
     genres: ['射击', '电竞', '硬核'],
     rating: 9.4,
     hours: 1027,
+    twoWeeksMinutes: 330,
     isFavorite: true
   },
   {
@@ -23,6 +24,7 @@ export default [
     genres: ['动作', '科幻', '解谜'],
     rating: 8.8,
     hours: 15,
+    twoWeeksMinutes: 480,
     isFavorite: true
   },
   {
@@ -60,6 +62,7 @@ export default [
     genres: ['射击', '战术', '硬核'],
     rating: 8.9,
     hours: 27.5,
+    twoWeeksMinutes: 210,
   },
   {
     id: 'battlefield5',
@@ -96,6 +99,7 @@ export default [
     genres: ['射击', '吃鸡', '科幻'],
     rating: 8.3,
     hours: 71.5,
+    twoWeeksMinutes: 720,
   },
   {
     id: 'l4d2',
@@ -120,6 +124,7 @@ export default [
     genres: ['动作', '冒险', '科幻'],
     rating: 8.7,
     hours: 24.5,
+    twoWeeksMinutes: 90,
     isFavorite: true
   },
   {
@@ -159,6 +164,7 @@ export default [
     genres: ['竞速', '体育', '拟真'],
     rating: 8.1,
     hours: 15.5,
+    twoWeeksMinutes: 45,
   },
   {
     id: 'fc26',
@@ -195,6 +201,7 @@ export default [
     genres: ['模拟', '策略', '城建'],
     rating: 8.0,
     hours: 31,
+    twoWeeksMinutes: 270,
     isFavorite: true
   },
   {
@@ -293,6 +300,7 @@ export default [
     genres: ['独立', '探索', '太空'],
     rating: 8.7,
     hours: 38,
+    twoWeeksMinutes: 1320,
     isFavorite: true
   },
   {

@@ -56,6 +56,9 @@ async function ensureDemoColumns() {
   if (!columns.has('owner_user_id')) {
     await connection.query('ALTER TABLE games ADD COLUMN owner_user_id BIGINT UNSIGNED NULL AFTER steam_appid')
   }
+  if (!columns.has('two_weeks_minutes')) {
+    await connection.query('ALTER TABLE games ADD COLUMN two_weeks_minutes INT UNSIGNED NOT NULL DEFAULT 0 AFTER hours')
+  }
 
   const [indexes] = await connection.query('SHOW INDEX FROM games')
   const names = new Set(indexes.map(index => index.Key_name))
@@ -145,15 +148,18 @@ try {
       const genres = Array.isArray(game.genres) ? game.genres : []
 
       await connection.query(
-        `INSERT INTO games (id, steam_appid, owner_user_id, title, en, description, cover, rating, hours, is_favorite, sort_order)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) AS new
+        `INSERT INTO games (id, steam_appid, owner_user_id, title, en, description, cover, rating, hours, two_weeks_minutes, is_favorite, sort_order)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) AS new
          ON DUPLICATE KEY UPDATE
            steam_appid = new.steam_appid, owner_user_id = new.owner_user_id,
            title = new.title, en = new.en, description = new.description, cover = new.cover,
-           rating = new.rating, hours = new.hours, is_favorite = new.is_favorite, sort_order = new.sort_order`,
+           rating = new.rating, hours = new.hours, two_weeks_minutes = new.two_weeks_minutes,
+           is_favorite = new.is_favorite, sort_order = new.sort_order`,
         [
           id, game.steamAppId || null, demoUserId, game.title, game.en || '', game.desc || '', game.cover,
-          Number(game.rating) || 0, Number(game.hours) || 0, game.isFavorite ? 1 : 0, index + 1,
+          Number(game.rating) || 0, Number(game.hours) || 0,
+          Math.max(0, Math.round(Number(game.twoWeeksMinutes) || 0)),
+          game.isFavorite ? 1 : 0, index + 1,
         ],
       )
 

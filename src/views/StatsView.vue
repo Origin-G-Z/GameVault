@@ -30,6 +30,9 @@ function aggregate(key) {
 }
 
 const totalHours = hours(games)
+const recentMinutes = games.reduce((sum, game) => sum + (Number(game.twoWeeksMinutes) || 0), 0)
+const recentHours = Math.round(recentMinutes / 6) / 10
+const recentCount = games.filter(game => (Number(game.twoWeeksMinutes) || 0) > 0).length
 const average = rated.length ? rated.reduce((sum, game) => sum + game.rating, 0) / rated.length : null
 const genres = aggregate('genres')
 const platforms = aggregate('platforms').map(item => ({ ...item, percent: percent(item.count, count) }))
@@ -42,6 +45,10 @@ const rest = Math.max(0, totalHours - topThree)
 const overview = [
   { label: '收录游戏', value: count, decimals: 0, icon: 'M3 4h18v5H3zM5 9v11h14V9M9 13h6' },
   { label: '游玩时长', value: totalHours, decimals: Number.isInteger(totalHours) ? 0 : 1, unit: 'h' },
+  {
+    label: '近两周游玩', value: recentHours, decimals: Number.isInteger(recentHours) ? 0 : 1, unit: 'h',
+    icon: 'M3 12a9 9 0 1 0 2.7-6.4L3 8M3 4v4h4M12 7v5l3 2',
+  },
   { label: rated.length === count && count ? '平均评分' : '示例均分', value: average, decimals: 1, icon: 'm12 2 3 6.4 7 1-5 5 1.2 7-6.2-3.3-6.2 3.3 1.2-7-5-5 7-1Z' },
   { label: '覆盖类型', value: genres.length, decimals: 0, icon: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z' }
 ]
@@ -164,7 +171,7 @@ onBeforeUnmount(() => {
         </section>
       </div>
       <p v-if="count" class="stats-footnote">
-        统计范围涵盖游戏库中的 {{ count }} 款游戏、{{ genres.length }} 个类型和 {{ platforms.length }} 个平台。
+        统计范围涵盖游戏库中的 {{ count }} 款游戏、{{ genres.length }} 个类型和 {{ platforms.length }} 个平台；近两周有游玩记录的有 {{ recentCount }} 款。
       </p>
     </div>
   </main>

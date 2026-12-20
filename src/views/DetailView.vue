@@ -1,6 +1,7 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
 import { assetRoot, games, favorites, toggleFavorite, recordVisit, links, loadReview, motion } from '../store.js'
+import { formatPlaytime } from '../services/playtime.js'
 import ReviewBody from '../components/review/ReviewBody.vue'
 import ReviewContents from '../components/review/ReviewContents.vue'
 import { prepareBlocks, ReviewText } from '../components/review/content.js'
@@ -179,6 +180,11 @@ onBeforeUnmount(() => {
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                   <circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/>
                 </svg>游玩 <b>{{ game.hours ?? 0 }} h</b>
+              </span>
+              <span class="metric-recent" :class="{ active: game.twoWeeksMinutes > 0 }">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M3 12a9 9 0 1 0 2.7-6.4L3 8"/><path d="M3 4v4h4M12 7v5l3 2"/>
+                </svg>近两周 <b>{{ formatPlaytime(game.twoWeeksMinutes) }}</b>
               </span>
             </div>
           </div>

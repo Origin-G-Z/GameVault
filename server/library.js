@@ -17,7 +17,7 @@ export async function getDemoUserId() {
 export async function readDemoGames() {
   const games = await query(
     `SELECT g.id, g.steam_appid AS steamAppId, g.title, g.en, g.description AS \`desc\`,
-            g.cover, g.rating, g.hours
+            g.cover, g.rating, g.hours, g.two_weeks_minutes AS twoWeeksMinutes
        FROM games g JOIN users u ON u.id = g.owner_user_id AND u.is_demo = 1
       ORDER BY g.sort_order, g.id`,
   )
@@ -40,6 +40,7 @@ export async function readDemoGames() {
     steamAppId: game.steamAppId == null ? null : Number(game.steamAppId),
     rating: Number(game.rating),
     hours: Number(game.hours),
+    twoWeeksMinutes: Number(game.twoWeeksMinutes) || 0,
     platforms: [],
     genres: [],
     hasIntro: true,
@@ -73,7 +74,7 @@ export function buildViewerGames(demoGames, steamGames) {
       return {
         ...matched,
         hours,
-        steamTwoWeeksMinutes: Number(row.playtime_2weeks_minutes),
+        twoWeeksMinutes: Number(row.playtime_2weeks_minutes) || 0,
         hasIntro: true,
       }
     }
@@ -88,7 +89,7 @@ export function buildViewerGames(demoGames, steamGames) {
       genres: [],
       rating: null,
       hours,
-      steamTwoWeeksMinutes: Number(row.playtime_2weeks_minutes),
+      twoWeeksMinutes: Number(row.playtime_2weeks_minutes) || 0,
       hasIntro: false,
     }
   })

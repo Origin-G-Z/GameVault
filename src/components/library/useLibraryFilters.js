@@ -1,9 +1,15 @@
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { games, favorites, recent, links, headerQuery } from '../../store.js'
+import { TWO_WEEK_FILTERS, matchesTwoWeeks } from '../../services/playtime.js'
 
 export const sortOptions = [
   { value: 'default', label: '默认排序' },
   { value: 'hours', label: '按时长', compare: (a, b) => (b.hours ?? 0) - (a.hours ?? 0) },
+  {
+    value: 'twoWeeks', label: '按近两周',
+    compare: (a, b) => (b.twoWeeksMinutes ?? 0) - (a.twoWeeksMinutes ?? 0) ||
+      (b.hours ?? 0) - (a.hours ?? 0) || a.title.localeCompare(b.title, 'zh'),
+  },
   { value: 'rating', label: '按评分', compare: (a, b) => (b.rating ?? 0) - (a.rating ?? 0) },
   { value: 'title', label: '按名称', compare: (a, b) => a.title.localeCompare(b.title, 'zh') }
 ]
@@ -25,6 +31,8 @@ export function useLibraryFilters() {
   const numbers = new Map(games.map(({ id }, index) => [id, String(index + 1).padStart(2, '0')]))
   const hours = games.reduce((sum, game) => sum + (Number(game.hours) || 0), 0)
   const totalHours = Number.isInteger(hours) ? String(hours) : hours.toFixed(1)
+  const twoWeeksMinutes = games.reduce((sum, game) => sum + (Number(game.twoWeeksMinutes) || 0), 0)
+  const twoWeeksCount = games.filter(game => (Number(game.twoWeeksMinutes) || 0) > 0).length
   const recentGames = computed(() => recent.value.map(id => catalog.get(id)).filter(Boolean).slice(0, 5))
   const favoriteIds = computed(() => new Set(favorites.value))
   const filters = reactive({})
@@ -36,6 +44,7 @@ export function useLibraryFilters() {
   const genres = tagsByCount('genres')
   const allowed = new Map([
     ['tab', ['all', 'fav']],
+    ['twoWeeks', TWO_WEEK_FILTERS],
     ['genre', ['全部', ...genres]],
     ['platform', platforms]
   ])
@@ -46,6 +55,7 @@ export function useLibraryFilters() {
     filters.platform = params.get('platform') || '全部'
     filters.genre = params.get('genre') || '全部'
     filters.tab = params.get('tab') === 'fav' ? 'fav' : 'all'
+    filters.twoWeeks = TWO_WEEK_FILTERS.includes(params.get('twoWeeks')) ? params.get('twoWeeks') : '全部'
     filters.sort = sortOptions.find(opt => opt.value === params.get('sort'))?.value || 'default'
   }
 
@@ -58,6 +68,7 @@ export function useLibraryFilters() {
     if (query.value) p.set('q', query.value)
     if (filters.platform !== '全部') p.set('platform', filters.platform)
     if (filters.genre !== '全部') p.set('genre', filters.genre)
+    if (filters.twoWeeks !== '全部') p.set('twoWeeks', filters.twoWeeks)
     if (filters.tab === 'fav') p.set('tab', 'fav')
     if (filters.sort !== 'default') p.set('sort', filters.sort)
     return p
@@ -67,7 +78,7 @@ export function useLibraryFilters() {
   watch(params, current => {
     links.update(current)
     const url = new URL(location.href)
-    for (const key of ['q', 'platform', 'genre', 'tab', 'sort', 'pick']) url.searchParams.delete(key)
+    for (const key of ['q', 'platform', 'genre', 'twoWeeks', 'tab', 'sort', 'pick']) url.searchParams.delete(key)
     current.forEach((value, key) => url.searchParams.set(key, value))
     try { history.replaceState(history.state, '', url) }
     catch { /* 某些离线浏览器禁止修改本地文件地址。 */ }
@@ -86,6 +97,7 @@ export function useLibraryFilters() {
       (filters.tab !== 'fav' || favoriteIds.value.has(game.id)) &&
       (filters.platform === '全部' || game.platforms.includes(filters.platform)) &&
       (filters.genre === '全部' || game.genres.includes(filters.genre)) &&
+      (filters.twoWeeks === '全部' || matchesTwoWeeks(game.twoWeeksMinutes, filters.twoWeeks)) &&
       (!needle || game.title.toLowerCase().includes(needle))
     )
     const compare = sortOptions.find(option => option.value === filters.sort)?.compare
@@ -100,6 +112,7 @@ export function useLibraryFilters() {
     }
     return [
       { type: 'platform', label: '平台', tags: platforms },
+      { type: 'twoWeeks', label: '近两周', tags: TWO_WEEK_FILTERS },
       {
         type: 'genre', label: '类型', tags: ['全部', ...visible],
         expandable: genres.length > genreLimit, hidden: genres.length - visible.length
@@ -113,6 +126,7 @@ export function useLibraryFilters() {
     if (filters.tab === 'fav') result.push({ key: 'tab', value: '我喜欢的' })
     if (filters.platform !== '全部') result.push({ key: 'platform', label: '平台', value: filters.platform })
     if (filters.genre !== '全部') result.push({ key: 'genre', label: '类型', value: filters.genre })
+    if (filters.twoWeeks !== '全部') result.push({ key: 'twoWeeks', label: '近两周', value: filters.twoWeeks })
     return result
   })
 
@@ -121,6 +135,7 @@ export function useLibraryFilters() {
     if (key === 'all' || key === 'tab') filters.tab = 'all'
     if (key === 'all' || key === 'platform') filters.platform = '全部'
     if (key === 'all' || key === 'genre') filters.genre = '全部'
+    if (key === 'all' || key === 'twoWeeks') filters.twoWeeks = '全部'
   }
 
   function reset() {
@@ -136,7 +151,7 @@ export function useLibraryFilters() {
   }
 
   return {
-    numbers, totalHours, recentGames, favoriteIds, visibleGames, query, filters, groups, chips,
+    numbers, totalHours, twoWeeksMinutes, twoWeeksCount, recentGames, favoriteIds, visibleGames, query, filters, groups, chips,
     genreLimit, view, filtersOpen, expanded, clearFilter, reset, applyFilter
   }
 }

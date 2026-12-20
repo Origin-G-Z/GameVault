@@ -29,7 +29,7 @@ export const links = {
   },
   update(input) {
     const query = new URLSearchParams()
-    for (const key of ['q', 'platform', 'genre', 'tab', 'sort']) {
+    for (const key of ['q', 'platform', 'genre', 'twoWeeks', 'tab', 'sort']) {
       if (input.get(key)) query.set(key, input.get(key))
     }
     params.value = query.toString()

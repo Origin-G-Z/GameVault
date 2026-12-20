@@ -53,7 +53,7 @@ STEAM_API_KEY=……
 
 | 表 | 内容 |
 | --- | --- |
-| `games` | 示例账户的 31 款游戏：标题、简介、封面、评分、时长、收录顺序、默认收藏标记；`steam_appid` 唯一（用于匹配 Steam 库存），`owner_user_id` 指向 `is_demo=1` 的示例账户 |
+| `games` | 示例账户的 31 款游戏：标题、简介、封面、评分、时长、**近两周分钟数 `two_weeks_minutes`**、收录顺序、默认收藏标记；`steam_appid` 唯一（用于匹配 Steam 库存），`owner_user_id` 指向 `is_demo=1` 的示例账户 |
 | `platforms`、`game_platforms` | 平台字典及游戏和平台的关联（含标签顺序） |
 | `genres`、`game_genres` | 类型字典及游戏和类型的关联（含标签顺序） |
 | `reviews` | 每款游戏的 `tagline`、`tags` 与结构化正文 `blocks`（JSON） |
@@ -64,7 +64,7 @@ STEAM_API_KEY=……
 | `user_steam_games` | 每个用户最近一次成功同步的 Steam 游戏：`app_id`、名称、总时长分钟、近两周分钟、图标 URL |
 | `user_steam_sync` | 每个用户的 Steam 同步摘要：绑定的 SteamID、游戏数、总分钟数与最近同步时间 |
 
-`npm run db:setup` 会执行建表语句并按 `games.id` 幂等更新示例目录、关联表与评测，不会清空用户、收藏和最近浏览。迁移包括：为旧版 `users` 补上 `email` / `steam_id` 及唯一索引，新增 `users.is_demo`、`games.steam_appid`、`games.owner_user_id`；确保唯一示例账户存在，并把 31 条 `games` 归到它名下；将种子中的 `isFavorite` 同步为示例账户的 `user_favorites`；移除 `user_favorites` / `user_recent` 指向示例 `games` 的外键以允许记录 `steam-<AppID>`。`users` 与 Steam 缓存表保留 `ON DELETE CASCADE`。
+`npm run db:setup` 会执行建表语句并按 `games.id` 幂等更新示例目录、关联表与评测，不会清空用户、收藏和最近浏览。迁移包括：为旧版 `users` 补上 `email` / `steam_id` 及唯一索引，新增 `users.is_demo`、`games.steam_appid`、`games.owner_user_id`、`games.two_weeks_minutes`；确保唯一示例账户存在，并把 31 条 `games` 归到它名下；将种子中的 `isFavorite` 同步为示例账户的 `user_favorites`；移除 `user_favorites` / `user_recent` 指向示例 `games` 的外键以允许记录 `steam-<AppID>`。`users` 与 Steam 缓存表保留 `ON DELETE CASCADE`。
 
 ## 路由
 
@@ -177,7 +177,7 @@ Content-Type: application/json
 
 | 情况 | `id` | 标题 / 简介 / 封面 / 类型 / 评分 | 时长 |
 | --- | --- | --- | --- |
-| Steam AppID 命中示例 | 示例游戏 `id`（如 `ready-or-not`） | 沿用示例账户的中文名、英文名、简介、封面、平台、类型与评分；`hasIntro: true` | `hours` = Steam 分钟 / 60 并保留 1 位小数；`steamTwoWeeksMinutes` 来自 Steam |
+| Steam AppID 命中示例 | 示例游戏 `id`（如 `ready-or-not`） | 沿用示例账户的中文名、英文名、简介、封面、平台、类型与评分；`hasIntro: true` | `hours` = Steam 分钟 / 60 并保留 1 位小数；`twoWeeksMinutes` 来自 Steam 的 `playtime_2weeks` |
 | 未命中示例（如 ELDEN RING） | `steam-<AppID>`（如 `steam-1245620`） | Steam 名称；`desc` 为「该游戏简介仍在更新，请稍后再来」；`cover` 使用 Steam 官方库封面 URL；`platforms: ["PC"]`、`genres: []`、`rating: null`；`hasIntro: false` | 同上 |
 
 登录用户看到的游戏字段示例（命中示例的严阵以待）：
@@ -195,11 +195,11 @@ Content-Type: application/json
   "rating": 8.9,
   "hours": 10.2,
   "hasIntro": true,
-  "steamTwoWeeksMinutes": 40
+  "twoWeeksMinutes": 40
 }
 ```
 
-未命中示例的 Steam 游戏会以 `steam-<AppID>` 出现在同一个游戏库数组里，`hours` 与 `playtimeTwoWeeksMinutes` 全来自 Steam；前端卡片显示「—」评分、Steam 封面与占位简介。游戏库摘要、首页足迹、数据看板和时长排序都使用当前查看者的这份数组，因此登录后不会混入示例账户的 2077 小时或 31 款数量。登录用户收藏 / 浏览 `steam-<AppID>` 时，`PUT/DELETE /me/favorites/:id` 与 `POST /me/recent/:id` 会用 `user_steam_games` 校验归属；`user_favorites` / `user_recent` 不再外键到示例 `games`。
+未命中示例的 Steam 游戏会以 `steam-<AppID>` 出现在同一个游戏库数组里，`hours` 与 `twoWeeksMinutes` 全来自 Steam；前端卡片显示「—」评分、Steam 封面与占位简介。游戏库摘要、首页足迹、数据看板和时长排序都使用当前查看者的这份数组，因此登录后不会混入示例账户的 2077 小时或 31 款数量。登录用户收藏 / 浏览 `steam-<AppID>` 时，`PUT/DELETE /me/favorites/:id` 与 `POST /me/recent/:id` 会用 `user_steam_games` 校验归属；`user_favorites` / `user_recent` 不再外键到示例 `games`。
 
 ### 简介缺失时的响应
 
@@ -274,17 +274,23 @@ GET https://api.steampowered.com/IPlayerService/GetOwnedGames/v1/
     "genres": ["射击", "电竞", "硬核"],
     "rating": 9.4,
     "hours": 1027,
-    "hasIntro": true,
-    "steamTwoWeeksMinutes": null
+    "twoWeeksMinutes": 330,
+    "hasIntro": true
   }
 ]
 ```
 
 - 上例是访客（示例账户）看到的 `GET /api/games` 条目。每个条目 `id` 和非空 `title` 必填，匹配 `^[\w-]+$`；示例账户 31 个 ID 与 `reviews.game_id` 一一对应。登录用户的条目按 Steam 库存映射，字段见上文；未匹配示例的条目 `rating` 为 `null`、`id` 为 `steam-<AppID>`。
-- `rating` 为 0–10 或 `null`（Steam 独有游戏没有示例评分）；`hours` 为非负小时数（登录用户由 Steam 分钟换算）。`hasIntro` 表示是否匹配到示例简介。`steamAppId` 是 Steam AppID，`steamTwoWeeksMinutes` 是 Steam 近两周分钟数（示例数据为 `null`）。
+- `rating` 为 0–10 或 `null`（Steam 独有游戏没有示例评分）；`hours` 为非负小时数（登录用户由 Steam 分钟换算）；`twoWeeksMinutes` 是近两周游玩分钟数。`hasIntro` 表示是否匹配到示例简介；`steamAppId` 是 Steam AppID。
 - 封面支持站内 `./image/文件名`、以单个斜杠开头的站点路径及 HTTP(S) URL。无有效地址时使用站标。
 - `platforms`、`genres` 为字符串数组，示例游戏顺序由 `game_platforms.position` / `game_genres.position` 决定；Steam 独有游戏为 `["PC"]` 和空数组。看板、筛选和推荐直接从当前查看者的目录计算。
 - 接口模式收藏以 `GET /me` 为准，不使用内置数据的 `isFavorite`。
+
+### 近两周游玩与游戏库筛选
+
+- 访客的 `twoWeeksMinutes` 来自示例账户的 `games.two_weeks_minutes`。示例种子在 `src/data/games.js` 的 8 款游戏上写入该字段（合计 3465 分钟 / 57.8 小时），其余为 0。登录用户的 `twoWeeksMinutes` 来自 `user_steam_games.playtime_2weeks_minutes`，和总时长一样以 Steam 为准。
+- 游戏库的「近两周」筛选完全在前端对 `/api/games` 全量结果计算，不影响接口；对应 URL 参数是 `twoWeeks`，可选值为：`有游玩`、`未游玩`、`不足 1 小时`（1–59 分钟）、`1–5 小时`（60–299 分钟）、`5–20 小时`（300–1199 分钟）、`20 小时以上`（≥1200 分钟）。不传即全部。
+- 排序参数 `sort=twoWeeks` 先按 `twoWeeksMinutes` 倒序，相同再按总时长倒序、名称升序。`GET /api/games` 本身不接收筛选参数，仍返回当前查看者的完整游戏数组。
 
 ## 评测正文
 

@@ -18,13 +18,13 @@ export function normalizeGames(items, root) {
     else if (/^(?:\.\/)?image\//.test(path)) cover = root + path.replace(/^\.\//, '')
     const rating = optionalNumber(item.rating)
     const steamAppId = optionalNumber(item.steamAppId)
-    const steamTwoWeeksMinutes = optionalNumber(item.steamTwoWeeksMinutes)
+    const twoWeeksMinutes = optionalNumber(item.twoWeeksMinutes ?? item.steamTwoWeeksMinutes)
     return {
       id, title: item.title, en: text(item.en) || item.title, desc: text(item.desc), cover,
       rating: rating == null ? null : Math.min(10, Math.max(0, rating)), hours: Math.max(0, numeric(item.hours)),
       platforms: labels(item.platforms), genres: labels(item.genres), isFavorite: item.isFavorite === true,
       steamAppId: steamAppId == null ? null : steamAppId,
-      steamTwoWeeksMinutes: steamTwoWeeksMinutes == null ? null : Math.max(0, steamTwoWeeksMinutes),
+      twoWeeksMinutes: twoWeeksMinutes == null ? 0 : Math.max(0, twoWeeksMinutes),
       hasIntro: item.hasIntro !== false,
     }
   })

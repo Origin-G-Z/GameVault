@@ -1,6 +1,7 @@
 <script setup>
 import { computed, nextTick, ref } from 'vue'
 import { assetRoot, games, favorites, links, motion } from '../../store.js'
+import { formatPlaytime } from '../../services/playtime.js'
 import { navigateChapter, pad, remember, usePlayback } from '../../composables/homeMotion.js'
 
 const relief = ref(null)
@@ -12,6 +13,8 @@ const platforms = new Set(games.flatMap(game => game.platforms))
 const genres = new Set(games.flatMap(game => game.genres))
 const total = list => list.reduce((sum, game) => sum + Number(game.hours), 0)
 const hours = total(games)
+const twoWeeksMinutes = games.reduce((sum, game) => sum + (Number(game.twoWeeksMinutes) || 0), 0)
+const twoWeeksCount = games.filter(game => (Number(game.twoWeeksMinutes) || 0) > 0).length
 const format = value => value.toLocaleString('zh-CN')
 
 const stops = computed(() => {
@@ -27,7 +30,8 @@ const stops = computed(() => {
     {
       name: '游玩时长', x: 53, y: 56, distance: 49.2,
       heading: '累计游玩', value: hours, unit: '小时',
-      detail: Math.floor(hours / 24) + ' 天 ' + format(hours % 24) + ' 小时  /  ' + games.length + ' 款游戏',
+      detail: Math.floor(hours / 24) + ' 天 ' + format(hours % 24) + ' 小时  /  ' + games.length + ' 款游戏  /  近两周 ' +
+        formatPlaytime(twoWeeksMinutes) + '（' + twoWeeksCount + ' 款）',
       action: '查看数据看板', href: links.stats,
     },
     {

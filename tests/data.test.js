@@ -6,12 +6,16 @@ import { normalizeGames, normalizeProfile, normalizeUser } from '../src/services
 import { createLocalProfile } from '../src/services/local.js'
 import { createApi } from '../src/services/api.js'
 import { createAssistant } from '../src/services/assistant.js'
+import { formatPlaytime, matchesTwoWeeks, TWO_WEEK_FILTERS } from '../src/services/playtime.js'
 
 test('内置目录、封面和评测一一对应', async () => {
   const games = normalizeGames(catalog, '../')
   const steamAppIds = games.map(game => game.steamAppId)
   assert.ok(steamAppIds.every(id => Number.isSafeInteger(id) && id > 0))
   assert.equal(new Set(steamAppIds).size, steamAppIds.length)
+  const recent = games.filter(game => game.twoWeeksMinutes > 0)
+  assert.equal(recent.length, 8)
+  assert.equal(recent.reduce((sum, game) => sum + game.twoWeeksMinutes, 0), 3465)
   const files = await readdir(new URL('../src/data/reviews/', import.meta.url))
   const images = await readdir(new URL('../public/image/', import.meta.url))
   assert.deepEqual(files.sort(), games.map(game => game.id + '.js').sort())
@@ -40,6 +44,7 @@ test('后端记录校验、路径和个人记录去重', () => {
   assert.equal(steamOnly.hours, 2.5)
   assert.equal(steamOnly.hasIntro, false)
   assert.deepEqual(steamOnly.platforms, ['PC'])
+  assert.equal(steamOnly.twoWeeksMinutes, 0)
   assert.throws(() => normalizeProfile({}, new Set()))
   const ids = ['8', '9', '10', '11', '12', '13']
   const profile = normalizeProfile({ favorites: [8, 8, 1000], recent: [null, 8, ...ids] }, new Set(ids))
@@ -59,6 +64,22 @@ test('后端记录校验、路径和个人记录去重', () => {
       email: 'alice@example.com', steamId: '76561198012345678',
     },
   )
+})
+
+test('近两周时长展示与筛选边界', () => {
+  assert.deepEqual(TWO_WEEK_FILTERS, ['全部', '有游玩', '未游玩', '不足 1 小时', '1–5 小时', '5–20 小时', '20 小时以上'])
+  assert.equal(formatPlaytime(0), '0 小时')
+  assert.equal(formatPlaytime(45), '45 分钟')
+  assert.equal(formatPlaytime(60), '1 小时')
+  assert.equal(formatPlaytime(330), '5.5 小时')
+  assert.equal(formatPlaytime(1320), '22 小时')
+  const cases = [
+    [0, '有游玩', false], [1, '有游玩', true], [0, '未游玩', true], [1, '未游玩', false],
+    [59, '不足 1 小时', true], [60, '不足 1 小时', false], [60, '1–5 小时', true],
+    [299, '1–5 小时', true], [300, '5–20 小时', true], [1199, '5–20 小时', true],
+    [1200, '20 小时以上', true], [999, '20 小时以上', false], [330, '全部', true],
+  ]
+  for (const [minutes, filter, expected] of cases) assert.equal(matchesTwoWeeks(minutes, filter), expected, `${minutes}/${filter}`)
 })
 
 test('本地模式保留旧收藏，最近浏览按时间去重且只保留五条', t => {

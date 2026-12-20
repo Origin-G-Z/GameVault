@@ -43,7 +43,7 @@ test('登录用户的 Steam 库存命中示例简介，未命中时给出占位�
     {
       id: 'ready-or-not', steamAppId: 1144200, title: '严阵以待', en: 'Ready or Not',
       desc: '示例简介', cover: './image/ready-or-not.jpg', platforms: ['PC'], genres: ['射击'],
-      rating: 8.9, hours: 999, hasIntro: true,
+      rating: 8.9, hours: 999, twoWeeksMinutes: 999, hasIntro: true,
     },
     { id: 'cs2', steamAppId: 730, title: '反恐精英2', desc: 'CS2 简介', platforms: ['PC'], genres: ['射击'], rating: 9.4, hours: 1027 },
   ]
@@ -59,15 +59,17 @@ test('登录用户的 Steam 库存命中示例简介，未命中时给出占位�
   assert.equal(games[0].rating, 8.9)
   assert.equal(games[0].desc, '示例简介')
   assert.equal(games[0].hasIntro, true)
-  assert.equal(games[0].steamTwoWeeksMinutes, 40)
+  assert.equal(games[0].twoWeeksMinutes, 40)
   assert.equal(games[1].title, 'ELDEN RING')
   assert.equal(games[1].hours, 2.5)
   assert.equal(games[1].rating, null)
   assert.equal(games[1].desc, PENDING_INTRO)
   assert.equal(games[1].hasIntro, false)
+  assert.equal(games[1].twoWeeksMinutes, 0)
   assert.deepEqual(games[1].platforms, ['PC'])
   assert.deepEqual(games[1].genres, [])
   assert.match(games[1].cover, /\/steam\/apps\/1245620\/library_600x900_2x\.jpg$/)
   assert.equal(games[2].hours, 0.1)
+  assert.equal(games[2].twoWeeksMinutes, 5)
   assert.equal(games[3].hours, 0)
 })

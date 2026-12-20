@@ -220,6 +220,25 @@
   animation: pop-in .18s ease-out;
 }
 .filter-section { display: flow-root; }
+.two-week-summary {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin: 0 0 12px;
+  padding-bottom: 11px;
+  border-bottom: 1px dashed var(--line);
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.two-week-summary-kicker {
+  padding: 2px 6px;
+  color: var(--ink);
+  background: var(--accent);
+  font: 800 10px/1.5 var(--display);
+  letter-spacing: .05em;
+}
+.two-week-summary b { color: var(--ink); font-weight: 700; }
 .filter-group {
   display: grid;
   align-items: start;
@@ -228,7 +247,7 @@
   font-size: 14px;
 }
 .filter-group + .filter-group { margin-top: 12px; }
-.filter-label { line-height: 32px; font-weight: 700; }
+.filter-label { line-height: 32px; font-weight: 700; white-space: nowrap; }
 .filter-chips, .active-chips { display: flex; flex-wrap: wrap; gap: 7px; }
 .filter-btn, .filter-more-btn {
   display: inline-flex;
@@ -345,16 +364,21 @@
   margin-top: 3px;
   letter-spacing: .02em;
 }
-.card-meta, .meta-rating, .meta-hours { display: flex; align-items: center; }
+.card-meta, .meta-rating, .meta-hours, .meta-recent { display: flex; align-items: center; }
 .card-meta {
   margin: 14px 0 10px;
-  gap: 14px;
+  gap: 12px;
+  row-gap: 7px;
+  flex-wrap: wrap;
   font: 580 14px/1.3 var(--display);
 }
 .card-meta svg { width: 16px; height: 16px; }
 .meta-rating { gap: 5px; background: var(--ink); color: white; padding: 3px 8px; }
 .meta-rating svg { color: var(--accent); }
 .meta-hours { gap: 6px; color: #4a4e52; }
+.meta-recent { gap: 5px; padding: 2px 6px; color: #5c6166; background: #eef0f1; font: 650 12px/1.6 var(--sans); white-space: nowrap; }
+.meta-recent svg { width: 13px; height: 13px; }
+.meta-recent.active { color: var(--ink); background: var(--accent); font-weight: 700; }
 .card-desc {
   margin: 0 0 18px;
   min-height: 3.5em;
@@ -473,7 +497,7 @@
   .stat-item { gap: 12px; }
   .stat-item + .stat-item { padding-left: 2.5vw; }
   .stat-label { line-height: 1.2; }
-  .filter-group { grid-template-columns: 40px 1fr; }
+  .filter-group { grid-template-columns: 46px 1fr; }
   .filter-btn, .filter-more-btn { padding-inline: 10px; }
   [data-layout=list] .card-cover { width: 25%; }
   [data-layout=list] .card-tags { display: none; }
@@ -520,7 +544,7 @@
   .search-box, .sort-trigger, .filter-toggle { padding: 0 10px; font-size: 13px; gap: 5px; height: 40px; }
   .search-box input { font-size: 14px; }
   .search-kbd, .sort-icon { display: none; }
-  .filter-group { grid-template-columns: 32px 1fr; }
+  .filter-group { grid-template-columns: 46px 1fr; }
   #filters { padding: 12px; }
   .filter-chips { gap: 6px; }
   .filter-btn, .filter-more-btn { font-size: 13px; min-height: 35px; }
