@@ -4,10 +4,22 @@ import { assetRoot, motion } from '../../store.js'
 import TrainModel from './TrainModel.vue'
 
 const props = defineProps({ playing: Boolean })
+const observation = ref(null)
 const rail = ref(null)
 const orbit = ref(null)
 const travel = []
 const coaches = ['cab', 'passenger', 'passenger', 'cab']
+const runTime = 15200
+const offscreenWait = 4000
+// 往返动画在画外折返，正放和倒放各承担一半的空轨时间。
+const legTime = runTime + offscreenWait / 2
+const initialTime = legTime - 4400
+const platform = 2068
+const clearance = 80
+const baseScale = .282
+const perspective = .00068
+let resizeObserver
+let routeStart
 
 // 对准底图中各灯箱的发光面。远处信号灯的尺寸和光强随透视减小。
 const signals = [
@@ -38,10 +50,12 @@ function trackHeight(x) {
   return y1 + (x - x1) * (y2 - y1) / (x2 - x1)
 }
 
-function at(index, progress) {
-  const distance = 460 + 1608 * progress - 111 * index
-  const scale = .282 * Math.exp(distance * .00068)
-  const x = (scale - .282) / .00068
+function at(index, time, start) {
+  // 在左侧保持行驶速度，接近右侧站台时平滑减速。
+  const t = Math.max(0, time - offscreenWait / 2) / runTime
+  const distance = platform - (platform - start) * (1 - t) ** 2 - 111 * index
+  const scale = baseScale * Math.exp(distance * perspective)
+  const x = (scale - baseScale) / perspective
   // 用前后转向架的高差求坡度，避免经过采样点时车身突然转向。
   const span = 33 * scale
   const left = trackHeight(x - span)
@@ -53,7 +67,7 @@ function at(index, progress) {
   const inverse = (index === coaches.length - 1 ? -1 : 1) / scale
   return { transform, light: `scaleX(${inverse.toFixed(5)}) translateX(${(-x).toFixed(2)}px)` }
 }
-const resting = coaches.map((_, index) => at(index, .944))
+const resting = coaches.map((_, index) => at(index, initialTime, -clearance))
 
 function syncPlayback() {
   for (const animation of travel) {
@@ -86,23 +100,46 @@ function resetOrbit() {
 defineExpose({ moveOrbit, resetOrbit })
 watch(() => props.playing, syncPlayback)
 
-onMounted(() => {
+function fitRoute() {
+  // 窄屏会裁掉左侧桥面。将可见边缘反投影到线路上，再为车鼻及投影留出余量。
+  const { left, width } = observation.value.getBoundingClientRect()
+  if (!width) return
+  const edge = Math.max(0, -left / width) * rail.value.viewBox.baseVal.width
+  const start = Math.round(Math.log1p(edge * perspective / baseScale) / perspective) - clearance
+  if (start === routeStart) return
+  routeStart = start
+  const currentTime = travel[0]?.currentTime ?? initialTime
+  travel.splice(0).forEach(animation => animation.cancel())
   rail.value.querySelectorAll('.coach').forEach((car, index) => {
     if (!car.animate) return
-    const poses = Array.from({ length: 97 }, (_, i) => at(index, i / 96))
+    const poses = Array.from({ length: 129 }, (_, i) => {
+      const time = offscreenWait / 2 + runTime * i / 128
+      return { offset: time / legTime, ...at(index, time, start) }
+    })
+    poses.unshift({ ...poses[0], offset: 0 })
     for (const [element, key] of [[car, 'transform'], [car.querySelector('.rail-lighting'), 'light']]) {
-      const animation = element.animate(poses.map(pose => ({ transform: pose[key] })), {
-        duration: 14300, iterations: Infinity, easing: 'cubic-bezier(.35,.17,.39,1)', direction: 'alternate',
+      const animation = element.animate(poses.map(pose => ({ offset: pose.offset, transform: pose[key] })), {
+        duration: legTime, iterations: Infinity, direction: 'alternate',
       })
-      animation.currentTime = 8900
+      animation.currentTime = currentTime
       travel.push(animation)
     }
   })
   syncPlayback()
+}
+
+onMounted(() => {
+  fitRoute()
+  if ('ResizeObserver' in window) {
+    resizeObserver = new ResizeObserver(fitRoute)
+    resizeObserver.observe(observation.value)
+    resizeObserver.observe(observation.value.parentElement)
+  }
   document.addEventListener('gv-motion', syncPlayback)
 })
 
 onBeforeUnmount(() => {
+  resizeObserver?.disconnect()
   document.removeEventListener('gv-motion', syncPlayback)
   travel.forEach(animation => animation.cancel())
   cancelAnimationFrame(frame)
@@ -110,7 +147,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="observation">
+  <div ref="observation" class="observation">
     <div class="station-no">01</div>
     <svg ref="orbit" class="orbit-chart" viewBox="0 0 1100 720">
       <defs>
