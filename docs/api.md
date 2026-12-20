@@ -37,6 +37,14 @@ COOKIE_SECURE=false
 # MYSQL_SSL=false
 ```
 
+## 本机数据位置
+
+- 数据库实例：本机 `MySQL80` 服务，`127.0.0.1:3306`；数据库名 `gamevault`，应用连接账号 `gamevault_app`。
+- 表文件：由 MySQL 的 `datadir` 管理，本机为 `C:\ProgramData\MySQL\MySQL Server 8.0\Data\gamevault\`（可在 SQL 中执行 `SELECT @@datadir;` 查看）。Windows 上这个目录默认只允许管理员/MySQL 服务读取，请通过 SQL 或 Workbench 访问，不要直接改 `.ibd` 文件。
+- 连接密码：只在仓库根目录被 Git 忽略的 `.env` 中，未进入 Git、前端代码或 `dist/`。
+- 已入库数据：31 款游戏、31 篇评测、5 个平台、37 个类型，以及按用户隔离的会话、收藏和最近浏览。用户账号和绑定邮箱 / SteamID 在完成注册后产生。
+- 备份：用 `mysqldump -u gamevault_app -p --single-transaction gamevault > gamevault.sql`，或使用 MySQL Workbench 的导出功能。
+
 ## 数据表
 
 [`server/db/schema.sql`](../server/db/schema.sql) 定义以下表：
@@ -47,12 +55,12 @@ COOKIE_SECURE=false
 | `platforms`、`game_platforms` | 平台字典及游戏和平台的关联（含标签顺序） |
 | `genres`、`game_genres` | 类型字典及游戏和类型的关联（含标签顺序） |
 | `reviews` | 每款游戏的 `tagline`、`tags` 与结构化正文 `blocks`（JSON） |
-| `users` | 用户名、显示名称和 `scrypt` 密码哈希 |
+| `users` | 用户名、邮箱、SteamID64、显示名称和 `scrypt` 密码哈希；用户名、邮箱、SteamID 均为唯一索引 |
 | `sessions` | 会话令牌的 SHA-256 摘要、所属用户与过期时间 |
 | `user_favorites` | `(user_id, game_id)` 联合主键的收藏记录 |
 | `user_recent` | 每个用户最近浏览的游戏与时间，读取时按时间倒序取 5 条 |
 
-`npm run db:setup` 会执行建表语句并按 `games.id` 幂等更新目录、关联表与评测，不会清空用户、收藏和最近浏览。外键 `ON DELETE CASCADE` 保证删除用户或游戏时清理相关记录。
+`npm run db:setup` 会执行建表语句并按 `games.id` 幂等更新目录、关联表与评测，不会清空用户、收藏和最近浏览。它还会为旧版 `users` 表补上 `email`、`steam_id` 两列及唯一索引（对历史账号写入 `legacy-<id>@local.invalid` 与 `legacy-<id>` 占位值，以保证旧账号仍可登录）。外键 `ON DELETE CASCADE` 保证删除用户或游戏时清理相关记录。
 
 ## 路由
 
@@ -79,7 +87,7 @@ COOKIE_SECURE=false
 - 401：未登录、用户名或密码不正确。
 - 403：写请求缺少 `X-Requested-With`。
 - 404：游戏或评测不存在。
-- 409：注册时用户名已被占用。
+- 409：注册时用户名已被占用，或邮箱 / SteamID 已绑定其他账号（`{ "error": "这个邮箱已绑定其他账号" }` 等具体说明）。
 
 ## 登入 API
 
@@ -87,10 +95,18 @@ COOKIE_SECURE=false
 POST /api/auth/register
 Content-Type: application/json
 
-{ "username": "alice", "password": "at-least-8-chars", "displayName": "爱丽丝" }
+{
+  "username": "alice",
+  "email": "alice@example.com",
+  "steamId": "76561198012345678",
+  "password": "at-least-8-chars",
+  "displayName": "爱丽丝"
+}
 ```
 
 - 用户名会转为小写，只允许 2–24 位字母、数字、下划线或中文；`displayName` 可省略，最多 32 个字符。
+- `email` 必填，统一转小写并校验格式；`steamId` 必填，统一转换为 SteamID64 后保存。支持 17 位 SteamID64、`https://steamcommunity.com/profiles/<SteamID64>` 个人资料链接以及 `STEAM_0:0:账号ID` / `[U:1:账号ID]` 写法。
+- 用户名、`email`、`steam_id` 在 MySQL 中各自有唯一索引，服务端也会在写入前检查冲突。一个邮箱或 SteamID 只能绑定一个账号；重复注册返回 409 并指出是哪一项已被占用。
 - 密码 8–128 位，使用带随机盐的 `scrypt` 哈希保存，数据库里没有明文密码。
 - 注册成功直接建立会话并返回个人资料，因此不需要再调用一次登录。
 
@@ -105,13 +121,19 @@ Content-Type: application/json
 
 ```json
 {
-  "user": { "id": 1, "username": "alice", "displayName": "爱丽丝" },
+  "user": {
+    "id": 1,
+    "username": "alice",
+    "displayName": "爱丽丝",
+    "email": "alice@example.com",
+    "steamId": "76561198012345678"
+  },
   "favorites": ["cs2", "titanfall2"],
   "recent": ["titanfall2", "cs2"]
 }
 ```
 
-`GET /api/me` 使用相同结构。访客收到 401，前端把它当作未登录状态：可以阅读公开内容，但不会显示首页的「游玩足迹」，收藏、最近浏览也不可用；点击收藏会打开登录界面。
+`GET /api/me` 使用相同结构并只返回当前会话自己的邮箱与 SteamID。访客收到 401，前端把它当作未登录状态：可以阅读公开内容，但不会显示首页的「游玩足迹」，收藏、最近浏览也不可用；点击收藏会打开登录界面。
 
 ## 游戏目录
 

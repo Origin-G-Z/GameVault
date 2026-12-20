@@ -1,6 +1,7 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { notify, signIn, signUp } from '../../store.js'
+import { normalizeEmail, normalizeSteamId } from '../../services/identity.js'
 
 const props = defineProps({
   initialMode: { type: String, default: 'login' },
@@ -10,6 +11,8 @@ const emit = defineEmits(['success'])
 const mode = ref(props.initialMode === 'register' ? 'register' : 'login')
 const username = ref('')
 const displayName = ref('')
+const email = ref('')
+const steamId = ref('')
 const password = ref('')
 const confirmPassword = ref('')
 const busy = ref(false)
@@ -34,6 +37,12 @@ function validate() {
   if (isRegister.value && !/^[a-zA-Z0-9_\u4e00-\u9fff]{2,24}$/.test(name)) {
     return '用户名需为 2–24 位字母、数字、下划线或中文'
   }
+  if (isRegister.value) {
+    if (!email.value.trim()) return '请输入邮箱地址'
+    if (!normalizeEmail(email.value)) return '邮箱格式不正确'
+    if (!steamId.value.trim()) return '请输入 SteamID'
+    if (!normalizeSteamId(steamId.value)) return 'SteamID 格式不正确，请填写 17 位 SteamID64 或 Steam 个人资料链接'
+  }
   if (!password.value) return '请输入密码'
   if (password.value.length > 128) return '密码不能超过 128 位'
   if (isRegister.value) {
@@ -55,6 +64,8 @@ async function submit() {
           username: username.value.trim(),
           password: password.value,
           displayName: displayName.value.trim(),
+          email: normalizeEmail(email.value),
+          steamId: normalizeSteamId(steamId.value),
         })
       : await signIn({ username: username.value.trim(), password: password.value })
     password.value = ''
@@ -86,6 +97,18 @@ async function submit() {
     </label>
 
     <label v-if="isRegister" class="auth-field">
+      <span>邮箱 <small>唯一绑定</small></span>
+      <input v-model="email" name="email" type="email" autocomplete="email" inputmode="email" maxlength="254"
+             placeholder="you@example.com" required :disabled="busy">
+    </label>
+
+    <label v-if="isRegister" class="auth-field">
+      <span>SteamID <small>唯一绑定</small></span>
+      <input v-model="steamId" name="steamId" type="text" autocomplete="off" spellcheck="false" maxlength="256"
+             placeholder="7656119… / Steam 个人资料链接" required :disabled="busy">
+    </label>
+
+    <label v-if="isRegister" class="auth-field">
       <span>显示名称 <small>可选</small></span>
       <input v-model="displayName" name="displayName" type="text" autocomplete="nickname" maxlength="32"
              placeholder="显示在页头，默认与用户名相同" :disabled="busy">
@@ -105,7 +128,7 @@ async function submit() {
     </label>
 
     <p v-if="errorMessage" class="auth-error" role="alert">{{ errorMessage }}</p>
-    <p v-else-if="isRegister" class="auth-note">注册成功会直接登录，新账号从空收藏开始。</p>
+    <p v-else-if="isRegister" class="auth-note">邮箱和 SteamID 各只能绑定一个账号；注册成功会直接登录。</p>
     <p v-else class="auth-note">登录后才会显示游玩足迹；收藏与最近浏览会保存到你的账号。</p>
 
     <button class="auth-submit" type="submit" :disabled="busy">

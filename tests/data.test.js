@@ -35,10 +35,18 @@ test('后端记录校验、路径和个人记录去重', () => {
   assert.deepEqual(profile, { favorites: ['8'], recent: ids.slice(0, 5) })
   assert.equal(normalizeUser(null), null)
   assert.equal(normalizeUser({ id: 1, username: '   ' }), null)
-  assert.deepEqual(normalizeUser({ id: 7, username: 'alice' }), { id: '7', username: 'alice', displayName: 'alice' })
+  assert.deepEqual(normalizeUser({ id: 7, username: 'alice' }), {
+    id: '7', username: 'alice', displayName: 'alice', email: '', steamId: '',
+  })
   assert.deepEqual(
-    normalizeUser({ id: 7, username: 'alice', displayName: ' 爱丽丝 ' }),
-    { id: '7', username: 'alice', displayName: '爱丽丝' },
+    normalizeUser({
+      id: 7, username: 'alice', displayName: ' 爱丽丝 ',
+      email: 'alice@example.com', steamId: '76561198012345678',
+    }),
+    {
+      id: '7', username: 'alice', displayName: '爱丽丝',
+      email: 'alice@example.com', steamId: '76561198012345678',
+    },
   )
 })
 
@@ -104,7 +112,10 @@ test('账号接口发送 JSON，并保留服务端的错误说明', async () => 
     return Response.json({ user: { id: 1, username: 'alice' }, favorites: [], recent: [] })
   })
   await api.login({ username: 'alice', password: 'password123' })
-  await api.register({ username: 'alice', password: 'password123', displayName: 'Alice' })
+  await api.register({
+    username: 'alice', password: 'password123', displayName: 'Alice',
+    email: 'alice@example.com', steamId: '76561198012345678',
+  })
   await api.logout()
   assert.deepEqual(calls.map(call => `${call.method} ${call.url}`), [
     'POST /api/auth/login', 'POST /api/auth/register', 'POST /api/auth/logout',
@@ -112,7 +123,10 @@ test('账号接口发送 JSON，并保留服务端的错误说明', async () => 
   assert.equal(calls[0].headers['X-Requested-With'], 'GameVault')
   assert.equal(calls[0].headers['Content-Type'], 'application/json')
   assert.deepEqual(JSON.parse(calls[0].body), { username: 'alice', password: 'password123' })
-  assert.deepEqual(JSON.parse(calls[1].body), { username: 'alice', password: 'password123', displayName: 'Alice' })
+  assert.deepEqual(JSON.parse(calls[1].body), {
+    username: 'alice', password: 'password123', displayName: 'Alice',
+    email: 'alice@example.com', steamId: '76561198012345678',
+  })
   assert.equal(calls[2].body, undefined)
 
   const rejected = createApi('/api', async () => Response.json({ error: '用户名或密码不正确' }, { status: 401 }))

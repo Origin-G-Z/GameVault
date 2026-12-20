@@ -10,8 +10,40 @@ const connection = await mysql.createConnection({
   multipleStatements: true,
 })
 
+// v8.0.0 的 users 表没有邮箱和 SteamID。保留旧账号可登录，给历史记录填入唯一的占位值，
+// 再把两列收紧为 NOT NULL + UNIQUE；新注册必须填写真实的邮箱与 SteamID。
+async function ensureIdentityColumns() {
+  const [before] = await connection.query('SHOW COLUMNS FROM users')
+  const columns = new Set(before.map(column => column.Field))
+  if (!columns.has('email')) {
+    await connection.query('ALTER TABLE users ADD COLUMN email VARCHAR(254) NULL AFTER username')
+  }
+  if (!columns.has('steam_id')) {
+    await connection.query('ALTER TABLE users ADD COLUMN steam_id VARCHAR(32) NULL AFTER email')
+  }
+
+  const [current] = await connection.query('SHOW COLUMNS FROM users')
+  const nullable = current.some(column =>
+    (column.Field === 'email' || column.Field === 'steam_id') && column.Null === 'YES')
+  if (nullable) {
+    await connection.query("UPDATE users SET email = CONCAT('legacy-', id, '@local.invalid') WHERE email IS NULL OR email = ''")
+    await connection.query("UPDATE users SET steam_id = CONCAT('legacy-', id) WHERE steam_id IS NULL OR steam_id = ''")
+    await connection.query('ALTER TABLE users MODIFY email VARCHAR(254) NOT NULL, MODIFY steam_id VARCHAR(32) NOT NULL')
+  }
+
+  const [indexes] = await connection.query('SHOW INDEX FROM users')
+  const names = new Set(indexes.map(index => index.Key_name))
+  if (!names.has('uq_users_email')) {
+    await connection.query('ALTER TABLE users ADD UNIQUE KEY uq_users_email (email)')
+  }
+  if (!names.has('uq_users_steam_id')) {
+    await connection.query('ALTER TABLE users ADD UNIQUE KEY uq_users_steam_id (steam_id)')
+  }
+}
+
 try {
   await connection.query(await readFile(new URL('./schema.sql', import.meta.url), 'utf8'))
+  await ensureIdentityColumns()
 
   const reviewDir = new URL('../../src/data/reviews/', import.meta.url)
   const reviewFiles = (await readdir(reviewDir)).filter(name => name.endsWith('.js')).sort()

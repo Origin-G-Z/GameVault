@@ -65,6 +65,16 @@ onBeforeUnmount(() => events.abort())
         <p class="account-popover-label">已登录</p>
         <p class="account-popover-name">{{ displayName }}</p>
         <p class="account-popover-id">@{{ user.username }}</p>
+        <dl v-if="user.email || user.steamId" class="account-popover-bind">
+          <template v-if="user.email">
+            <dt>邮箱</dt>
+            <dd>{{ user.email }}</dd>
+          </template>
+          <template v-if="user.steamId">
+            <dt>SteamID</dt>
+            <dd>{{ user.steamId }}</dd>
+          </template>
+        </dl>
         <button type="button" class="account-logout" role="menuitem" :disabled="busy" @click="logout">
           <SiteIcon name="logout" />
           <span>{{ busy ? '正在退出…' : '退出登录' }}</span>

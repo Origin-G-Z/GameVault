@@ -39,5 +39,11 @@ export function normalizeUser(value) {
   const displayName = typeof value.displayName === 'string' && value.displayName.trim()
     ? value.displayName.trim()
     : username
-  return { id, username, displayName }
+  return {
+    id,
+    username,
+    displayName,
+    email: typeof value.email === 'string' ? value.email : '',
+    steamId: typeof value.steamId === 'string' ? value.steamId : '',
+  }
 }

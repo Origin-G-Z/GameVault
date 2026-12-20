@@ -4,6 +4,7 @@ import {
   clearSessionCookie, createSession, destroySession, hashPassword, setSessionCookie, verifyPassword,
 } from '../auth.js'
 import { getProfile } from '../profile.js'
+import { normalizeEmail, normalizeSteamId } from '../../src/services/identity.js'
 
 const router = Router()
 const USERNAME_RE = /^[a-z0-9_\u4e00-\u9fff]{2,24}$/
@@ -15,9 +16,19 @@ function credentials(body) {
   return { usernameRaw, username, password }
 }
 
+function duplicateMessage(error) {
+  const detail = `${error?.sqlMessage || ''} ${error?.message || ''}`
+  if (detail.includes('uq_users_username')) return '这个用户名已被注册，请换一个'
+  if (detail.includes('uq_users_email')) return '这个邮箱已绑定其他账号'
+  if (detail.includes('uq_users_steam_id')) return '这个 SteamID 已绑定其他账号'
+  return '用户名、邮箱或 SteamID 已被注册'
+}
+
 router.post('/register', async (req, res) => {
   const { usernameRaw, username, password } = credentials(req.body)
   const suppliedDisplayName = req.body?.displayName == null ? '' : req.body.displayName
+  const email = normalizeEmail(req.body?.email)
+  const steamId = normalizeSteamId(req.body?.steamId)
 
   if (typeof suppliedDisplayName !== 'string') {
     return res.status(400).json({ error: '显示名称格式不正确' })
@@ -28,21 +39,41 @@ router.post('/register', async (req, res) => {
   if (password.length < 8 || password.length > 128) {
     return res.status(400).json({ error: '密码长度需为 8–128 位' })
   }
+  if (!email) {
+    return res.status(400).json({ error: '请输入有效的邮箱地址' })
+  }
+  if (!steamId) {
+    return res.status(400).json({ error: '请输入有效的 SteamID（17 位 SteamID64、个人资料链接或 STEAM_ / [U:1:] 写法）' })
+  }
   const displayName = suppliedDisplayName.trim()
   if (displayName.length > 32) {
     return res.status(400).json({ error: '显示名称最多 32 个字符' })
+  }
+
+  const conflicts = await query(
+    'SELECT username, email, steam_id AS steamId FROM users WHERE username = ? OR email = ? OR steam_id = ?',
+    [username, email, steamId],
+  )
+  if (conflicts.length) {
+    if (conflicts.some(user => String(user.username).toLowerCase() === username)) {
+      return res.status(409).json({ error: '这个用户名已被注册，请换一个' })
+    }
+    if (conflicts.some(user => String(user.email).toLowerCase() === email)) {
+      return res.status(409).json({ error: '这个邮箱已绑定其他账号' })
+    }
+    return res.status(409).json({ error: '这个 SteamID 已绑定其他账号' })
   }
 
   const passwordHash = await hashPassword(password)
   let result
   try {
     result = await query(
-      'INSERT INTO users (username, display_name, password_hash) VALUES (?, ?, ?)',
-      [username, displayName || usernameRaw, passwordHash],
+      'INSERT INTO users (username, email, steam_id, display_name, password_hash) VALUES (?, ?, ?, ?, ?)',
+      [username, email, steamId, displayName || usernameRaw, passwordHash],
     )
   } catch (error) {
     if (error.code === 'ER_DUP_ENTRY') {
-      return res.status(409).json({ error: '这个用户名已被注册，请换一个' })
+      return res.status(409).json({ error: duplicateMessage(error) })
     }
     throw error
   }

@@ -4,11 +4,15 @@ SET NAMES utf8mb4;
 CREATE TABLE IF NOT EXISTS users (
   id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   username VARCHAR(32) NOT NULL,
+  email VARCHAR(254) NOT NULL,
+  steam_id VARCHAR(32) NOT NULL,
   display_name VARCHAR(64) NOT NULL,
   password_hash VARCHAR(255) NOT NULL,
   created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   PRIMARY KEY (id),
-  UNIQUE KEY uq_users_username (username)
+  UNIQUE KEY uq_users_username (username),
+  UNIQUE KEY uq_users_email (email),
+  UNIQUE KEY uq_users_steam_id (steam_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 CREATE TABLE IF NOT EXISTS sessions (
