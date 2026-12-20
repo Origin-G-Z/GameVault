@@ -1,10 +1,11 @@
 import { Router } from 'express'
 import { query, jsonValue } from '../db.js'
-import { PENDING_INTRO, readViewerGames } from '../library.js'
+import { PENDING_INTRO, readCatalogGames, readViewerGames } from '../library.js'
 
 const router = Router()
 
 router.get('/', async (req, res) => {
+  if (req.query.scope === 'all') return res.json(await readCatalogGames(req.user))
   res.json(await readViewerGames(req.user))
 })
 

@@ -53,6 +53,11 @@ test('后端记录校验、路径和个人记录去重', () => {
   assert.equal(rated.rating, 8.75)
   assert.equal(rated.ratingCount, 4)
   assert.equal(rated.myRating, 8.5)
+  assert.equal(rated.inLibrary, true)
+  const [catalogOnly] = normalizeGames([{
+    id: 'pragmata', title: '识质存在', rating: 8.8, ratingCount: 1, inLibrary: false,
+  }], '../')
+  assert.equal(catalogOnly.inLibrary, false)
   assert.throws(() => normalizeProfile({}, new Set()))
   const ids = ['8', '9', '10', '11', '12', '13']
   const profile = normalizeProfile({ favorites: [8, 8, 1000], recent: [null, 8, ...ids] }, new Set(ids))
@@ -213,4 +218,32 @@ test('评分接口提交 0.5 步进的分值，并支持清除自己的评分', 
   assert.deepEqual(JSON.parse(calls[0].body), { score: 8.5 })
   assert.equal(calls[1].method, 'DELETE')
   assert.equal(calls[1].body, undefined)
+})
+
+test('全部游戏目录与评论接口使用约定路径、请求体和 CSRF 头', async () => {
+  const calls = []
+  const api = createApi('/api', async (url, options) => {
+    calls.push({ url, method: options.method, headers: options.headers, body: options.body })
+    if (options.method === 'GET') return Response.json({ count: 0, comments: [] })
+    return Response.json({ id: 9, commentId: 9, liked: true, likeCount: 1 })
+  })
+  await api.listCatalog()
+  await api.readComments('pragmata')
+  await api.addComment('pragmata', { content: '写一条评论', parentId: 3 })
+  await api.likeComment(9)
+  await api.unlikeComment(9)
+  await api.removeComment(9)
+  assert.deepEqual(calls.map(call => `${call.method} ${call.url}`), [
+    'GET /api/games?scope=all',
+    'GET /api/games/pragmata/comments',
+    'POST /api/games/pragmata/comments',
+    'PUT /api/comments/9/like',
+    'DELETE /api/comments/9/like',
+    'DELETE /api/comments/9',
+  ])
+  assert.equal(calls[2].headers['X-Requested-With'], 'GameVault')
+  assert.equal(calls[2].headers['Content-Type'], 'application/json')
+  assert.deepEqual(JSON.parse(calls[2].body), { content: '写一条评论', parentId: 3 })
+  assert.equal(calls[3].body, undefined)
+  assert.equal(calls[5].body, undefined)
 })

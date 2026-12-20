@@ -228,6 +228,18 @@ onBeforeUnmount(() => {
           </a>
         </div>
       </div>
+      <div v-if="user" class="catalog-entry frame">
+        <div class="catalog-entry-copy">
+          <span class="catalog-entry-kicker">全部游戏</span>
+          <span>浏览全站 31 款示例游戏，给不在自己 Steam 库存里的作品留言。</span>
+        </div>
+        <a class="catalog-entry-link" :href="links.catalog">
+          打开全部游戏目录
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+            <path d="M5 19 19 5M6 5h13v13"/>
+          </svg>
+        </a>
+      </div>
     </section>
 
     <section ref="library" id="content-section" aria-label="游戏库">

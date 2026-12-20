@@ -15,6 +15,7 @@ const Assistant = defineAsyncComponent(() => import('./components/Assistant.vue'
 const loaders = {
   home: () => import('./views/HomeView.vue'),
   library: () => import('./views/LibraryView.vue'),
+  catalog: () => import('./views/CatalogView.vue'),
   stats: () => import('./views/StatsView.vue'),
   detail: () => import('./views/DetailView.vue'),
 }

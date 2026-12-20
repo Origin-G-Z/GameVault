@@ -5,6 +5,7 @@ import { rootDir } from './config.js'
 import { pool } from './db.js'
 import { attachUser, csrfGuard } from './auth.js'
 import authRoutes from './routes/auth.js'
+import commentRoutes from './routes/comments.js'
 import gameRoutes from './routes/games.js'
 import meRoutes from './routes/me.js'
 import ratingRoutes from './routes/ratings.js'
@@ -31,6 +32,7 @@ export function createApp() {
     res.json({ ok: true, database: 'connected' })
   })
   app.use('/api/auth', authRoutes)
+  app.use('/api', commentRoutes)
   app.use('/api/games', gameRoutes)
   app.use('/api/me/ratings', ratingRoutes)
   app.use('/api/me/steam', steamRoutes)

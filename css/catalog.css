@@ -1,0 +1,167 @@
+/* 全部游戏目录（登录用户） */
+.catalog-summary .library-heading { gap: 24px; }
+.catalog-heading { min-width: 0; }
+.catalog-eyebrow {
+  margin: 0 0 8px;
+  color: var(--accent);
+  font: 650 10px/1.2 var(--display);
+  letter-spacing: .16em;
+}
+.catalog-heading h1 { flex-wrap: wrap; }
+.catalog-total {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 30px;
+  margin-left: 4px;
+  padding: 5px 7px;
+  color: var(--ink);
+  background: var(--accent);
+  font: 700 14px/1 var(--display);
+  letter-spacing: 0;
+}
+.catalog-content { padding: clamp(26px, 3.6vw, 46px) 0 84px; }
+.catalog-intro p {
+  max-width: 62em;
+  margin: 0 0 24px;
+  color: #4f575e;
+  font-size: 15px;
+  line-height: 1.85;
+}
+.catalog-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-bottom: 24px;
+}
+.catalog-search {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: min(100%, 330px);
+  height: 42px;
+  padding: 0 12px;
+  color: var(--muted);
+  background: #ffffffab;
+  border: 1px solid #c9cbcd;
+  transition: background .16s, border-color .16s;
+}
+.catalog-search:focus-within { background: white; border-color: var(--ink); }
+.catalog-search svg { flex: none; width: 18px; height: 18px; }
+.catalog-search input {
+  flex: 1;
+  width: 0;
+  min-width: 0;
+  height: 100%;
+  color: var(--ink);
+  background: none;
+  border: 0;
+  outline: 0;
+  font: inherit;
+}
+.catalog-filter { display: flex; flex-wrap: wrap; gap: 8px; }
+.catalog-filter-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 38px;
+  padding: 0 12px;
+  color: #575b60;
+  background: #ffffffab;
+  border: 1px solid #c9cbcd;
+  font-size: 13px;
+  font-weight: 600;
+  transition: background .16s, color .16s, border-color .16s;
+}
+.catalog-filter-btn span {
+  min-width: 23px;
+  padding: 1px 5px;
+  color: #54575b;
+  background: #dfe1e2;
+  font: 650 12px/1.45 var(--display);
+}
+.catalog-filter-btn:hover { color: var(--ink); background: white; }
+.catalog-filter-btn.active { color: white; background: var(--ink); border-color: var(--ink); }
+.catalog-filter-btn.active span { color: var(--ink); background: var(--accent); }
+.catalog-grid { align-items: stretch; }
+.catalog-grid .game-card { min-height: 100%; }
+.catalog-grid .card-badge {
+  position: absolute;
+  z-index: 2;
+  top: 10px;
+  left: 10px;
+  max-width: calc(100% - 20px);
+  padding: 5px 8px 4px;
+  color: var(--ink);
+  background: var(--accent);
+  font: 750 10.5px/1.25 var(--sans);
+  letter-spacing: .03em;
+  box-shadow: 0 2px 5px #0002;
+}
+.catalog-empty {
+  padding: 28px 24px;
+  color: var(--muted);
+  background: white;
+  border-top: 3px solid var(--ink);
+  font-size: 14px;
+  line-height: 1.8;
+  text-align: center;
+}
+.catalog-empty p { margin: 0 0 10px; }
+.catalog-guest {
+  max-width: 620px;
+  margin: clamp(24px, 6vh, 64px) auto 60px;
+  padding: clamp(24px, 4vw, 46px);
+  background: white;
+  border-top: 3px solid var(--ink);
+  box-shadow: 8px 8px 0 #17191c0c;
+}
+.catalog-guest .eyebrow { color: var(--muted); }
+.catalog-guest h2 { margin: 10px 0 12px; font: 800 clamp(26px, 3vw, 38px)/1.15 var(--display); letter-spacing: -.03em; }
+.catalog-guest p { margin: 0; color: #4f575e; font-size: 14px; line-height: 1.85; }
+.catalog-guest-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 14px; margin-top: 22px; }
+.catalog-login-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 0 20px;
+  color: white;
+  background: var(--ink);
+  font-size: 13px;
+  font-weight: 700;
+}
+.catalog-login-btn:hover { color: var(--ink); background: var(--accent); }
+.catalog-back-link {
+  display: inline-block;
+  padding: 3px 0;
+  color: var(--muted);
+  background: none;
+  border: 0;
+  font-size: 13px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.catalog-back-link:hover { color: var(--ink); }
+.catalog-summary .stats-entry { flex: none; }
+
+@media (max-width: 740px) {
+  .catalog-summary .library-heading { gap: 14px; }
+  .catalog-eyebrow { font-size: 9px; letter-spacing: .12em; }
+  .catalog-total { font-size: 12px; min-width: 26px; padding: 4px 6px; }
+  .catalog-summary .stats-entry { padding: 8px 12px; font-size: 12px; }
+  .catalog-content { padding-top: 22px; padding-bottom: 60px; }
+  .catalog-intro p { font-size: 13.5px; margin-bottom: 18px; }
+  .catalog-toolbar { align-items: stretch; flex-direction: column; gap: 10px; margin-bottom: 18px; }
+  .catalog-search { width: 100%; }
+  .catalog-filter-btn { flex: 1; justify-content: center; }
+  .catalog-grid .card-badge { top: 8px; left: 8px; font-size: 9.5px; }
+}
+@media (max-width: 640px) {
+  .catalog-summary .library-heading { display: block; padding-block: 18px; }
+  .catalog-summary .stats-entry { width: fit-content; margin-top: 14px; }
+  .catalog-heading h1 { font-size: 27px; }
+}

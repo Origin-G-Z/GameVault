@@ -53,7 +53,13 @@ export function createApi(baseURL, request = fetch) {
 
   return {
     listGames: () => send('/games'),
+    listCatalog: () => send('/games?scope=all'),
     loadReview: id => send(`/games/${encodeURIComponent(id)}/review`),
+    readComments: id => send(`/games/${encodeURIComponent(id)}/comments`),
+    addComment: (id, payload) => send(`/games/${encodeURIComponent(id)}/comments`, 'POST', payload),
+    removeComment: commentId => send(`/comments/${encodeURIComponent(commentId)}`, 'DELETE'),
+    likeComment: commentId => send(`/comments/${encodeURIComponent(commentId)}/like`, 'PUT'),
+    unlikeComment: commentId => send(`/comments/${encodeURIComponent(commentId)}/like`, 'DELETE'),
     async readProfile() {
       try {
         return await send('/me')

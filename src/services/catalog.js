@@ -30,6 +30,7 @@ export function normalizeGames(items, root) {
       steamAppId: steamAppId == null ? null : steamAppId,
       twoWeeksMinutes: twoWeeksMinutes == null ? 0 : Math.max(0, twoWeeksMinutes),
       hasIntro: item.hasIntro !== false,
+      inLibrary: item.inLibrary !== false,
     }
   })
 }

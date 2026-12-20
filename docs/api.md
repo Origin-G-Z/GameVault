@@ -1,6 +1,6 @@
 # GameVault HTTP 接口与 MySQL 后端
 
-仓库内的 Express 5 服务位于 `server/`，使用 `mysql2` 连接本机 MySQL 8。在线站点由 [`server/app.js`](../server/app.js) 提供同源 `/api`，并托管 `npm run build` 生成的 `dist/`。31 款游戏、2077 小时记录、31 篇评测、示例评分和默认收藏都归入同一个「示例账户」，未登录访客在游戏库、数据看板与详情页默认读取它；首页第三部分未登录时显示示例数据说明、01–03 三项提示与登录 / 注册表单，不显示「示例账户」大标题 / DEMO 标签和示例游玩足迹。登录 / 注册用户全站改用自己绑定 SteamID 的 Steam 官方库存与游玩时长。所有登录用户都可评分，页面显示所有用户评分的平均分。所有内容都保存在 MySQL 的 `gamevault` 数据库中；`src/data/` 仅作为导入种子与离线构建的数据源。
+仓库内的 Express 5 服务位于 `server/`，使用 `mysql2` 连接本机 MySQL 8。在线站点由 [`server/app.js`](../server/app.js) 提供同源 `/api`，并托管 `npm run build` 生成的 `dist/`。31 款游戏、2077 小时记录、31 篇评测、示例评分和默认收藏都归入同一个「示例账户」，未登录访客在游戏库、数据看板与详情页默认读取它；首页第三部分未登录时显示示例数据说明、01–03 三项提示与登录 / 注册表单，不显示「示例账户」大标题 / DEMO 标签和示例游玩足迹。登录 / 注册用户全站改用自己绑定 SteamID 的 Steam 官方库存与游玩时长。所有登录用户都可评分，页面显示所有用户评分的平均分；登录用户还可进入「全部游戏」目录浏览 31 款示例游戏，并在任意示例游戏或自己库存独有游戏的详情页评论、回复和点赞。所有内容都保存在 MySQL 的 `gamevault` 数据库中；`src/data/` 仅作为导入种子与离线构建的数据源。
 
 ## 本地启动
 
@@ -44,7 +44,7 @@ STEAM_API_KEY=……
 - 数据库实例：本机 `MySQL80` 服务，`127.0.0.1:3306`；数据库名 `gamevault`，应用连接账号 `gamevault_app`。
 - 表文件：由 MySQL 的 `datadir` 管理，本机已迁至 `E:\MySQLDate\gamevault\`（可在 SQL 中执行 `SELECT @@datadir;` 查看）。`my.ini` 的 `datadir` 已改为 `E:/MySQLDate`，服务的 `NT AUTHORITY\NETWORK SERVICE` 账号拥有该目录的完整权限。Windows 上这个目录默认只允许管理员/MySQL 服务读取，请通过 SQL 或 Workbench 访问，不要直接改 `.ibd` 文件。迁移时的旧数据目录备份为 `C:\ProgramData\MySQL\MySQL Server 8.0\Data.before-E-MySQLDate-20261220-132117\`，原 `my.ini` 备份为同目录下的 `my.ini.before-E-MySQLDate-20261220-132117.bak`；确认数据无误后可删除。
 - 连接密码：只在仓库根目录被 Git 忽略的 `.env` 中，未进入 Git、前端代码或 `dist/`。
-- 已入库数据：示例账户的 31 款游戏、31 篇评测、默认收藏、5 个平台、37 个类型，按用户隔离的会话、收藏和最近浏览，以及 `user_ratings` 中的用户评分。用户账号和绑定邮箱 / SteamID 在完成注册后产生；登录后首次加载或手动重新同步时，Steam 库存按用户缓存在 `user_steam_games` 与 `user_steam_sync` 两张表，不会改动示例目录。
+- 已入库数据：示例账户的 31 款游戏、31 篇评测、默认收藏、5 个平台、37 个类型，按用户隔离的会话、收藏和最近浏览，`user_ratings` 中的用户评分，以及 `game_comments` / `game_comment_likes` 中的玩家评论与点赞。用户账号和绑定邮箱 / SteamID 在完成注册后产生；登录后首次加载或手动重新同步时，Steam 库存按用户缓存在 `user_steam_games` 与 `user_steam_sync` 两张表，不会改动示例目录。
 - 备份：用 `mysqldump -u gamevault_app -p --single-transaction gamevault > gamevault.sql`，或使用 MySQL Workbench 的导出功能。
 
 ## 数据表
@@ -62,10 +62,12 @@ STEAM_API_KEY=……
 | `user_favorites` | `(user_id, game_id)` 联合主键的收藏记录；`game_id` 可以是示例游戏 id，或该用户 Steam 库存独有的 `steam-<AppID>` |
 | `user_recent` | 每个用户最近浏览的游戏与时间，读取时按时间倒序取 5 条；同样支持 `steam-<AppID>` |
 | `user_ratings` | 每个登录用户对每款 Steam AppID 的一票：`user_id`、`app_id`、`score`（0–10 分，0.5 步进）、时间戳；`(user_id, app_id)` 联合主键 |
+| `game_comments` | 玩家评论：`app_id`（Steam AppID）、`user_id`、`parent_id`（自引用父评论）、`depth`（根为 0）、最长 500 字的 `content` 与 UTC `created_at`；`parent_id` 与 `user_id` 均 `ON DELETE CASCADE` |
+| `game_comment_likes` | 评论 / 回复点赞：`(comment_id, user_id)` 联合主键；评论或用户删除时级联清理 |
 | `user_steam_games` | 每个用户最近一次成功同步的 Steam 游戏：`app_id`、名称、总时长分钟、近两周分钟、图标 URL |
 | `user_steam_sync` | 每个用户的 Steam 同步摘要：绑定的 SteamID、游戏数、总分钟数与最近同步时间 |
 
-`npm run db:setup` 会执行建表语句并按 `games.id` 幂等更新示例目录、关联表与评测，不会清空用户、收藏和最近浏览。迁移包括：为旧版 `users` 补上 `email` / `steam_id` 及唯一索引，新增 `users.is_demo`、`games.steam_appid`、`games.owner_user_id`、`games.two_weeks_minutes`、`user_ratings`；确保唯一示例账户存在，并把 31 条 `games` 归到它名下；将种子中的 `isFavorite` 同步为示例账户的 `user_favorites`；把种子里的 31 个评分写为示例账户在 `user_ratings` 的 31 票（重跑只重置示例账户自己的票，不删除真实用户评分）；移除 `user_favorites` / `user_recent` 指向示例 `games` 的外键以允许记录 `steam-<AppID>`。`users`、`user_ratings` 与 Steam 缓存表保留 `ON DELETE CASCADE`。
+`npm run db:setup` 会执行建表语句并按 `games.id` 幂等更新示例目录、关联表与评测，不会清空用户、收藏、最近浏览、评分和评论。迁移包括：为旧版 `users` 补上 `email` / `steam_id` 及唯一索引，新增 `users.is_demo`、`games.steam_appid`、`games.owner_user_id`、`games.two_weeks_minutes`、`user_ratings`、`game_comments`、`game_comment_likes`；确保唯一示例账户存在，并把 31 条 `games` 归到它名下；将种子中的 `isFavorite` 同步为示例账户的 `user_favorites`；把种子里的 31 个评分写为示例账户在 `user_ratings` 的 31 票（重跑只重置示例账户自己的票，不删除真实用户评分）；移除 `user_favorites` / `user_recent` 指向示例 `games` 的外键以允许记录 `steam-<AppID>`。`users`、`user_ratings`、`game_comments`、`game_comment_likes` 与 Steam 缓存表保留 `ON DELETE CASCADE`。
 
 ## 路由
 
@@ -75,7 +77,13 @@ STEAM_API_KEY=……
 | --- | --- | --- |
 | GET | `/health` | 200，`{ "ok": true, "database": "connected" }` |
 | GET | `/games` | 200，按当前会话返回游戏数组：访客是示例账户 31 款；登录用户是自己的 Steam 库存映射结果（按时长倒序）；未同步时为空数组。每项含 `rating`（所有用户平均）、`ratingCount`、`myRating` |
+| GET | `/games?scope=all` | 200，返回「全部游戏」目录的 31 款示例游戏。登录用户每项带 `inLibrary: true/false`（是否在自己的 Steam 库存），自己库中的游戏使用自己的 Steam 时长，未拥有游戏使用示例资料与示例时长；访客返回 `inLibrary: false` |
 | GET | `/games/:id/review` | 200，返回一篇评测；登录用户的 `steam-<AppID>` 没有示例简介时返回 `pending: true` 的占位正文 |
+| GET | `/games/:id/comments` | 200，返回该 Steam AppID 的平铺评论树数据、点赞数与当前用户是否已赞；访客可读，登录用户可以评论任意示例游戏或自己库存独有的游戏 |
+| POST | `/games/:id/comments` | 登录后发表评论或回复（`{ "content": "…", "parentId": null }`），201 返回新评论 `{ id, parentId, depth }` |
+| DELETE | `/comments/:id` | 删除自己的评论并连带删除其下所有回复与点赞；200 返回 `{ deletedIds }`；不是作者时 403 |
+| PUT | `/comments/:id/like` | 当前登录用户给评论 / 回复点赞，幂等；200 返回 `{ commentId, liked: true, likeCount }` |
+| DELETE | `/comments/:id/like` | 取消当前用户的点赞；200 返回 `{ commentId, liked: false, likeCount }` |
 | POST | `/auth/register` | 201，创建账号并登录，返回当前用户资料 |
 | POST | `/auth/login` | 200，登录并返回当前用户资料 |
 | POST | `/auth/logout` | 204，删除当前会话并清除 Cookie（未登录也可调用） |
@@ -92,10 +100,10 @@ STEAM_API_KEY=……
 
 错误统一返回 `{ "error": "可读的中文说明" }`，例如：
 
-- 400：请求体缺失或格式错误，或评分不是 0–10 之间、0.5 步进的数值。
+- 400：请求体缺失或格式错误，评分不是 0–10 之间、0.5 步进的数值，评论为空 / 超过 500 字 / 回复目标无效 / 回复层级超过 8 层。
 - 401：未登录时调用个人写接口或 `/me/steam*`，或用户名 / 密码不正确。
-- 403：写请求缺少 `X-Requested-With`。
-- 404：游戏或评测不存在；收藏 / 浏览的 id 不在当前用户的库存中也会返回「找不到这款游戏」。
+- 403：写请求缺少 `X-Requested-With`，或尝试删除别人的评论。
+- 404：游戏、评测或评论不存在；收藏 / 浏览的 id 不在当前用户的库存中也会返回「找不到这款游戏」；评论目标不在当前用户可访问的游戏范围内也会返回 404。
 - 409：注册时用户名已被占用，或邮箱 / SteamID 已绑定其他账号（`{ "error": "这个邮箱已绑定其他账号" }` 等具体说明）。
 - 422：Steam 游戏详情未公开 / 无游戏可读取（`code: "STEAM_PRIVATE"`）。
 - 502 / 503：Steam API Key 被拒绝、Steam 网络失败或未配置 `STEAM_API_KEY`；具体原因见 `error`。
@@ -301,7 +309,7 @@ GET https://api.steampowered.com/IPlayerService/GetOwnedGames/v1/
 
 - 访客的 `twoWeeksMinutes` 来自示例账户的 `games.two_weeks_minutes`。示例种子在 `src/data/games.js` 的 8 款游戏上写入该字段（合计 3465 分钟 / 57.8 小时），其余为 0。登录用户的 `twoWeeksMinutes` 来自 `user_steam_games.playtime_2weeks_minutes`，和总时长一样以 Steam 为准。
 - 游戏库的「近两周」筛选完全在前端对 `/api/games` 全量结果计算，不影响接口；对应 URL 参数是 `twoWeeks`，可选值为：`有游玩`、`未游玩`、`不足 1 小时`（1–59 分钟）、`1–5 小时`（60–299 分钟）、`5–20 小时`（300–1199 分钟）、`20 小时以上`（≥1200 分钟）。不传即全部。
-- 排序参数 `sort=twoWeeks` 先按 `twoWeeksMinutes` 倒序，相同再按总时长倒序、名称升序。`GET /api/games` 本身不接收筛选参数，仍返回当前查看者的完整游戏数组。
+- 排序参数 `sort=twoWeeks` 先按 `twoWeeksMinutes` 倒序，相同再按总时长倒序、名称升序。`GET /api/games` 本身不接收筛选参数（`scope=all` 是目录模式，不是筛选），仍返回当前查看者的完整游戏数组。
 
 ## 用户评分
 
@@ -338,6 +346,83 @@ X-Requested-With: GameVault
 
 `id` 可以是示例游戏 id（如 `ready-or-not`），也可以是 Steam 库存独有的 `steam-<AppID>`。该游戏必须在当前用户的游戏库中，否则返回 404「找不到这款游戏」；非法的分值返回 400「评分需为 0–10 分，以 0.5 分为步进」。详情页的 `GameRating.vue` 在提交 / 更新 / 清除成功后直接用响应里的 `rating`、`ratingCount`、`myRating` 更新 Hero 与评分面板；重新加载页面后会从 `GET /api/games` 取回同样的数值。
 
+### 全部游戏目录
+
+`GET /api/games?scope=all` 返回「全部游戏」目录的 31 款示例游戏；它不改变默认的 `GET /api/games`（自己的 Steam 库）。该目录用于登录后的独立页面 `pages/catalog.html`。
+
+- 访客调用时每项 `inLibrary: false`；登录用户每项带 `inLibrary: true/false`，表示该 AppID 是否在自己的 Steam 库存中。
+- 已在库存中的游戏使用自己的 Steam `hours` 与 `twoWeeksMinutes`；不在库存中的游戏保留示例资料与示例时长，同时仍带聚合后的 `rating`、`ratingCount`、`myRating`。
+- 目录页面支持前端搜索和「不在我的库存」筛选，卡片链接带 `from=catalog`；未拥有的游戏也能进入 `detail.html?id=...&from=catalog` 阅读评测与评论，顶部显示「不在你的 Steam 库存」，隐藏收藏按钮和评分滑块，仅展示评分均分。`GET /api/games/:id/review` 与评论接口对这类示例游戏正常可用；评分 `PUT /api/me/ratings/:id` 仍只接受自己库存里的游戏（未拥有返回 404）。
+- 登录用户自己 Steam 库存中独有的 `steam-<AppID>` 仍从个人游戏库进入，不在 31 款示例目录中，但同样可以评论。
+
+## 玩家评论
+
+所有登录 / 注册用户都可以评论全站任意示例游戏（无需拥有），也可以评论自己 Steam 库存独有的 `steam-<AppID>` 游戏；访客可读，写评论、回复、点赞和删除会返回 401。评论按 Steam AppID 全局汇总：同一款游戏无论从谁的游戏库或全部游戏目录进入，看到的都是同一棵评论树。
+
+- 评论内容：纯文本，自动统一换行、去除首尾空白，最多 **500 个 Unicode 字符**（空内容或超长返回 400）。没有编辑接口，作者可删除自己的评论后重发。
+- 评论树：`game_comments.parent_id` 自引用父评论，`depth` 记录层级（根为 0），最多 **8 层**；第 9 层返回 400「回复层级最多 8 层」。接口返回按时间升序的平铺列表，前端整理为树：顶层最新在前，回复按时间从旧到新挂在父评论下。回复显示「回复 @父评论作者」。
+- 点赞：所有登录用户可给评论和回复点赞或取消；`(comment_id, user_id)` 联合主键，重复 `PUT` 幂等、重复 `DELETE` 也安全。`GET` 返回的 `liked` 表示当前登录用户是否已赞，访客始终为 `false`。
+- 删除：只有作者可以删除自己的评论；删除顶层或任意回复会连带删除其整棵子树（所有后代）及其点赞，不可恢复；非作者返回 403。`GET /api/games/:id/comments` 的 `count` 与 `comments.length` 包含所有层级的评论。
+- 时间：`created_at` 以 UTC 写入（`DEFAULT (UTC_TIMESTAMP(3))`），接口以 ISO 8601 `Z` 字符串返回 `createdAt`；前端显示相对时间（刚刚 / N 分钟前 / N 小时前 / N 天前）并在 `title` 中给完整本地时间。
+
+### 读取评论
+
+```http
+GET /api/games/pragmata/comments
+```
+
+返回 200：
+
+```json
+{
+  "gameId": "pragmata",
+  "appId": 3357650,
+  "count": 2,
+  "comments": [
+    {
+      "id": 12,
+      "parentId": null,
+      "depth": 0,
+      "content": "第一条评论",
+      "createdAt": "2026-12-20T05:45:12.629Z",
+      "author": { "id": 8, "name": "玩家昵称", "username": "player_a" },
+      "likeCount": 1,
+      "liked": false
+    },
+    {
+      "id": 13,
+      "parentId": 12,
+      "depth": 1,
+      "content": "第一条回复",
+      "createdAt": "2026-12-20T05:46:00.000Z",
+      "author": { "id": 9, "name": "另一位玩家", "username": "player_b" },
+      "likeCount": 0,
+      "liked": false
+    }
+  ]
+}
+```
+
+`id` 可以是示例游戏 id（如 `pragmata`）或自己库存独有的 `steam-<AppID>`；不存在的游戏返回 404「找不到这款游戏」。评论目标范围与当前用户一致：所有示例游戏对访客 / 登录用户可读；`steam-<AppID>` 仅拥有它的登录用户可读。
+
+### 发表评论与回复
+
+```http
+POST /api/games/pragmata/comments
+Content-Type: application/json
+X-Requested-With: GameVault
+
+{ "content": "写一条评论", "parentId": null }
+```
+
+返回 201：`{ "id": 14, "parentId": null, "depth": 0 }`。回复时传 `parentId` 为同 AppID 下已有评论 / 回复的 id；`parentId` 不存在或属于其他游戏返回 400「回复的评论不存在」。前端提交成功后会重新 `GET` 评论列表以刷新整棵树。
+
+### 点赞、取消与删除
+
+- `PUT /api/comments/14/like` → 200 `{ "commentId": 14, "liked": true, "likeCount": 1 }`
+- `DELETE /api/comments/14/like` → 200 `{ "commentId": 14, "liked": false, "likeCount": 0 }`
+- `DELETE /api/comments/12` → 200 `{ "deletedIds": [12, 13, …] }`（仅作者；删除后前端重新加载评论；被删子树可能包含多层回复）
+
 ## 评测正文
 
 ```json
@@ -372,7 +457,7 @@ X-Requested-With: GameVault
 
 - 会话令牌是随机的 32 字节 base64url 字符串，只放在名为 `gv_session` 的 `HttpOnly`、`SameSite=Lax` Cookie 中；数据库只保存其 SHA-256 摘要与过期时间（`SESSION_TTL_DAYS`，默认 30 天）。生产 HTTPS 部署请设置 `COOKIE_SECURE=true`。
 - 写接口要求自定义请求头 `X-Requested-With: GameVault`，跨站表单无法设置它；这能与 `SameSite` Cookie 一起缓解 CSRF。个人记录路径不接受用户 ID，归属完全由当前会话决定；所有 SQL 使用参数绑定。
-- 前端 [`src/services/api.js`](../src/services/api.js) 提供 `listGames`、`loadReview`、`readProfile`、`setFavorite`、`recordVisit`、`getSteamLibrary`、`syncSteamLibrary`，以及 `login`、`register`、`logout`。`GET /me` 对访客正常返回 `user: null` 的示例档案；`readProfile` 仍兼容 401 并转为 `null`。`initialize()` 会在登录账号 `steam.synced === false` 时自动调用同步，同步失败则展示 `libraryError` 页；登录 / 注册 / 退出成功后整页刷新，以切换全站数据源。
+- 前端 [`src/services/api.js`](../src/services/api.js) 提供 `listGames`、`listCatalog`、`loadReview`、`readComments`、`addComment`、`removeComment`、`likeComment`、`unlikeComment`、`readProfile`、`setFavorite`、`recordVisit`、`setRating`、`clearRating`、`getSteamLibrary`、`syncSteamLibrary`，以及 `login`、`register`、`logout`。`GET /me` 对访客正常返回 `user: null` 的示例档案；`readProfile` 仍兼容 401 并转为 `null`。`initialize()` 会在登录账号 `steam.synced === false` 时自动调用同步，同步失败则展示 `libraryError` 页；登录账号还会读取 `GET /games?scope=all` 填充 `catalogGames`，供全部游戏目录与未拥有游戏详情使用；登录 / 注册 / 退出成功后整页刷新，以切换全站数据源。
 - 在线 Web 构建的数据源固定为 `/api`（可用 `VITE_API_BASE_URL` 改前缀）；`npm run build:offline` 的内置数据构建才使用本地数据。正常构建的产物不包含内置游戏目录和评测，只从 MySQL 读取。
 - 用户访问详情页时调用 `POST /me/recent/:id`，写入 `user_recent`；`GET /me` 返回该用户最近 5 条（访客得到示例账户的最近记录，但不会写入）。收藏是乐观更新、按游戏 ID 排队写入；失败会回滚已确认的状态并提示原因。同源标签页通过 `BroadcastChannel` 刷新个人记录；检测到登录身份变化时会刷新页面以切换游戏库。登录或退出后也会刷新。
 - 登录失败信息来自服务端 `{ error }`，`api.js` 会保留该说明（如“用户名或密码不正确”）而不是只显示通用状态码。

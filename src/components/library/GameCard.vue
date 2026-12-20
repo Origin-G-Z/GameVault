@@ -8,7 +8,11 @@ const props = defineProps({
   number: { type: String, required: true },
   query: { type: String, default: '' },
   favorite: Boolean,
-  showCover: Boolean
+  showCover: Boolean,
+  showFavorite: { type: Boolean, default: true },
+  showPreview: { type: Boolean, default: true },
+  linkSuffix: { type: String, default: '' },
+  badge: { type: String, default: '' },
 })
 defineEmits(['preview', 'favorite'])
 
@@ -52,11 +56,12 @@ const title = computed(() => {
       <img class="cover-img" :class="loaded ? 'is-loaded' : 'is-loading'" alt=""
            :src="showCover || loaded ? coverSrc : undefined" :data-src="coverSrc"
            @load="loaded = true" @error="coverError">
+      <span v-if="badge" class="card-badge">{{ badge }}</span>
     </div>
     <div class="card-content">
       <div class="card-heading">
         <h2 class="card-title">
-          <a class="card-link" :href="links.review(game.id)">
+          <a class="card-link" :href="links.review(game.id) + linkSuffix">
             <template v-for="(part, index) in title" :key="index">
               <mark v-if="part.highlight" class="hl">{{ part.text }}</mark>
               <template v-else>{{ part.text }}</template>
@@ -79,14 +84,14 @@ const title = computed(() => {
         <span v-for="genre in game.genres" :key="genre" class="tag tag-genre">{{ genre }}</span>
       </div>
     </div>
-    <button class="card-preview" type="button" aria-haspopup="dialog" title="海报预览"
+    <button v-if="showPreview" class="card-preview" type="button" aria-haspopup="dialog" title="海报预览"
             :aria-label="'预览 ' + number + ' ' + game.title" @click="$emit('preview', game.id)">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
         <path d="M9 3H3v6M15 3h6v6M9 21H3v-6M15 21h6v-6"/><path d="M8 12h8m-4-4v8"/>
       </svg>
       <span>{{ number }}</span>
     </button>
-    <button type="button" class="card-fav-btn" :class="{ 'is-fav': favorite }" :data-id="game.id"
+    <button v-if="showFavorite" type="button" class="card-fav-btn" :class="{ 'is-fav': favorite }" :data-id="game.id"
             :aria-label="'喜欢' + game.title" :aria-pressed="favorite" :title="favorite ? '取消喜欢' : '加入喜欢'"
             @click.stop="$emit('favorite', $event.currentTarget)">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" aria-hidden="true"><path d="M12 21 3.8 12.9C-1 7.5 5.4 1 10.9 5.6L12 6.7l1.1-1.1C18.6 1 25 7.5 20.2 12.9Z"/></svg>

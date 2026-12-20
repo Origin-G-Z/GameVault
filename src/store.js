@@ -10,6 +10,8 @@ export const root = page === 'home' ? './' : '../'
 // Vite 将 public 目录映射到站点根路径，直接打开文件时保留实际目录名。
 export const assetRoot = root + (import.meta.env.MODE === 'standalone' ? 'public/' : '')
 export const games = []
+export const catalogGames = []
+export const catalogError = ref('')
 export const favorites = shallowRef([])
 export const recent = shallowRef([])
 export const user = ref(null)
@@ -35,6 +37,7 @@ export const links = {
     params.value = query.toString()
   },
   get library() { return pages + 'library.html' + (params.value ? '?' + params.value : '') },
+  get catalog() { return pages + 'catalog.html' },
   get stats() { return pages + 'stats.html' + (params.value ? '?' + params.value : '') },
 }
 if (page !== 'home') links.update(new URLSearchParams(location.search))
@@ -42,6 +45,7 @@ if (page !== 'home') links.update(new URLSearchParams(location.search))
 // Web 构建始终连接后端；独立的离线构建仍保留内置数据，但账号与足迹只属于在线服务。
 const localBuild = import.meta.env.MODE === 'standalone'
 const apiBase = localBuild ? '' : (import.meta.env.VITE_API_BASE_URL || '/api')
+export const onlineMode = Boolean(apiBase)
 const knownIds = new Set()
 const reviews = new Map()
 const pending = new Map()
@@ -87,6 +91,7 @@ function applyProfile(profile) {
 
 export async function initialize() {
   libraryError.value = ''
+  catalogError.value = ''
   repository = apiBase ? createApi(apiBase) : (await import('./services/builtin.js')).builtin
   let [list, profile] = await Promise.all([repository.listGames(), repository.readProfile()])
 
@@ -105,12 +110,25 @@ export async function initialize() {
     libraryError.value = 'Steam 游戏库暂无数据，请打开账户菜单重新同步 Steam 游戏库'
   }
 
+  let catalogList = []
+  if (profile?.user && !libraryError.value && repository.listCatalog) {
+    try {
+      catalogList = await repository.listCatalog()
+    } catch (error) {
+      catalogError.value = error?.message || '全部游戏目录加载失败'
+    }
+  }
+
   const next = normalizeGames(list, assetRoot)
+  const nextCatalog = normalizeGames(catalogList, assetRoot)
   knownIds.clear()
   next.forEach(game => knownIds.add(game.id))
+  nextCatalog.forEach(game => knownIds.add(game.id))
   applyProfile(profile)
   games.length = 0
   next.forEach(game => games.push(game))
+  catalogGames.length = 0
+  nextCatalog.forEach(game => catalogGames.push(game))
 }
 
 export function loadReview(id) {
@@ -291,4 +309,40 @@ export async function clearGameRating(id) {
     throw new Error('请先登录后再评分')
   }
   return repository.clearRating(id)
+}
+
+function commentRepository() {
+  if (!onlineMode || !repository?.readComments) {
+    throw new Error('评论功能仅在线站点可用')
+  }
+  return repository
+}
+
+export async function loadGameComments(gameId) {
+  return commentRepository().readComments(gameId)
+}
+
+export async function postGameComment(gameId, content, parentId = null) {
+  if (!authenticated) {
+    openAuth('login')
+    throw new Error('请先登录后再评论')
+  }
+  return commentRepository().addComment(gameId, { content, parentId: parentId ?? null })
+}
+
+export async function deleteGameComment(commentId) {
+  if (!authenticated) {
+    openAuth('login')
+    throw new Error('请先登录后再评论')
+  }
+  return commentRepository().removeComment(commentId)
+}
+
+export async function likeGameComment(commentId, liked) {
+  if (!authenticated) {
+    openAuth('login')
+    throw new Error('请先登录后再点赞')
+  }
+  const repo = commentRepository()
+  return liked ? repo.likeComment(commentId) : repo.unlikeComment(commentId)
 }

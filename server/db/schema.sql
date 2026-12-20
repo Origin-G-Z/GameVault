@@ -150,3 +150,29 @@ CREATE TABLE IF NOT EXISTS user_steam_sync (
   PRIMARY KEY (user_id),
   CONSTRAINT fk_user_steam_sync_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE IF NOT EXISTS game_comments (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  app_id BIGINT UNSIGNED NOT NULL,
+  user_id BIGINT UNSIGNED NOT NULL,
+  parent_id BIGINT UNSIGNED NULL,
+  depth TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  content VARCHAR(500) NOT NULL,
+  created_at DATETIME(3) NOT NULL DEFAULT (UTC_TIMESTAMP(3)),
+  PRIMARY KEY (id),
+  KEY idx_game_comments_app (app_id, created_at, id),
+  KEY idx_game_comments_parent (parent_id),
+  CONSTRAINT fk_game_comments_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
+  CONSTRAINT fk_game_comments_parent FOREIGN KEY (parent_id) REFERENCES game_comments (id) ON DELETE CASCADE,
+  CONSTRAINT chk_game_comments_content CHECK (CHAR_LENGTH(content) BETWEEN 1 AND 500)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE IF NOT EXISTS game_comment_likes (
+  comment_id BIGINT UNSIGNED NOT NULL,
+  user_id BIGINT UNSIGNED NOT NULL,
+  created_at DATETIME(3) NOT NULL DEFAULT (UTC_TIMESTAMP(3)),
+  PRIMARY KEY (comment_id, user_id),
+  KEY idx_game_comment_likes_user (user_id),
+  CONSTRAINT fk_game_comment_likes_comment FOREIGN KEY (comment_id) REFERENCES game_comments (id) ON DELETE CASCADE,
+  CONSTRAINT fk_game_comment_likes_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;

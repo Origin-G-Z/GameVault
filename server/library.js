@@ -65,6 +65,32 @@ export async function readViewerGames(user) {
   return applyRatingStats(buildViewerGames(demoGames, steamGames), aggregates, myRatings)
 }
 
+// 全站游戏目录：31 款示例游戏；登录用户额外得到「是否在自己的 Steam 库存」与自己的 Steam 时长。
+export async function readCatalogGames(user) {
+  const [demoGames, aggregates] = await Promise.all([readDemoGames(), readRatingAggregates()])
+  if (!user) return applyRatingStats(demoGames.map(game => ({ ...game, inLibrary: false })), aggregates)
+  const [ownRows, myRatings] = await Promise.all([
+    query(
+      `SELECT app_id, playtime_forever_minutes, playtime_2weeks_minutes
+         FROM user_steam_games WHERE user_id = ?`,
+      [user.id],
+    ),
+    readMyRatings(user.id),
+  ])
+  const ownByAppId = new Map(ownRows.map(row => [Number(row.app_id), row]))
+  const catalog = demoGames.map(game => {
+    const own = game.steamAppId == null ? null : ownByAppId.get(game.steamAppId)
+    if (!own) return { ...game, inLibrary: false }
+    return {
+      ...game,
+      inLibrary: true,
+      hours: hoursFromMinutes(own.playtime_forever_minutes),
+      twoWeeksMinutes: Number(own.playtime_2weeks_minutes) || 0,
+    }
+  })
+  return applyRatingStats(catalog, aggregates, myRatings)
+}
+
 // 纯映射：把 Steam 缓存行与示例简介按 AppID 对齐；时长始终使用 Steam 分钟。
 export function buildViewerGames(demoGames, steamGames) {
   const demoByAppId = new Map(demoGames.filter(game => game.steamAppId != null).map(game => [game.steamAppId, game]))
@@ -158,4 +184,28 @@ export async function resolveUserGame(userId, gameId) {
     [userId, gameId],
   )
   return rows.length ? { ...rows[0], appId: Number(rows[0].appId) } : null
+}
+
+// 评论范围比评分更广：登录用户可评论任意示例游戏，也可评论自己 Steam 库存中独有的游戏。
+export async function resolveCommentGame(user, gameId) {
+  const id = String(gameId)
+  const demoRows = await query(
+    `SELECT g.id, g.steam_appid AS appId, g.title
+       FROM games g JOIN users u ON u.id = g.owner_user_id AND u.is_demo = 1
+      WHERE g.id = ? LIMIT 1`,
+    [id],
+  )
+  if (demoRows.length) return { ...demoRows[0], appId: Number(demoRows[0].appId) }
+  if (user) {
+    const steamOnly = /^steam-(\d+)$/.exec(id)
+    if (steamOnly) {
+      const appId = Number(steamOnly[1])
+      const rows = await query(
+        'SELECT name FROM user_steam_games WHERE user_id = ? AND app_id = ? LIMIT 1',
+        [user.id, appId],
+      )
+      if (rows.length) return { id, appId, title: rows[0].name }
+    }
+  }
+  return null
 }

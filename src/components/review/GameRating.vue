@@ -7,6 +7,7 @@ const props = defineProps({
   rating: { type: Number, default: null },
   ratingCount: { type: Number, default: 0 },
   myRating: { type: Number, default: null },
+  canRate: { type: Boolean, default: true },
 })
 const emit = defineEmits(['updated'])
 
@@ -87,7 +88,10 @@ async function clearMine() {
       <small>{{ ratingCount ? '共 ' + ratingCount + ' 份评分' : '暂无评分' }}</small>
     </div>
 
-    <div v-if="user" class="rating-panel-control">
+    <div v-if="user && !canRate" class="rating-panel-control rating-guest">
+      <p>这款游戏不在你的 Steam 库存中，暂不能评分；评分仅对自己的 Steam 库存游戏开放。你仍可以在页面底部的玩家评论区留言。</p>
+    </div>
+    <div v-else-if="user" class="rating-panel-control">
       <div class="rating-control-head">
         <span class="rating-mine-label">我的评分</span>
         <strong v-if="myRating != null" class="rating-mine-value">{{ Number(myRating).toFixed(1) }}<small> / 10</small></strong>

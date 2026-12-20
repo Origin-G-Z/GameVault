@@ -1,24 +1,39 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
-import { assetRoot, games, favorites, toggleFavorite, recordVisit, links, loadReview, motion } from '../store.js'
+import {
+  assetRoot, games, catalogGames, favorites, toggleFavorite, recordVisit, links, loadReview, motion,
+} from '../store.js'
 import { formatPlaytime } from '../services/playtime.js'
 import ReviewBody from '../components/review/ReviewBody.vue'
 import ReviewContents from '../components/review/ReviewContents.vue'
 import GameRating from '../components/review/GameRating.vue'
+import GameComments from '../components/review/GameComments.vue'
 import { prepareBlocks, ReviewText } from '../components/review/content.js'
 
 const params = new URLSearchParams(location.search)
 const id = params.get('id')
-const index = games.findIndex(game => game.id === id)
-const game = games[index]
+const ownedIndex = games.findIndex(game => game.id === id)
+const inLibrary = ownedIndex >= 0
+const catalogIndex = inLibrary ? -1 : catalogGames.findIndex(game => game.id === id)
+const game = inLibrary ? games[ownedIndex] : catalogGames[catalogIndex]
+const sequence = inLibrary ? games : catalogGames
+const sequenceIndex = inLibrary ? ownedIndex : catalogIndex
+const catalogOnly = Boolean(game) && !inLibrary
 const fromFeature = params.get('from') === 'featured'
-const back = fromFeature ? '../index.html?featured=' + encodeURIComponent(id) + '#featured' : links.library
+const fromCatalog = params.get('from') === 'catalog'
+const catalogContext = fromCatalog || catalogOnly
+const back = fromFeature
+  ? '../index.html?featured=' + encodeURIComponent(id) + '#featured'
+  : catalogContext ? links.catalog : links.library
+const backLabel = fromFeature ? '返回精选评测' : catalogContext ? '返回全部游戏' : '返回游戏库'
+const detailHref = gameId => links.review(gameId) + (catalogContext ? '&from=catalog' : '')
 const liked = computed(() => favorites.value.includes(id))
 const neighbors = [
-  { game: games[index - 1], direction: 'prev', label: '← 上一款' },
-  { game: games[index + 1], direction: 'next', label: '下一款 →' }
+  { game: sequence[sequenceIndex - 1], direction: 'prev', label: '← 上一款' },
+  { game: sequence[sequenceIndex + 1], direction: 'next', label: '下一款 →' }
 ]
-const related = game ? games
+const relatedPool = inLibrary ? games : catalogGames
+const related = game ? relatedPool
   .filter(other => other.id !== id && other.genres?.some(genre => game.genres?.includes(genre)))
   .sort((a, b) => (b.rating ?? -1) - (a.rating ?? -1))
   .slice(0, 3) : []
@@ -118,7 +133,7 @@ async function fetchReview() {
   motion.watch(animated)
   restoreAnchor()
   trackProgress()
-  recordVisit(id)
+  if (inLibrary) recordVisit(id)
 }
 
 onMounted(() => {
@@ -153,7 +168,7 @@ onBeforeUnmount(() => {
     <div v-else-if="!review" class="error" role="alert">
       <p>未能加载《{{ game.title }}》的评测。</p>
       <button type="button" class="detail-fav-btn" @click="fetchReview">重新加载</button>
-      <p><a :href="back">{{ fromFeature ? '返回精选评测' : '返回游戏库' }}</a></p>
+      <p><a :href="back">{{ backLabel }}</a></p>
     </div>
     <template v-else>
       <div class="detail-top-bar">
@@ -162,10 +177,11 @@ onBeforeUnmount(() => {
                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M19 12H5M12 19l-7-7 7-7"/>
           </svg>
-          {{ fromFeature ? '返回精选评测' : '返回游戏库' }}
+          {{ backLabel }}
         </a>
-        <span class="file-number" lang="en">ARCHIVE / {{ String(index + 1).padStart(3, '0') }}</span>
-        <button id="detail-fav-btn" type="button" class="detail-fav-btn" :class="{ 'is-fav': liked }"
+        <span class="file-number" lang="en">ARCHIVE / {{ String(sequenceIndex + 1).padStart(3, '0') }}</span>
+        <span v-if="catalogOnly" class="catalog-only-badge">不在你的 Steam 库存</span>
+        <button v-if="inLibrary" id="detail-fav-btn" type="button" class="detail-fav-btn" :class="{ 'is-fav': liked }"
                 :aria-pressed="liked" @click="like">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
             <path d="M12 21 3.8 12.9C-1 7.5 5.4 1 10.9 5.6L12 6.7l1.1-1.1C18.6 1 25 7.5 20.2 12.9Z"/>
@@ -204,8 +220,12 @@ onBeforeUnmount(() => {
             </div>
           </div>
         </header>
+        <div v-if="catalogOnly" class="catalog-only-note" role="note">
+          <span class="catalog-only-tag">全部游戏目录</span>
+          <p>这款游戏不在你的 Steam 库存中，时长与资料为示例数据；你可以查看并参与评论，但评分只对自己的 Steam 库存游戏开放。</p>
+        </div>
         <GameRating :game="game" :rating="ratingSummary.rating" :rating-count="ratingSummary.ratingCount"
-                    :my-rating="ratingSummary.myRating" @updated="applyRating" />
+                    :my-rating="ratingSummary.myRating" :can-rate="inLibrary" @updated="applyRating" />
         <div class="layout" :style="chapters.length ? undefined : { gridTemplateColumns: '1fr' }">
           <ReviewBody :blocks="review.blocks" />
           <ReviewContents v-if="chapters.length" :chapters="chapters" />
@@ -214,7 +234,7 @@ onBeforeUnmount(() => {
 
       <nav class="detail-nav" aria-label="游戏导航">
         <template v-for="neighbor in neighbors" :key="neighbor.direction">
-          <a v-if="neighbor.game" class="dv-link" :class="neighbor.direction" :href="links.review(neighbor.game.id)">
+          <a v-if="neighbor.game" class="dv-link" :class="neighbor.direction" :href="detailHref(neighbor.game.id)">
             <img class="dv-cover" :src="neighbor.game.cover" alt="" loading="lazy">
             <span class="dv-text">
               <span class="dv-dir">{{ neighbor.label }}</span>
@@ -228,7 +248,7 @@ onBeforeUnmount(() => {
       <section v-if="related.length" class="related" aria-label="相关推荐">
         <h2 class="related-title">同类推荐</h2>
         <div class="related-list">
-          <a v-for="other in related" :key="other.id" class="related-card" :href="links.review(other.id)">
+          <a v-for="other in related" :key="other.id" class="related-card" :href="detailHref(other.id)">
             <img :src="other.cover" alt="" loading="lazy">
             <div class="related-info">
               <span class="related-name">{{ other.title }}</span>
@@ -237,6 +257,8 @@ onBeforeUnmount(() => {
           </a>
         </div>
       </section>
+
+      <GameComments :game="game" />
     </template>
   </main>
 
