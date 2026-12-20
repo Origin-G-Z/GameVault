@@ -46,10 +46,11 @@ test('注册表单按字段检查用户名、邮箱和两次密码', () => {
   }
 })
 
-test('登录只校验必填项，不套用注册时的用户名和密码下限', () => {
-  const values = { username: 'x', password: 'short' }
-  assert.equal(validateAuthField('username', values, false), '')
+test('登录只校验邮箱和密码必填，不套用注册时的密码下限', () => {
+  const values = { email: 'player@example.test', password: 'short' }
+  assert.equal(validateAuthField('email', values, false), '')
   assert.equal(validateAuthField('password', values, false), '')
-  assert.match(validateAuthField('username', { username: '   ' }, false), /请输入用户名/)
-  assert.match(validateAuthField('password', { username: 'x', password: '' }, false), /请输入密码/)
+  assert.match(validateAuthField('email', { ...values, email: '' }, false), /请输入邮箱/)
+  assert.match(validateAuthField('email', { ...values, email: 'not-an-email' }, false), /邮箱格式/)
+  assert.match(validateAuthField('password', { ...values, password: '' }, false), /请输入密码/)
 })

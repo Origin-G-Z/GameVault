@@ -165,7 +165,7 @@ test('账号接口发送 JSON，并保留服务端的错误说明', async () => 
     if (url.endsWith('/logout')) return new Response(null, { status: 204 })
     return Response.json({ user: { id: 1, username: 'alice' }, favorites: [], recent: [] })
   })
-  await api.login({ username: 'alice', password: 'password123' })
+  await api.login({ email: 'alice@example.com', password: 'password123' })
   await api.register({
     username: 'alice', password: 'password123', displayName: 'Alice',
     email: 'alice@example.com',
@@ -176,16 +176,16 @@ test('账号接口发送 JSON，并保留服务端的错误说明', async () => 
   ])
   assert.equal(calls[0].headers['X-Requested-With'], 'GameVault')
   assert.equal(calls[0].headers['Content-Type'], 'application/json')
-  assert.deepEqual(JSON.parse(calls[0].body), { username: 'alice', password: 'password123' })
+  assert.deepEqual(JSON.parse(calls[0].body), { email: 'alice@example.com', password: 'password123' })
   assert.deepEqual(JSON.parse(calls[1].body), {
     username: 'alice', password: 'password123', displayName: 'Alice',
     email: 'alice@example.com',
   })
   assert.equal(calls[2].body, undefined)
 
-  const rejected = createApi('/api', async () => Response.json({ error: '用户名或密码不正确' }, { status: 401 }))
-  await assert.rejects(rejected.login({ username: 'alice', password: 'wrong' }), {
-    status: 401, message: '用户名或密码不正确',
+  const rejected = createApi('/api', async () => Response.json({ error: '邮箱或密码不正确' }, { status: 401 }))
+  await assert.rejects(rejected.login({ email: 'alice@example.com', password: 'wrong' }), {
+    status: 401, message: '邮箱或密码不正确',
   })
 })
 

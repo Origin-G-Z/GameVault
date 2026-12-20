@@ -17,6 +17,12 @@ function credentials(body) {
   return { usernameRaw, username, password }
 }
 
+function loginCredentials(body) {
+  const email = normalizeEmail(body?.email)
+  const password = typeof body?.password === 'string' ? body.password : ''
+  return { email, password }
+}
+
 function duplicateMessage(error) {
   const detail = `${error?.sqlMessage || ''} ${error?.message || ''}`
   if (detail.includes('uq_users_username')) return '这个用户名已被注册，请换一个'
@@ -85,21 +91,18 @@ router.post('/register', async (req, res) => {
 })
 
 router.post('/login', async (req, res) => {
-  const { username, password } = credentials(req.body)
-  if (!username || !password) {
-    return res.status(400).json({ error: '请输入用户名和密码' })
-  }
-  if (username.length > 64 || password.length > 128) {
-    return res.status(400).json({ error: '用户名或密码格式不正确' })
-  }
+  const { email, password } = loginCredentials(req.body)
+  if (!email) return res.status(400).json({ error: '请输入有效的邮箱地址' })
+  if (!password) return res.status(400).json({ error: '请输入密码' })
+  if (password.length > 128) return res.status(400).json({ error: '密码最多 128 位' })
 
   const rows = await query(
-    'SELECT id, password_hash FROM users WHERE username = ? AND is_demo = 0 LIMIT 1',
-    [username],
+    'SELECT id, password_hash FROM users WHERE email = ? AND is_demo = 0 LIMIT 1',
+    [email],
   )
   const user = rows[0]
   const valid = user ? await verifyPassword(password, user.password_hash) : false
-  if (!valid) return res.status(401).json({ error: '用户名或密码不正确' })
+  if (!valid) return res.status(401).json({ error: '邮箱或密码不正确' })
 
   if (req.sessionHash) await destroySession(req.sessionHash)
   const session = await createSession(user.id, user.password_hash)

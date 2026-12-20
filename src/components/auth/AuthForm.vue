@@ -18,13 +18,11 @@ const errorMessage = ref('')
 const errors = reactive({})
 const values = reactive({ username: '', displayName: '', email: '', password: '', confirmPassword: '' })
 const fields = computed(() => [
-  ...(forgot.value ? [] : [{ key: 'username', label: '用户名', icon: 'user', auto: 'username', max: 24, placeholder: register.value ? '2–24 位中英文、数字或 _' : '输入用户名', half: register.value }]),
+  ...(register.value ? [{ key: 'username', label: '用户名', icon: 'user', auto: 'username', max: 24, placeholder: '2–24 位中英文、数字或 _', half: true }] : []),
   ...(register.value ? [
     { key: 'displayName', label: '显示名称', icon: 'id', auto: 'nickname', max: 32, placeholder: '默认使用用户名', half: true, optional: true },
   ] : []),
-  ...(register.value || forgot.value ? [
-    { key: 'email', label: '邮箱', icon: 'mail', auto: 'email', max: 254, placeholder: 'you@example.com', type: 'email' },
-  ] : []),
+  { key: 'email', label: '邮箱', icon: 'mail', auto: 'email', max: 254, placeholder: forgot.value ? '输入已验证邮箱' : register.value ? 'you@example.com' : '输入注册邮箱', type: 'email' },
   ...(forgot.value ? [] : [{ key: 'password', label: '密码', icon: 'lock', auto: register.value ? 'new-password' : 'current-password', max: 128, placeholder: register.value ? '至少 8 位' : '输入密码', secret: true, half: register.value }]),
   ...(register.value ? [
     { key: 'confirmPassword', label: '确认密码', icon: 'lock', auto: 'new-password', max: 128, placeholder: '再次输入密码', secret: true, half: true },
@@ -57,7 +55,7 @@ function blur(key) {
 }
 
 function checkCaps(event) {
-  caps.value = event.getModifierState('CapsLock')
+  caps.value = typeof event?.getModifierState === 'function' && event.getModifierState('CapsLock')
 }
 
 async function focusField(key) {
@@ -76,13 +74,13 @@ async function submit() {
   emit('busy', true)
   let focus
   try {
-    const credentials = { username: values.username.trim(), password: values.password }
+    const email = normalizeEmail(values.email)
     if (forgot.value) {
-      await accountRepository().forgot(normalizeEmail(values.email))
+      await accountRepository().forgot(email)
       sent.value = true
     } else if (register.value) {
-      await signUp({ ...credentials, displayName: values.displayName.trim(), email: normalizeEmail(values.email) })
-    } else await signIn(credentials)
+      await signUp({ username: values.username.trim(), password: values.password, displayName: values.displayName.trim(), email })
+    } else await signIn({ email, password: values.password })
     values.password = values.confirmPassword = ''
   } catch (error) {
     const message = error?.message || '操作失败，请稍后重试'
@@ -139,6 +137,7 @@ async function submit() {
     </div>
     <p v-if="caps" class="auth-warning" role="status">大写锁定已开启</p>
     <p v-if="errorMessage" class="auth-warning auth-error" role="alert">{{ errorMessage }}</p>
+    <p v-if="!register && !forgot" class="auth-note">请使用注册时填写的邮箱登录。</p>
     <p v-if="register" class="auth-note">注册后可在个人主页验证邮箱，并通过 Steam 官方页面绑定游戏库。</p>
     <p v-if="forgot" class="auth-note" role="status">{{ sent ? '若该邮箱已经验证，我们会发送重置链接，15 分钟内有效。' : '请输入账号已验证的邮箱，接收重置密码链接。' }}</p>
     <button class="auth-submit" type="submit" :disabled="busy || sent">

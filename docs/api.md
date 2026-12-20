@@ -87,7 +87,7 @@ STEAM_API_KEY=……
 | PUT | `/comments/:id/like` | 当前登录用户给评论 / 回复点赞，幂等；200 返回 `{ commentId, liked: true, likeCount }` |
 | DELETE | `/comments/:id/like` | 取消当前用户的点赞；200 返回 `{ commentId, liked: false, likeCount }` |
 | POST | `/auth/register` | 201，创建账号并登录，返回当前用户资料 |
-| POST | `/auth/login` | 200，登录并返回当前用户资料 |
+| POST | `/auth/login` | 200，用注册邮箱 + 密码登录并返回当前用户资料；不接受用户名登录 |
 | POST | `/auth/logout` | 204，删除当前会话并清除 Cookie（未登录也可调用） |
 | GET | `/me` | 200，返回当前查看者资料、收藏、最近浏览与 Steam 同步状态；访客返回 `user: null, demo: true` 的示例账户档案 |
 | PUT | `/me/favorites/:id` | 加入收藏，重复操作仍成功 |
@@ -117,7 +117,7 @@ Steam 绑定使用 [Steam OpenID](https://partner.steamgames.com/doc/features/au
 错误统一返回 `{ "error": "可读的中文说明" }`，例如：
 
 - 400：请求体缺失或格式错误，评分不是 0–10 之间、0.5 步进的数值，评论为空 / 超过 500 字 / 回复目标无效 / 回复层级超过 8 层。
-- 401：未登录时调用个人写接口或 `/me/steam*`，或用户名 / 密码不正确。
+- 401：未登录时调用个人写接口或 `/me/steam*`，或邮箱 / 密码不正确。
 - 403：写请求缺少 `X-Requested-With`，或尝试删除别人的评论。
 - 404：游戏、评测或评论不存在；收藏 / 浏览的 id 不在当前用户的库存中也会返回「找不到这款游戏」；评论目标不在当前用户可访问的游戏范围内也会返回 404。
 - 409 表示用户名、邮箱已占用或资料已变化。Steam 验证冲突会重定向至个人主页并提示。
@@ -143,15 +143,16 @@ Content-Type: application/json
 - 用户名、邮箱及绑定后的 SteamID 分别唯一。新账号需前往个人主页单独验证 Steam 和邮箱。
 - 密码 8–128 位，使用带随机盐的 `scrypt` 哈希保存，数据库里没有明文密码。
 - 注册成功直接建立会话并返回个人资料，因此不需要再调用一次登录。
+- 登录统一使用注册邮箱；用户名仅用于注册、@用户名与展示，不能作为登录标识。
 
 ```http
 POST /api/auth/login
 Content-Type: application/json
 
-{ "username": "alice", "password": "at-least-8-chars" }
+{ "email": "alice@example.com", "password": "at-least-8-chars" }
 ```
 
-登录成功返回 `200`、设置新的会话 Cookie 并销毁请求带来的旧会话。新账号的收藏与最近浏览为空，`steam.synced` 初始为 `false`（前端随后自动调用同步接口）；旧账号恢复数据库中的记录与已有 Steam 缓存。`demo` 为 `false`，表示下面返回的是真实账号资料。
+登录只接受 `email` + `password`：邮箱会去首尾空白并转为小写后按 `users.email` 精确匹配，不接受 `username` 作为登录标识（只传用户名会返回 400「请输入有效的邮箱地址」，错误凭据返回 401「邮箱或密码不正确」）。登录成功返回 `200`、设置新的会话 Cookie 并销毁请求带来的旧会话。新账号的收藏与最近浏览为空，`steam.synced` 初始为 `false`（前端随后自动调用同步接口）；旧账号恢复数据库中的记录与已有 Steam 缓存。`demo` 为 `false`，表示下面返回的是真实账号资料。
 
 ```json
 {
@@ -481,7 +482,7 @@ X-Requested-With: GameVault
 - 前端 [`src/services/api.js`](../src/services/api.js) 提供 `listGames`、`listCatalog`、`loadReview`、`readComments`、`addComment`、`removeComment`、`likeComment`、`unlikeComment`、`readProfile`、`setFavorite`、`recordVisit`、`setRating`、`clearRating`、`getSteamLibrary`、`syncSteamLibrary`，以及 `login`、`register`、`logout`。`GET /me` 对访客正常返回 `user: null` 的示例档案；`readProfile` 仍兼容 401 并转为 `null`。`initialize()` 会在登录账号 `steam.synced === false` 时自动调用同步，同步失败则展示 `libraryError` 页；登录账号还会读取 `GET /games?scope=all` 填充 `catalogGames`，供全部游戏目录与未拥有游戏详情使用；登录 / 注册 / 退出成功后整页刷新，以切换全站数据源。
 - 在线 Web 构建的数据源固定为 `/api`（可用 `VITE_API_BASE_URL` 改前缀）；`npm run build:offline` 的内置数据构建才使用本地数据。正常构建的产物不包含内置游戏目录和评测，只从 MySQL 读取。
 - 用户访问详情页时调用 `POST /me/recent/:id`，写入 `user_recent`；`GET /me` 返回该用户最近 5 条（访客得到示例账户的最近记录，但不会写入）。收藏是乐观更新、按游戏 ID 排队写入；失败会回滚已确认的状态并提示原因。同源标签页通过 `BroadcastChannel` 刷新个人记录；检测到登录身份变化时会刷新页面以切换游戏库。登录或退出后也会刷新。
-- 登录失败信息来自服务端 `{ error }`，`api.js` 会保留该说明（如“用户名或密码不正确”）而不是只显示通用状态码。
+- 登录失败信息来自服务端 `{ error }`，`api.js` 会保留该说明（如“邮箱或密码不正确”）而不是只显示通用状态码。
 
 ## 原有 AI 接口
 

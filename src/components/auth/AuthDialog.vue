@@ -15,7 +15,7 @@ const lead = computed(() => {
   if (register.value) return '建立你的个人游戏档案。'
   if (authTarget.value?.section === 'comments') return '登录后回到评论区，继续参与讨论。'
   if (authTarget.value?.section === 'rating') return '登录后为库存中的游戏评分。'
-  return '同步你的 Steam 游戏库、收藏和游玩足迹。'
+  return '使用注册邮箱登录，同步你的 Steam 游戏库、收藏和游玩足迹。'
 })
 
 function dismiss() {
@@ -25,7 +25,7 @@ const signal = () => document.dispatchEvent(new Event('gv-overlay'))
 onMounted(() => {
   dialog.value.showModal()
   signal()
-  if (matchMedia('(pointer: fine)').matches) dialog.value.querySelector('[name="username"]')?.focus()
+  if (matchMedia('(pointer: fine)').matches) dialog.value.querySelector('.auth-field input')?.focus()
 })
 onBeforeUnmount(() => {
   if (dialog.value?.open) dialog.value.close()

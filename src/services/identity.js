@@ -41,7 +41,7 @@ export function normalizeSteamId(value) {
 
 // 表单只检查本地可判断的规则，邮箱和用户名是否已绑定由服务端判定。
 export function validateAuthField(key, values, registering) {
-  const name = values.username.trim()
+  const name = typeof values?.username === 'string' ? values.username.trim() : ''
   switch (key) {
     case 'username':
       if (!name) return '请输入用户名'

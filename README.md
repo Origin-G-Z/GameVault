@@ -1,6 +1,6 @@
 # 🎮 GameVault · 个人游戏档案与深度鉴赏库
 
-**v9.0.5** 使用 Vue 3、Vite、Express 与 MySQL 构建。访客可浏览示例账户的 31 款游戏、2077 小时游玩记录、31 篇评测与公开评论。绑定并同步 Steam 后，游戏库、游玩足迹和数据看板使用个人 Steam 库存与时长。
+**v9.0.6** 使用 Vue 3、Vite、Express 与 MySQL 构建。访客可浏览示例账户的 31 款游戏、2077 小时游玩记录、31 篇评测与公开评论。绑定并同步 Steam 后，游戏库、游玩足迹和数据看板使用个人 Steam 库存与时长。登录统一使用注册邮箱与密码；用户名仍用于注册、@用户名和账号展示。
 
 本版加入[个人主页](pages/profile.html)与账号安全面板。通过页头账户菜单或页脚进入，编辑头像、签名与主题封面，回看游戏成就、评分和评论。个人主页默认仅本人可见。访客和离线版展示示例档案。
 
@@ -50,7 +50,7 @@ Vite 会把 `/api` 代理到 `API_PROXY_TARGET`（默认 `http://127.0.0.1:3000`
 
 - **MySQL 在线模式**　`server/` 是 Express 5 服务。Web 构建固定请求同源 `/api`：`/api/games` 按当前会话返回游戏库（访客为示例账户的 31 款；登录后为 Steam 库存映射出的视图），`/api/games?scope=all` 返回全部 31 款示例游戏目录，`/api/games/:id/review` 读取 `reviews` 的 JSON 正文或返回「简介仍在更新」占位。账号、会话、收藏与最近浏览分别存于 `users`、`sessions`、`user_favorites`、`user_recent`；评分与评论存于 `user_ratings`、`game_comments`、`game_comment_likes`。表结构见 [`server/db/schema.sql`](server/db/schema.sql) 与 [接口与数据库说明](docs/api.md)。
 - **本机存放位置**　数据库 `gamevault` 位于本机 MySQL80（`127.0.0.1:3306`），表文件在 MySQL `datadir` 下的 `gamevault` 目录（本机已迁至 `E:\MySQLDate\gamevault\`，`SELECT @@datadir;` 可确认）。迁移时的旧目录备份在 `C:\ProgramData\MySQL\MySQL Server 8.0\Data.before-E-MySQLDate-20261220-132117\`，确认无误后可删除。连接密码只写在仓库根目录被 Git 忽略的 `.env` 中；查看与备份方法见 [本机数据位置](docs/api.md#本机数据位置)。
-- **认证与会话**　`POST /api/auth/register`、`POST /api/auth/login`、`POST /api/auth/logout` 由 `server/routes/auth.js` 实现。密码使用带随机盐的 `scrypt` 哈希；登录后只通过 `HttpOnly`、`SameSite=Lax` 的 `gv_session` Cookie 携带随机会话令牌，数据库保存令牌摘要与过期时间。`GET /api/me` 对访客返回 `user: null` 的示例账户档案（收藏与最近浏览），对登录用户返回自己的资料、收藏、最近浏览及 Steam 同步状态。
+- **认证与会话**　`POST /api/auth/register`、`POST /api/auth/login`、`POST /api/auth/logout` 由 `server/routes/auth.js` 实现。登录以注册邮箱为账号标识，邮箱不区分大小写；用户名仅用于注册、@用户名和展示，不再能用于登录。密码使用带随机盐的 `scrypt` 哈希；登录后只通过 `HttpOnly`、`SameSite=Lax` 的 `gv_session` Cookie 携带随机会话令牌，数据库保存令牌摘要与过期时间。`GET /api/me` 对访客返回 `user: null` 的示例账户档案（收藏与最近浏览），对登录用户返回自己的资料、收藏、最近浏览及 Steam 同步状态。
 - **示例账户与数据导入**　`npm run db:setup` 读取 `src/data/` 的 31 款游戏与 31 篇评测，幂等写入 MySQL，并保证存在一条 `users.is_demo = 1` 的「示例账户」：31 条 `games.owner_user_id` 都指向它，种子中的默认收藏也写入它的 `user_favorites`。每条示例游戏还带唯一的 `steam_appid`，用于把 Steam 库存中的同一款作品匹配回示例简介。在线 `dist/` 不包含游戏目录和评测正文；`src/data/` 只作为 MySQL 种子与离线构建来源。改完目录或评测后重新运行 `npm run db:setup`。
 - **登录与个人数据**　访客展示示例账户数据。登录后会使用个人库存，尚未同步时可以访问个人主页、账号安全、全部游戏目录和示例详情，参与评论。Steam 私密或暂时不可用时仍可管理资料。
 - **Steam 数据**　`server/steam.js` 用仅存于服务端 `.env` 的站点级 `STEAM_API_KEY` 调用 `IPlayerService/GetOwnedGames`。验证 Steam 后没有缓存或点「重新同步 Steam」时会请求 Steam 并写入 MySQL；`user_steam_games` 保存游戏名、AppID、总时长与近两周时长，`user_steam_sync` 保存游戏数、总分钟数、绑定 SteamID 与同步时间。用户需把 Steam「游戏详情」设为公开。
@@ -164,7 +164,7 @@ Vite 会把 `/api` 代理到 `API_PROXY_TARGET`（默认 `http://127.0.0.1:3000`
 ### 7. 其他
 
 - **SEO 与分享**　`description` / `keywords` / `author` 与 OG、Twitter 分享卡片标签。详情页会根据当前游戏动态注入标题与封面
-- **页脚**　首页、游戏库、全部游戏目录、详情页、个人主页和数据看板共用三栏 `<footer>`，窄屏纵向排列。包含品牌、六个游戏平台官网链接、站内快捷入口、技术栈、版本徽章（`v9.0.5 · Vue 3 · Vite`）与版权。首页页脚位于「游玩足迹」/ 登录区之后，可以返回顶部、打开游戏库或进入数据看板。
+- **页脚**　首页、游戏库、全部游戏目录、详情页、个人主页和数据看板共用三栏 `<footer>`，窄屏纵向排列。包含品牌、六个游戏平台官网链接、站内快捷入口、技术栈、版本徽章（`v9.0.6 · Vue 3 · Vite`）与版权。首页页脚位于「游玩足迹」/ 登录区之后，可以返回顶部、打开游戏库或进入数据看板。
 
 ### 8. 数据看板
 
@@ -186,7 +186,7 @@ Vite 会把 `/api` 代理到 `API_PROXY_TARGET`（默认 `http://127.0.0.1:3000`
 
 ### 10. 用户账号与登录
 
-- **账号表单**　在线版的页头弹窗与首页登录区共用 `AuthForm`。注册需要 2–24 位用户名、唯一邮箱和 8–128 位密码，显示名称可选。表单不收集 Steam 密码或手填 SteamID。
+- **账号表单**　在线版的页头弹窗与首页登录区共用 `AuthForm`。登录使用注册邮箱 + 密码（只接受邮箱，不能用用户名登录）；注册需要 2–24 位用户名、唯一邮箱和 8–128 位密码，显示名称可选，用户名继续用于 @用户名与展示。表单不收集 Steam 密码或手填 SteamID。
 - **登录后继续操作**　从评分或评论进入登录，刷新个人库存后回到原章节。回复时会重新打开对应输入框。点赞、删除、评分和发言都需要用户自行确认。
 - **唯一绑定**　通过 [Steam OpenID](https://partner.steamgames.com/doc/features/auth) 确认账号归属。服务端回验并绑定唯一 SteamID，已绑定的账号只能验证原 ID。授权请求与当前登录会话关联，10 分钟内有效。
 - **账户菜单**　显示个人头像、名称和用户名。邮箱和 SteamID 默认遮挡，点眼睛可查看。聚焦账号按钮时按 ↑ 或 ↓ 打开并移动焦点，按 Esc 收起并返回按钮。可进入个人主页、安全设置、Steam 库存或退出登录。
@@ -241,6 +241,7 @@ Vite 会把 `/api` 代理到 `API_PROXY_TARGET`（默认 `http://127.0.0.1:3000`
 
 | 版本 | 主要内容 |
 | --- | --- |
+| v9.0.6 | 登录改为邮箱登录：登录表单用「邮箱 + 密码」替代「用户名 + 密码」，`POST /api/auth/login` 改为按规范化邮箱查找账号并只接受 `email`；用户名保留用于注册、@用户名与展示，不能再用于登录；同步更新校验、测试与文档 |
 | v9.0.5 | 海岸环线列车完全驶离后再返回，按屏幕可见范围调整折返点。 |
 | v9.0.4 | 校准海岸环线信号灯位置，加入玻璃反光和渐隐光晕，柔化列车经过灯杆时的遮挡边缘。 |
 | v9.0.3 | 重绘首页海岸环线列车，加入金属车体、玻璃倒影、站棚明暗变化和前景遮挡，改善轮轨对位。 |
