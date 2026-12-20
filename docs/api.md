@@ -42,7 +42,7 @@ STEAM_API_KEY=……
 ## 本机数据位置
 
 - 数据库实例：本机 `MySQL80` 服务，`127.0.0.1:3306`；数据库名 `gamevault`，应用连接账号 `gamevault_app`。
-- 表文件：由 MySQL 的 `datadir` 管理，本机为 `C:\ProgramData\MySQL\MySQL Server 8.0\Data\gamevault\`（可在 SQL 中执行 `SELECT @@datadir;` 查看）。Windows 上这个目录默认只允许管理员/MySQL 服务读取，请通过 SQL 或 Workbench 访问，不要直接改 `.ibd` 文件。
+- 表文件：由 MySQL 的 `datadir` 管理，本机已迁至 `E:\MySQLDate\gamevault\`（可在 SQL 中执行 `SELECT @@datadir;` 查看）。`my.ini` 的 `datadir` 已改为 `E:/MySQLDate`，服务的 `NT AUTHORITY\NETWORK SERVICE` 账号拥有该目录的完整权限。Windows 上这个目录默认只允许管理员/MySQL 服务读取，请通过 SQL 或 Workbench 访问，不要直接改 `.ibd` 文件。迁移时的旧数据目录备份为 `C:\ProgramData\MySQL\MySQL Server 8.0\Data.before-E-MySQLDate-20261220-132117\`，原 `my.ini` 备份为同目录下的 `my.ini.before-E-MySQLDate-20261220-132117.bak`；确认数据无误后可删除。
 - 连接密码：只在仓库根目录被 Git 忽略的 `.env` 中，未进入 Git、前端代码或 `dist/`。
 - 已入库数据：示例账户的 31 款游戏、31 篇评测、默认收藏、5 个平台、37 个类型，按用户隔离的会话、收藏和最近浏览，以及 `user_ratings` 中的用户评分。用户账号和绑定邮箱 / SteamID 在完成注册后产生；登录后首次加载或手动重新同步时，Steam 库存按用户缓存在 `user_steam_games` 与 `user_steam_sync` 两张表，不会改动示例目录。
 - 备份：用 `mysqldump -u gamevault_app -p --single-transaction gamevault > gamevault.sql`，或使用 MySQL Workbench 的导出功能。
