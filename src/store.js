@@ -14,6 +14,7 @@ export const favorites = shallowRef([])
 export const recent = shallowRef([])
 export const user = ref(null)
 export const authMode = ref('')
+export const steamOpen = ref(false)
 export const homeSection = ref(0)
 export const headerQuery = ref('')
 export const terminal = {}
@@ -61,10 +62,23 @@ export function closeAuth() {
   authMode.value = ''
 }
 
+export function openSteam() {
+  if (!user.value) {
+    openAuth('login')
+    return
+  }
+  steamOpen.value = true
+}
+
+export function closeSteam() {
+  steamOpen.value = false
+}
+
 function applyProfile(profile) {
   const values = normalizeProfile(profile ?? { favorites: [], recent: [] }, knownIds)
   authenticated = profile != null
   user.value = authenticated ? normalizeUser(profile.user) : null
+  if (!authenticated) steamOpen.value = false
   favorites.value = values.favorites
   recent.value = values.recent
 }
@@ -212,5 +226,21 @@ export async function signOut() {
   await repo.logout()
   revision++
   applyProfile(null)
+  steamOpen.value = false
   channel?.postMessage('changed')
+}
+
+function steamRepository() {
+  if (!apiBase || !repository?.getSteamLibrary) {
+    throw new Error('离线版本不含 Steam 同步服务，请使用连接后端与 MySQL 的在线版本')
+  }
+  return repository
+}
+
+export async function fetchSteamLibrary() {
+  return steamRepository().getSteamLibrary()
+}
+
+export async function refreshSteamLibrary() {
+  return steamRepository().syncSteamLibrary()
 }

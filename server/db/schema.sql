@@ -110,3 +110,25 @@ CREATE TABLE IF NOT EXISTS user_recent (
   CONSTRAINT fk_user_recent_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
   CONSTRAINT fk_user_recent_game FOREIGN KEY (game_id) REFERENCES games (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE IF NOT EXISTS user_steam_games (
+  user_id BIGINT UNSIGNED NOT NULL,
+  app_id BIGINT UNSIGNED NOT NULL,
+  name VARCHAR(255) NOT NULL,
+  playtime_forever_minutes INT UNSIGNED NOT NULL DEFAULT 0,
+  playtime_2weeks_minutes INT UNSIGNED NOT NULL DEFAULT 0,
+  icon_url VARCHAR(512) NOT NULL DEFAULT '',
+  PRIMARY KEY (user_id, app_id),
+  KEY idx_user_steam_games_playtime (user_id, playtime_forever_minutes),
+  CONSTRAINT fk_user_steam_games_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE IF NOT EXISTS user_steam_sync (
+  user_id BIGINT UNSIGNED NOT NULL,
+  steam_id VARCHAR(32) NOT NULL,
+  game_count INT UNSIGNED NOT NULL DEFAULT 0,
+  total_minutes BIGINT UNSIGNED NOT NULL DEFAULT 0,
+  synced_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  PRIMARY KEY (user_id),
+  CONSTRAINT fk_user_steam_sync_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;

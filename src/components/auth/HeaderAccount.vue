@@ -1,6 +1,6 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { notify, openAuth, signOut, user } from '../../store.js'
+import { notify, openAuth, openSteam, signOut, user } from '../../store.js'
 import SiteIcon from '../SiteIcon.vue'
 
 const host = ref(null)
@@ -75,6 +75,10 @@ onBeforeUnmount(() => events.abort())
             <dd>{{ user.steamId }}</dd>
           </template>
         </dl>
+        <button type="button" class="account-steam" role="menuitem" @click="openSteam(); close()">
+          <SiteIcon name="library" />
+          <span>Steam 游戏库</span>
+        </button>
         <button type="button" class="account-logout" role="menuitem" :disabled="busy" @click="logout">
           <SiteIcon name="logout" />
           <span>{{ busy ? '正在退出…' : '退出登录' }}</span>

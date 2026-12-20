@@ -91,7 +91,7 @@ export async function attachUser(req, _res, next) {
     if (token && /^[A-Za-z0-9_-]{32,128}$/.test(token)) {
       const hash = tokenHash(token)
       const rows = await query(
-        `SELECT s.expires_at_ms, u.id, u.username, u.display_name
+        `SELECT s.expires_at_ms, u.id, u.username, u.email, u.steam_id, u.display_name
            FROM sessions s JOIN users u ON u.id = s.user_id
           WHERE s.token_hash = ? LIMIT 1`,
         [hash],
@@ -103,6 +103,8 @@ export async function attachUser(req, _res, next) {
           id: Number(row.id),
           username: row.username,
           displayName: row.display_name,
+          email: row.email,
+          steamId: row.steam_id,
         }
       } else if (row) {
         await query('DELETE FROM sessions WHERE token_hash = ?', [hash])

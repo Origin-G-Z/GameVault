@@ -8,9 +8,9 @@ export class ApiError extends Error {
 
 export function createApi(baseURL, request = fetch) {
   const base = baseURL.trim().replace(/\/+$/, '')
-  async function send(path, method = 'GET', payload) {
+  async function send(path, method = 'GET', payload, timeoutMs = 12000) {
     const controller = new AbortController()
-    const timeout = setTimeout(() => controller.abort(), 12000)
+    const timeout = setTimeout(() => controller.abort(), timeoutMs)
     try {
       const headers = {
         Accept: 'application/json',
@@ -64,6 +64,9 @@ export function createApi(baseURL, request = fetch) {
     },
     setFavorite: (id, selected) => send(`/me/favorites/${encodeURIComponent(id)}`, selected ? 'PUT' : 'DELETE'),
     recordVisit: id => send(`/me/recent/${encodeURIComponent(id)}`, 'POST'),
+    getSteamLibrary: () => send('/me/steam'),
+    // Steam 请求失败时服务端会超时重试一次，等待时间要覆盖两次上游请求。
+    syncSteamLibrary: () => send('/me/steam/sync', 'POST', undefined, 45000),
     login: credentials => send('/auth/login', 'POST', credentials),
     register: details => send('/auth/register', 'POST', details),
     logout: () => send('/auth/logout', 'POST'),

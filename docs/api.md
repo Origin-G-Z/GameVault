@@ -35,6 +35,8 @@ SESSION_TTL_DAYS=30
 COOKIE_SECURE=false
 # MySQL 8 默认启用 TLS；若本机没有开启 TLS 可改成 false。
 # MYSQL_SSL=false
+# Steam Web API：站点级 Key，只在服务端使用。
+STEAM_API_KEY=……
 ```
 
 ## 本机数据位置
@@ -43,6 +45,7 @@ COOKIE_SECURE=false
 - 表文件：由 MySQL 的 `datadir` 管理，本机为 `C:\ProgramData\MySQL\MySQL Server 8.0\Data\gamevault\`（可在 SQL 中执行 `SELECT @@datadir;` 查看）。Windows 上这个目录默认只允许管理员/MySQL 服务读取，请通过 SQL 或 Workbench 访问，不要直接改 `.ibd` 文件。
 - 连接密码：只在仓库根目录被 Git 忽略的 `.env` 中，未进入 Git、前端代码或 `dist/`。
 - 已入库数据：31 款游戏、31 篇评测、5 个平台、37 个类型，以及按用户隔离的会话、收藏和最近浏览。用户账号和绑定邮箱 / SteamID 在完成注册后产生。
+- Steam 同步结果按用户缓存在 `user_steam_games` 与 `user_steam_sync` 两张表；重新同步不会影响账号、收藏或游戏目录。
 - 备份：用 `mysqldump -u gamevault_app -p --single-transaction gamevault > gamevault.sql`，或使用 MySQL Workbench 的导出功能。
 
 ## 数据表
@@ -59,6 +62,8 @@ COOKIE_SECURE=false
 | `sessions` | 会话令牌的 SHA-256 摘要、所属用户与过期时间 |
 | `user_favorites` | `(user_id, game_id)` 联合主键的收藏记录 |
 | `user_recent` | 每个用户最近浏览的游戏与时间，读取时按时间倒序取 5 条 |
+| `user_steam_games` | 每个用户最近一次成功同步的 Steam 游戏：`app_id`、名称、总时长分钟、近两周分钟、图标 URL |
+| `user_steam_sync` | 每个用户的 Steam 同步摘要：绑定的 SteamID、游戏数、总分钟数与最近同步时间 |
 
 `npm run db:setup` 会执行建表语句并按 `games.id` 幂等更新目录、关联表与评测，不会清空用户、收藏和最近浏览。它还会为旧版 `users` 表补上 `email`、`steam_id` 两列及唯一索引（对历史账号写入 `legacy-<id>@local.invalid` 与 `legacy-<id>` 占位值，以保证旧账号仍可登录）。外键 `ON DELETE CASCADE` 保证删除用户或游戏时清理相关记录。
 
@@ -78,6 +83,8 @@ COOKIE_SECURE=false
 | PUT | `/me/favorites/:id` | 加入收藏，重复操作仍成功 |
 | DELETE | `/me/favorites/:id` | 取消收藏，已经移除也成功 |
 | POST | `/me/recent/:id` | 将一款游戏移动到最近浏览首位 |
+| GET | `/me/steam` | 200，当前用户的 Steam 同步摘要与已缓存游戏列表（未同步时 `synced: false`） |
+| POST | `/me/steam/sync` | 200，用当前账号绑定的 SteamID 请求 Steam Web API，写入缓存并返回最新库 |
 
 所有写请求（`POST` / `PUT` / `DELETE`）都要带 `X-Requested-With: GameVault`。`/auth/login` 和 `/auth/register` 请求体为 JSON，响应会设置 `gv_session` HttpOnly Cookie；浏览器端的 `fetch` 需要 `credentials: 'include'`。客户端每个请求的超时为 12 秒。
 
@@ -88,6 +95,8 @@ COOKIE_SECURE=false
 - 403：写请求缺少 `X-Requested-With`。
 - 404：游戏或评测不存在。
 - 409：注册时用户名已被占用，或邮箱 / SteamID 已绑定其他账号（`{ "error": "这个邮箱已绑定其他账号" }` 等具体说明）。
+- 422：Steam 游戏详情未公开 / 无游戏可读取（`code: "STEAM_PRIVATE"`）。
+- 502 / 503：Steam API Key 被拒绝、Steam 网络失败或未配置 `STEAM_API_KEY`；具体原因见 `error`。
 
 ## 登入 API
 
@@ -134,6 +143,42 @@ Content-Type: application/json
 ```
 
 `GET /api/me` 使用相同结构并只返回当前会话自己的邮箱与 SteamID。访客收到 401，前端把它当作未登录状态：可以阅读公开内容，但不会显示首页的「游玩足迹」，收藏、最近浏览也不可用；点击收藏会打开登录界面。
+
+## Steam 游戏库同步
+
+需在 `.env` 配置站点级 `STEAM_API_KEY`（[申请地址](https://steamcommunity.com/dev/apikey)）。所有注册用户共用这一个 Key；它不会下发给浏览器，也不会进入 `VITE_*` 或 `dist/`。服务端会调用 Steam 官方接口：
+
+```text
+GET https://api.steampowered.com/IPlayerService/GetOwnedGames/v1/
+  ?key=<STEAM_API_KEY>&steamid=<用户绑定的 SteamID64>
+  &include_appinfo=1&include_played_free_games=1&format=json
+```
+
+`POST /api/me/steam/sync` 成功后返回（`GET /api/me/steam` 同结构，来自本地 MySQL 缓存）：
+
+```json
+{
+  "steamId": "76561198012345678",
+  "synced": true,
+  "syncedAt": "2026-12-20T03:18:50.613Z",
+  "gameCount": 128,
+  "totalMinutes": 45678,
+  "games": [
+    {
+      "appId": 730,
+      "name": "Counter-Strike 2",
+      "playtimeForeverMinutes": 12345,
+      "playtimeTwoWeeksMinutes": 0,
+      "iconUrl": "https://media.steampowered.com/steamcommunity/public/images/apps/730/….jpg"
+    }
+  ]
+}
+```
+
+- `playtimeForeverMinutes` 来自 Steam 的 `playtime_forever`（分钟）；`playtimeTwoWeeksMinutes` 来自 `playtime_2weeks`，可能为 0 或缺失。游戏按总时长降序返回。
+- 只有 Steam 隐私设置里的「游戏详情」公开时才能读到列表；私密资料下 Steam 会返回空的 `{"response":{}}`，本站转为 422 并保留用户上一次成功同步的数据，不会清空缓存。
+- 这是**只读、按需缓存**：打开 Steam 游戏库弹窗时读取 MySQL；首次无缓存时自动同步一次，之后由「重新同步 Steam」按钮触发。同步只读公开游戏列表，不改动账号、收藏或全局游戏目录。需要 Steam OpenID 才能验证 SteamID 确实属于登录用户；当前的手动绑定只做唯一性约束。
+- 网络请求由服务端完成，设置了超时与一次重试；不要把 API Key 放在 URL 中交给前端、不要提交 `.env`。生产环境可设置 `STEAM_API_BASE` 指向代理，`STEAM_TIMEOUT_MS` 调整超时。
 
 ## 游戏目录
 

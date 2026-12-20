@@ -31,4 +31,7 @@ export const config = Object.freeze({
   }),
   sessionTtlDays: number(process.env.SESSION_TTL_DAYS, 30),
   secureCookie: process.env.COOKIE_SECURE === 'true',
+  steamApiKey: process.env.STEAM_API_KEY || '',
+  steamApiBase: (process.env.STEAM_API_BASE || 'https://api.steampowered.com').replace(/\/+$/, ''),
+  steamTimeoutMs: number(process.env.STEAM_TIMEOUT_MS, 15000),
 })

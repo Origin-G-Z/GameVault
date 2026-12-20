@@ -7,6 +7,8 @@ import { attachUser, csrfGuard } from './auth.js'
 import authRoutes from './routes/auth.js'
 import gameRoutes from './routes/games.js'
 import meRoutes from './routes/me.js'
+import steamRoutes from './routes/steam.js'
+import { SteamError } from './steam.js'
 
 export function createApp() {
   const app = express()
@@ -29,6 +31,7 @@ export function createApp() {
   })
   app.use('/api/auth', authRoutes)
   app.use('/api/games', gameRoutes)
+  app.use('/api/me/steam', steamRoutes)
   app.use('/api/me', meRoutes)
   app.use('/api', (_req, res) => res.status(404).json({ error: '接口不存在' }))
 
@@ -54,6 +57,9 @@ export function createApp() {
 
   // Express 5 会把 async 路由的异常送到这里；统一返回 JSON，前端可显示具体原因。
   app.use((error, req, res, _next) => {
+    if (error instanceof SteamError) {
+      return res.status(error.status).json({ error: error.message, code: error.code })
+    }
     if (error?.type === 'entity.parse.failed') {
       return res.status(400).json({ error: '请求格式有误' })
     }

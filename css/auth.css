@@ -52,6 +52,21 @@
 .account-popover-bind { margin: 12px 0 0; padding-top: 10px; border-top: 1px solid #ffffff24; }
 .account-popover-bind dt { margin: 5px 0 1px; color: var(--accent); font: 650 10px/1.2 var(--display); letter-spacing: .12em; text-transform: uppercase; }
 .account-popover-bind dd { margin: 0; color: #d5dadd; font: 12px/1.45 var(--display); overflow-wrap: anywhere; }
+.account-steam {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 38px;
+  margin-top: 12px;
+  color: var(--accent);
+  border: 1px solid #ffffff42;
+  font-size: 13px;
+  font-weight: 740;
+}
+.account-steam svg { width: 17px; height: 17px; }
+.account-steam:hover, .account-steam:focus-visible { color: white; background: #ffffff17; }
 .account-logout {
   display: flex;
   align-items: center;
@@ -66,6 +81,7 @@
   font-size: 13px;
   font-weight: 760;
 }
+.account-steam + .account-logout { margin-top: 8px; }
 .account-logout svg { width: 18px; height: 18px; }
 .account-logout:hover { background: white; }
 .account-logout:disabled { opacity: .65; cursor: wait; }

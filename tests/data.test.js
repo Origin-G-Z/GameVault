@@ -88,9 +88,12 @@ test('远程模式使用当前会话，按契约读写且允许空的 204 响应
   await api.setFavorite('g1', true)
   await api.setFavorite('g1', false)
   await api.recordVisit('g1')
+  await api.getSteamLibrary()
+  await api.syncSteamLibrary()
   assert.deepEqual(calls, [
     'GET /api/games', 'GET /api/games/g1/review', 'GET /api/me',
     'PUT /api/me/favorites/g1', 'DELETE /api/me/favorites/g1', 'POST /api/me/recent/g1',
+    'GET /api/me/steam', 'POST /api/me/steam/sync',
   ])
 })
 

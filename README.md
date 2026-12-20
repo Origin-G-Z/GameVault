@@ -1,13 +1,13 @@
 # 🎮 GameVault · 个人游戏档案与深度鉴赏库
 
-**v8.1.0** 使用 Vue 3、Vite、Express 与 MySQL 构建。在线站点从本机 MySQL 读取 31 款游戏、2077 小时游玩记录、31 篇评测与账号数据；未登录可以浏览公开内容，登录后首页才显示「游玩足迹」，收藏和最近浏览跟随账号保存。页头与首页都提供登录入口，注册需绑定唯一的邮箱与 SteamID。
+**v8.2.0** 使用 Vue 3、Vite、Express 与 MySQL 构建。在线站点从本机 MySQL 读取 31 款游戏、2077 小时游玩记录、31 篇评测与账号数据；未登录可以浏览公开内容，登录后首页才显示「游玩足迹」，收藏和最近浏览跟随账号保存。页头与首页都提供登录入口，注册需绑定唯一的邮箱与 SteamID，登录后还可通过 Steam Web API 同步并缓存公开的 Steam 游戏库。
 
 ## 🚀 快速开始
 
 **本地运行（在线版）**
 
 1. 启动本机 MySQL 8 服务，准备好空数据库与账号（建库授权 SQL 见 [接口与数据库说明](docs/api.md#本地启动)）。
-2. 复制 `.env.example` 为 `.env`，填写 `MYSQL_*` 连接信息；`.env` 已被 Git 忽略，不要提交数据库密码。
+2. 复制 `.env.example` 为 `.env`，填写 `MYSQL_*` 连接信息和站点级 `STEAM_API_KEY`；`.env` 已被 Git 忽略，不要提交数据库密码或 API Key。
 3. 安装依赖、建表并导入游戏数据，然后启动：
 
 ```sh
@@ -45,6 +45,7 @@ Vite 会把 `/api` 代理到 `API_PROXY_TARGET`（默认 `http://127.0.0.1:3000`
 - **认证与会话**　`POST /api/auth/register`、`POST /api/auth/login`、`POST /api/auth/logout` 由 `server/routes/auth.js` 实现。密码使用带随机盐的 `scrypt` 哈希；登录后只通过 `HttpOnly`、`SameSite=Lax` 的 `gv_session` Cookie 携带随机会话令牌，数据库保存令牌摘要与过期时间。`GET /api/me` 返回当前用户、收藏和最近浏览，访客得到 401。
 - **数据导入**　`npm run db:setup` 读取 `src/data/` 的 31 款游戏与 31 篇评测，幂等写入 MySQL。在线 `dist/` 不包含游戏目录和评测正文；`src/data/` 只作为 MySQL 种子与离线构建来源。改完目录或评测后重新运行 `npm run db:setup`。
 - **登录与个人数据**　未登录可浏览首页前两部分、游戏库、评测和数据看板；点收藏会打开登录窗口。登录后首页第三部分才从登录门控切换为「游玩足迹」，收藏与最近浏览存入 MySQL，退出登录后恢复访客状态。
+- **Steam 游戏库**　`server/steam.js` 用仅存于服务端 `.env` 的站点级 `STEAM_API_KEY` 调用 `IPlayerService/GetOwnedGames`。账户菜单的「Steam 游戏库」打开数据面板：首次打开自动同步，随后读取 MySQL 缓存；`user_steam_games` 保存游戏名、AppID、总时长与近两周时长，`user_steam_sync` 保存游戏数、总分钟数、绑定 SteamID 与同步时间。用户需把 Steam「游戏详情」设为公开。
 - **离线模式（可选）**　`npm run build:offline` 的产物沿用内置目录和浏览器 `localStorage`，不连接后端、不能登录，因而不显示「游玩足迹」。数据库凭据只放在被 Git 忽略的 `.env` 或部署环境中，绝不进入 `VITE_*` 变量或前端代码。
 
 ## 📂 源码结构
@@ -57,8 +58,8 @@ Vite 会把 `/api` 代理到 `API_PROXY_TARGET`（默认 `http://127.0.0.1:3000`
 | `src/store.js` | 游戏目录、登录用户与弹窗状态、收藏和最近浏览、评测缓存、跨标签同步与筛选链接 |
 | `src/services/` | 本地数据、HTTP 请求、数据校验、问答检索和大模型接口 |
 | `src/motion.js`、`src/composables/` | 动效偏好、播放状态和入场动画 |
-| `src/components/auth/`、`css/auth.css` | 页头账号入口、登录 / 注册弹窗、首页登录门控与共用表单 |
-| `server/` | Express 服务、会话认证、MySQL 连接、API 路由、建表 SQL 与种子导入脚本 |
+| `src/components/auth/`、`src/components/steam/`、`css/auth.css`、`css/steam.css` | 页头账号入口、登录 / 注册弹窗、首页登录门控与 Steam 游戏库面板 |
+| `server/` | Express 服务、会话认证、MySQL 连接、API 路由、Steam Web API 同步、建表 SQL 与种子导入脚本 |
 | `css/`、`public/image/`、`fonts/` | 共享样式、游戏封面、插画和字体 |
 | `vite.config.js`、`scripts/offline.js` | 多页面构建、开发代理及离线打包 |
 | `standalone/gamevault.js` | 随仓库分发的经典脚本，内含 Vue、四个页面和内置数据，由离线构建自动生成 |
@@ -147,7 +148,7 @@ Vite 会把 `/api` 代理到 `API_PROXY_TARGET`（默认 `http://127.0.0.1:3000`
 ### 7. 其他
 
 - **SEO 与分享**　`description` / `keywords` / `author` 与 OG、Twitter 分享卡片标签。详情页会根据当前游戏动态注入标题与封面
-- **页脚**　首页、游戏库、详情页和数据看板共用三栏 `<footer>`，窄屏纵向排列。包含品牌、六个游戏平台官网链接、站内快捷入口、技术栈、版本徽章（`v8.1.0 · Vue 3 · Vite`）与版权。首页页脚位于「游玩足迹」之后，可以返回顶部、打开游戏库或进入数据看板。
+- **页脚**　首页、游戏库、详情页和数据看板共用三栏 `<footer>`，窄屏纵向排列。包含品牌、六个游戏平台官网链接、站内快捷入口、技术栈、版本徽章（`v8.2.0 · Vue 3 · Vite`）与版权。首页页脚位于「游玩足迹」之后，可以返回顶部、打开游戏库或进入数据看板。
 
 ### 8. 数据看板
 
@@ -175,10 +176,19 @@ Vite 会把 `/api` 代理到 `API_PROXY_TARGET`（默认 `http://127.0.0.1:3000`
 - **接口与持久化**　账号、会话、收藏和最近浏览全部存储在 MySQL：`users`、`sessions`、`user_favorites`、`user_recent`。登录状态通过 `HttpOnly` Cookie 与数据库会话确定，前端不保存密码；个人写请求都带 `X-Requested-With: GameVault`。完整字段和错误码见 [接口与数据库说明](docs/api.md)。
 - **错误与校验**　表单在本地先检查用户名、邮箱格式、SteamID 格式、密码长度与两次密码一致；服务端错误（用户名已存在、邮箱或 SteamID 已绑定其他账号、用户名或密码错误、网络失败等）原样显示在表单内。注册时用户名和邮箱统一转小写，显示名称保留原大小写。
 
+### 11. Steam 游戏库同步
+
+- **入口与展示**　登录后打开页头账户菜单，点「Steam 游戏库」弹窗。面板显示绑定的 SteamID64、拥有的游戏数、Steam 总时长与最近同步时间；列表按总游玩时长降序，支持按名称或 AppID 搜索、每次再显示 50 款、异步加载游戏图标。每款游戏显示总时长与近两周时长。
+- **数据来源**　服务端用 `.env` 中的站点级 `STEAM_API_KEY` 调用 `IPlayerService/GetOwnedGames/v1`（`include_appinfo=1&include_played_free_games=1`），得到 `appid`、`name`、`playtime_forever`（分钟）、`playtime_2weeks` 等字段。所有用户共用站点的 Key，前端永远拿不到 Key。
+- **缓存与同步**　首次打开且没有缓存时自动请求并写入 MySQL；以后直接读缓存，点「重新同步 Steam」才会再次调 Steam。`user_steam_games` 存每个用户的游戏列表，`user_steam_sync` 存游戏数、总分钟数、SteamID 和同步时间；重新同步在一个事务里替换，不再使用的旧行会删除，其他用户的缓存与全局游戏目录不受影响。
+- **隐私与错误**　Steam「游戏详情」不是公开时，Steam 会返回空 `response`，网站显示「Steam 游戏详情未公开…」并保留上次成功同步的数据；网络超时（服务端 15 秒、重试一次）、Key 无效/无权限、请求频繁都会显示具体原因，不清空已有数据。手动绑定 SteamID 仅保证唯一，若需确认账号归属应另行接入 Steam OpenID。
+- **配置**　`.env.example` 新增 `STEAM_API_KEY`，可选 `STEAM_API_BASE`（代理）与 `STEAM_TIMEOUT_MS`。`npm run db:setup` 会自动创建 Steam 缓存表。接口细节和响应示例见 [接口与数据库说明](docs/api.md#steam-游戏库同步)。
+
 ## 📌 维护说明
 
 - 在线模式的收藏和最近浏览按用户保存在 MySQL；浏览器里的 `gv_favorites`、`gv_recent` 只在离线构建中沿用。视图、配色与动效偏好保存在 `gv_view`、`gv_theme` 和 `gv_motion`。首页选中的光盘与足迹站点用 `history.state` 记住。
 - 登录会话在 `HttpOnly`、`SameSite=Lax` 的 `gv_session` Cookie 中（默认 30 天，`SESSION_TTL_DAYS` 可调），数据库只存 SHA-256 摘要；退出会删除对应会话。生产 HTTPS 部署请设 `COOKIE_SECURE=true`。数据库凭据只放在被 Git 忽略的 `.env`。
+- Steam Web API Key 同样只放 `.env` 的 `STEAM_API_KEY`，不要放进 `VITE_*`、文档、提交记录或前端响应。Steam 游戏数据是外部缓存，可随时通过账号菜单重新同步；需要验证 SteamID 归属时再接入 Steam OpenID。
 - AI Key 默认只在当前标签页的 `sessionStorage` 中保存。勾选记住后写入 `localStorage`。共用电脑上请及时清除。多人部署时建议在后端代理模型调用并保管站点密钥。
 - 页面使用容器查询、Web Animations、原生对话框和 Canvas。浏览器不支持跨页过渡时仍可正常导航。插画说明见 [场景与导航插画](docs/artwork.md)，本地 Saira 字体许可见 [OFL.txt](fonts/OFL.txt)。
 - 版本由 `package.json` 的 `version` 统一提供给四个页面的页脚。发布时同步更新锁文件、README 和版本记录，运行 `npm run build:offline` 并一并提交生成的脚本。修改 `src/data/` 后记得重新运行 `npm run db:setup`。Git 提交标题以对应的 `v主版本.次版本.修订号` 开头。
@@ -187,6 +197,7 @@ Vite 会把 `/api` 代理到 `API_PROXY_TARGET`（默认 `http://127.0.0.1:3000`
 
 | 版本 | 主要内容 |
 | --- | --- |
+| v8.2.0 | 接入 Steam Web API：服务器用站点级 API Key 按用户绑定的 SteamID 拉取公开游戏库、总时长与近两周时长，缓存到 MySQL 的 `user_steam_games` / `user_steam_sync`；新增可搜索、分页的 Steam 游戏库弹窗与重新同步、隐私错误提示 |
 | v8.1.0 | 注册必须绑定唯一邮箱与 SteamID：新增校验/规范化（SteamID64、资料链接、STEAM_ / SteamID3），users 表添加 email、steam_id 唯一索引与旧库迁移，账户菜单显示绑定信息 |
 | v8.0.0 | 接入 Express + MySQL 后端：31 款游戏、评测、账号、会话、收藏与最近浏览全部入库；新增页头登录 / 注册入口与首页登录门控，未登录不显示「游玩足迹」，登录后显示；补充密码哈希、HttpOnly 会话、用户数据隔离与接口客户端 |
 | v7.0.1 | 恢复从磁盘直接打开根目录首页及三个二级页面的能力，修复脚本、图标、插画和封面的本地路径，新增入口回归测试。 |

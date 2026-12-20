@@ -1,11 +1,14 @@
 <script setup>
 import { defineAsyncComponent, nextTick, onBeforeUnmount, ref, shallowRef } from 'vue'
-import { authMode, closeAuth, games, initialize, motion, notice, page, terminal, watchProfile } from './store.js'
+import {
+  authMode, closeAuth, closeSteam, games, initialize, motion, notice, page, steamOpen, terminal, watchProfile,
+} from './store.js'
 import SiteHeader from './components/SiteHeader.vue'
 import SiteFooter from './components/SiteFooter.vue'
 import NavigationDial from './components/NavigationDial.vue'
 import PosterDeck from './components/PosterDeck.vue'
 import AuthDialog from './components/auth/AuthDialog.vue'
+import SteamLibraryDialog from './components/steam/SteamLibraryDialog.vue'
 
 const Assistant = defineAsyncComponent(() => import('./components/Assistant.vue'))
 const loaders = {
@@ -52,6 +55,7 @@ onBeforeUnmount(() => stop?.())
     <PosterDeck ref="deck" />
     <Assistant v-if="page !== 'stats' && games.length" />
     <AuthDialog v-if="authMode" :initial-mode="authMode" @close="closeAuth" />
+    <SteamLibraryDialog v-if="steamOpen" @close="closeSteam" />
   </template>
   <main v-else class="boot-screen" aria-live="polite">
     <strong>GameVault</strong>
