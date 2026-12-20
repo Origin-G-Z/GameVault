@@ -282,3 +282,9 @@ html:has(dialog.auth-dialog[open]) { overflow: hidden; }
   .brand { font-size: 17px; --mark-w: 25px; gap: 4px; }
   .header-account .account-button { width: 32px; }
 }
+
+.account-avatar img { width: 100%; height: 100%; object-fit: cover; object-position: 70% 22%; }
+.account-popover :is(.account-library, .account-security):hover { background: #ffffff19; color: var(--accent); }
+.account-popover a:focus-visible { outline-offset: -3px; }
+.auth-recovery h3 { margin: 8px 0 0; font-size: 24px; }
+.auth-submit:disabled { cursor: default; }

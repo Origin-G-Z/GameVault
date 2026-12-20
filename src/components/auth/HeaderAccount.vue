@@ -1,6 +1,7 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { notify, openAuth, openSteam, signOut, user } from '../../store.js'
+import { links, assetRoot, notify, openAuth, openSteam, signOut, user } from '../../store.js'
+import { portrait } from '../../services/player.js'
 import SiteIcon from '../SiteIcon.vue'
 
 const host = ref(null)
@@ -11,6 +12,7 @@ const busy = ref(false)
 const events = new AbortController()
 
 const displayName = computed(() => user.value?.displayName || user.value?.username || '')
+const avatar = computed(() => portrait(user.value?.avatar, assetRoot))
 const initial = computed(() => Array.from(displayName.value)[0]?.toUpperCase() || 'U')
 
 function close() {
@@ -34,7 +36,7 @@ async function navigate(event) {
   event.preventDefault()
   open.value = true
   await nextTick()
-  const items = Array.from(host.value.querySelectorAll('.account-popover button:enabled'))
+  const items = Array.from(host.value.querySelectorAll('.account-popover button:enabled, .account-popover a'))
   const from = items.indexOf(document.activeElement)
   const next = event.key === 'ArrowDown' ? from + 1 : (from < 0 ? items.length : from) - 1
   items[(next + items.length) % items.length]?.focus()
@@ -79,14 +81,14 @@ onBeforeUnmount(() => events.abort())
     <template v-else>
       <button type="button" ref="trigger" class="account-button account-signed" :aria-controls="open ? 'account-actions' : undefined"
               :aria-expanded="open" :aria-label="'账户：' + displayName" @click="toggle">
-        <span class="account-avatar" aria-hidden="true">{{ initial }}</span>
+        <span class="account-avatar" aria-hidden="true"><img v-if="avatar" :src="avatar" alt=""><template v-else>{{ initial }}</template></span>
         <span class="account-label account-name">{{ displayName }}</span>
         <SiteIcon name="chevron" class="account-chevron" />
       </button>
 
       <div v-if="open" class="account-popover" id="account-actions" role="group" aria-label="账户菜单">
         <div class="account-summary">
-          <span class="account-avatar" aria-hidden="true">{{ initial }}</span>
+          <span class="account-avatar" aria-hidden="true"><img v-if="avatar" :src="avatar" alt=""><template v-else>{{ initial }}</template></span>
           <div>
             <p class="account-popover-name">{{ displayName }}</p>
             <p class="account-popover-id">@{{ user.username }}</p>
@@ -106,7 +108,9 @@ onBeforeUnmount(() => events.abort())
             <dd>{{ revealed ? user.steamId : '•••• •••• ' + user.steamId.slice(-4) }}</dd>
           </template>
         </dl>
-        <button type="button" class="account-steam" @click="close(); trigger.focus(); openSteam()">
+        <a class="account-steam" :href="links.profile" @click="close"><SiteIcon name="user" />个人主页</a>
+        <a class="account-logout account-security" :href="links.profile + '#security'" @click="close"><SiteIcon name="shield" />账号安全</a>
+        <button v-if="user.steamVerified || user.steamId" type="button" class="account-logout account-library" @click="close(); trigger.focus(); openSteam()">
           <SiteIcon name="library" />
           <span>Steam 游戏库</span>
         </button>

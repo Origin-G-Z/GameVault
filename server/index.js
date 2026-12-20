@@ -1,6 +1,7 @@
 import { config } from './config.js'
 import { createApp } from './app.js'
 import { pool } from './db.js'
+import { ensureAccounts } from './db/accounts.js'
 
 try {
   await pool.query('SELECT 1')
@@ -10,6 +11,7 @@ try {
   process.exit(1)
 }
 
+await ensureAccounts(pool)
 const app = createApp()
 const server = app.listen(config.port, config.host, () => {
   console.log(`GameVault 已启动：http://${config.host}:${config.port}`)

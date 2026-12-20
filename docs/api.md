@@ -1,6 +1,6 @@
 # GameVault HTTP 接口与 MySQL 后端
 
-仓库内的 Express 5 服务位于 `server/`，使用 `mysql2` 连接本机 MySQL 8。在线站点由 [`server/app.js`](../server/app.js) 提供同源 `/api`，并托管 `npm run build` 生成的 `dist/`。31 款游戏、2077 小时记录、31 篇评测、示例评分和默认收藏都归入同一个「示例账户」，未登录访客在游戏库、数据看板与详情页默认读取它；首页第三部分未登录时显示示例数据说明、01–03 三项提示与登录 / 注册表单，不显示「示例账户」大标题 / DEMO 标签和示例游玩足迹。登录 / 注册用户全站改用自己绑定 SteamID 的 Steam 官方库存与游玩时长。所有登录用户都可评分，页面显示所有用户评分的平均分；登录用户还可进入「全部游戏」目录浏览 31 款示例游戏，并在任意示例游戏或自己库存独有游戏的详情页评论、回复和点赞。所有内容都保存在 MySQL 的 `gamevault` 数据库中；`src/data/` 仅作为导入种子与离线构建的数据源。
+仓库内的 Express 5 服务位于 `server/`，使用 `mysql2` 连接本机 MySQL 8。在线站点由 [`server/app.js`](../server/app.js) 提供同源 `/api`，并托管 `npm run build` 生成的 `dist/`。31 款游戏、2077 小时记录、31 篇评测、示例评分和默认收藏都归入同一个「示例账户」，未登录访客在游戏库、数据看板与详情页默认读取它；首页第三部分未登录时显示示例数据说明、01–03 三项提示与登录 / 注册表单，不显示「示例账户」大标题 / DEMO 标签和示例游玩足迹。完成 Steam 验证并同步后，登录用户使用自己的库存与时长。所有登录用户都可评分，页面显示所有用户评分的平均分；登录用户还可进入「全部游戏」目录浏览 31 款示例游戏，并在任意示例游戏或自己库存独有游戏的详情页评论、回复和点赞。所有内容都保存在 MySQL 的 `gamevault` 数据库中；`src/data/` 仅作为导入种子与离线构建的数据源。
 
 ## 本地启动
 
@@ -57,7 +57,9 @@ STEAM_API_KEY=……
 | `platforms`、`game_platforms` | 平台字典及游戏和平台的关联（含标签顺序） |
 | `genres`、`game_genres` | 类型字典及游戏和类型的关联（含标签顺序） |
 | `reviews` | 每款游戏的 `tagline`、`tags` 与结构化正文 `blocks`（JSON） |
-| `users` | 用户名、邮箱、SteamID64、显示名称和 `scrypt` 密码哈希；用户名、邮箱、SteamID 均为唯一索引；`is_demo=1` 是保留的示例账户（不能登录） |
+| `users` | 登录名、邮箱、显示名称、密码哈希和唯一 Steam 绑定。新账号未验证时使用随机占位值，API 不暴露该值 |
+| `account_profiles` | 个人签名、头像、场景、已确认邮箱与 Steam 身份，按用户隔离 |
+| `account_challenges` | 邮箱、密码重置和 Steam 授权的临时令牌摘要、归属、用途与过期时间 |
 | `sessions` | 会话令牌的 SHA-256 摘要、所属用户与过期时间 |
 | `user_favorites` | `(user_id, game_id)` 联合主键的收藏记录；`game_id` 可以是示例游戏 id，或该用户 Steam 库存独有的 `steam-<AppID>` |
 | `user_recent` | 每个用户最近浏览的游戏与时间，读取时按时间倒序取 5 条；同样支持 `steam-<AppID>` |
@@ -94,7 +96,21 @@ STEAM_API_KEY=……
 | PUT | `/me/ratings/:id` | 当前用户给游戏打 0–10 分（0.5 步进），新增或修改自己的一票；200 返回最新平均分与人数 |
 | DELETE | `/me/ratings/:id` | 清除当前用户对这款游戏的评分；200 返回最新平均分与人数 |
 | GET | `/me/steam` | 200，当前用户的 Steam 同步摘要与已缓存游戏列表（未同步时 `synced: false`） |
-| POST | `/me/steam/sync` | 200，用当前账号绑定的 SteamID 请求 Steam Web API，写入缓存并返回最新库 |
+| POST | `/me/steam/sync` | 仅限已验证 Steam 的账号，更新并返回库存缓存 |
+| PUT | `/me/profile` | 保存 `{ displayName, signature, scene, avatar }` 后返回新资料。名称最多 32 个字符，签名最多 96 个字符，头像接受空串、预设名或不超过 48,000 字符的 JPEG 数据地址 |
+| GET | `/me/activity?kind=comments&offset=0` | 返回评分数、评论数、活动会话数、邮件服务状态与当前用户的 8 条记录。使用 `kind=ratings` 切到评分 |
+| POST | `/me/steam/verify` | 返回 Steam 官方授权地址。必须在当前登录会话中发起 |
+| GET | `/auth/steam/return` | Steam 回调，验证会话、一次性 state、响应签名字段与身份，向 Steam 回验。303 返回个人主页 |
+| GET | `/me/steam/achievements/:id` | 按已验证用户和当前库存的数字 AppID 读取 Steam 成就 |
+| POST | `/me/email` | 请求验证当前邮箱，发送成功返回 204 |
+| POST | `/auth/forgot` | 提交 `{ email }`，已配置发信服务且格式有效时统一返回 204，仅对已验证的邮箱投递 |
+| POST | `/auth/confirm` | `{ purpose, token, password? }`。验证邮箱使用 `email` 并要求登录对应账号，重置使用 `reset` 并提供新密码。成功返回 204 |
+| PUT | `/me/password` | 提交 `{ currentPassword, password }`，改密成功返回 204。改密和重置会撤销全部会话及未使用的链接 |
+| DELETE | `/me/sessions` | 退出其他设备，返回 `{ removed }`，保留当前会话 |
+
+Steam 绑定使用 [Steam OpenID](https://partner.steamgames.com/doc/features/auth)。`SITE_URL` 必须与浏览器使用的站点源一致。服务端只向固定 Steam 端点提交 [OpenID 验证请求](https://openid.net/specs/openid-authentication-2_0.html#verification)。Steam 回调为授权协议指定的 GET，依赖一次性 state 和当前会话。
+
+邮件需要配置 [SMTP](https://nodemailer.com/smtp) 与 `MAIL_FROM`，详见 [环境变量示例](../.env.example)。未配置时发送邮件返回 503。邮件链接把令牌放在 URL 片段中，前端读取后清除，用户确认时才提交。[密码找回](https://cheatsheetseries.owasp.org/cheatsheets/Forgot_Password_Cheat_Sheet.html)和验证链接各自保留最新一枚，15 分钟失效。登录和注册共享每 IP 每 10 分钟 20 次的限额，邮件每 IP 每 15 分钟 6 次，同账号同用途发信间隔 60 秒。IP 限额基于单进程内存。
 
 所有写请求（`POST` / `PUT` / `DELETE`）都要带 `X-Requested-With: GameVault`。`/auth/login` 和 `/auth/register` 请求体为 JSON，响应会设置 `gv_session` HttpOnly Cookie；浏览器端的 `fetch` 需要 `credentials: 'include'`。客户端普通请求超时 12 秒，Steam 同步请求超时 45 秒（覆盖服务端 15 秒超时 + 一次重试）。
 
@@ -104,7 +120,7 @@ STEAM_API_KEY=……
 - 401：未登录时调用个人写接口或 `/me/steam*`，或用户名 / 密码不正确。
 - 403：写请求缺少 `X-Requested-With`，或尝试删除别人的评论。
 - 404：游戏、评测或评论不存在；收藏 / 浏览的 id 不在当前用户的库存中也会返回「找不到这款游戏」；评论目标不在当前用户可访问的游戏范围内也会返回 404。
-- 409：注册时用户名已被占用，或邮箱 / SteamID 已绑定其他账号（`{ "error": "这个邮箱已绑定其他账号" }` 等具体说明）。
+- 409 表示用户名、邮箱已占用或资料已变化。Steam 验证冲突会重定向至个人主页并提示。
 - 422：Steam 游戏详情未公开 / 无游戏可读取（`code: "STEAM_PRIVATE"`）。
 - 502 / 503：Steam API Key 被拒绝、Steam 网络失败或未配置 `STEAM_API_KEY`；具体原因见 `error`。
 
@@ -117,15 +133,14 @@ Content-Type: application/json
 {
   "username": "alice",
   "email": "alice@example.com",
-  "steamId": "76561198012345678",
   "password": "at-least-8-chars",
   "displayName": "爱丽丝"
 }
 ```
 
 - 用户名会转为小写，只允许 2–24 位字母、数字、下划线或中文；`displayName` 可省略，最多 32 个字符。
-- `email` 必填，统一转小写并校验格式；`steamId` 必填，统一转换为 SteamID64 后保存。支持 17 位 SteamID64、`https://steamcommunity.com/profiles/<SteamID64>` 个人资料链接以及 `STEAM_0:0:账号ID` / `[U:1:账号ID]` 写法。
-- 用户名、`email`、`steam_id` 在 MySQL 中各自有唯一索引，服务端也会在写入前检查冲突。一个邮箱或 SteamID 只能绑定一个账号；重复注册返回 409 并指出是哪一项已被占用。
+- `email` 必填，统一转小写并校验格式。注册接口不接受客户端指定 Steam 身份。
+- 用户名、邮箱及绑定后的 SteamID 分别唯一。新账号需前往个人主页单独验证 Steam 和邮箱。
 - 密码 8–128 位，使用带随机盐的 `scrypt` 哈希保存，数据库里没有明文密码。
 - 注册成功直接建立会话并返回个人资料，因此不需要再调用一次登录。
 
@@ -145,7 +160,13 @@ Content-Type: application/json
     "username": "alice",
     "displayName": "爱丽丝",
     "email": "alice@example.com",
-    "steamId": "76561198012345678"
+    "steamId": "76561198012345678",
+    "steamVerified": true,
+    "emailVerified": true,
+    "joinedAt": "2026-04-04T00:00:00.000Z",
+    "avatar": "",
+    "signature": "",
+    "scene": "frontier"
   },
   "demo": false,
   "favorites": ["cs2", "titanfall2"],
@@ -271,10 +292,10 @@ GET https://api.steampowered.com/IPlayerService/GetOwnedGames/v1/
 
 - `playtimeForeverMinutes` 来自 Steam 的 `playtime_forever`（分钟）；`playtimeTwoWeeksMinutes` 来自 `playtime_2weeks`，可能为 0 或缺失。游戏按总时长降序返回。
 - 只有 Steam 隐私设置里的「游戏详情」公开时才能读到列表；私密资料下 Steam 会返回空的 `{"response":{}}`，本站转为 422 并保留用户上一次成功同步的数据，不会清空缓存。
-- **自动同步流程**　登录 / 注册成功后前端刷新页面；`initialize()` 读取 `/api/me`，看到 `user` 存在且 `steam.synced === false` 时先调用 `POST /api/me/steam/sync`，再读取 `/api/games` 组装全站。已有缓存则直接用 MySQL 缓存，不再请求 Steam。同步失败时把具体错误写入 `libraryError`，用带页头账户菜单的「Steam 游戏库暂未同步」页替代内容，保留重试与退出登录入口。
+- **自动同步流程**　首次通过 Steam 验证后可从安全面板同步。个人主页不等待库存拉取，其他页面在已验证且未缓存时自动同步。
 - **手动同步**　账户菜单的「Steam 游戏库」弹窗读取 `GET /api/me/steam` 的缓存；未同步或 `gameCount=0` 时自动触发同步。点击「重新同步 Steam」成功后整页刷新，以新的 Steam 时长 / 库存更新全站。同步只读公开游戏列表，不改动账号、收藏或示例目录。
 - **超时与重试**　网络请求由服务端完成，单次超时 15 秒并重试一次；前端同步请求等待 45 秒。网络错误返回 `STEAM_NETWORK`，未配置 Key 返回 503，无效 Key 返回 `STEAM_KEY_REJECTED`，请求频繁返回 `STEAM_RATE_LIMITED`。Key 不进入任何响应或错误文本；相关实现见 `server/steam.js` 与 `server/library.js`。
-- 需要 Steam OpenID 才能验证 SteamID 确实属于登录用户；当前的手动绑定只做唯一性约束。不要把 API Key 放在 URL 中交给前端、不要提交 `.env`。生产环境可设置 `STEAM_API_BASE` 指向代理，`STEAM_TIMEOUT_MS` 调整超时。
+- 旧账号保留原库存缓存和历史绑定，重新验证时必须使用原 Steam 账号。不要把 Steam Web API Key 发到浏览器或提交 `.env`。
 
 ## 游戏目录
 

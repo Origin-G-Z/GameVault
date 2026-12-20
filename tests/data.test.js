@@ -66,14 +66,17 @@ test('后端记录校验、路径和个人记录去重', () => {
   assert.equal(normalizeUser({ id: 1, username: '   ' }), null)
   assert.deepEqual(normalizeUser({ id: 7, username: 'alice' }), {
     id: '7', username: 'alice', displayName: 'alice', email: '', steamId: '',
+    scene: 'frontier', avatar: '', signature: '', joinedAt: undefined, emailVerified: false, steamVerified: false,
   })
   assert.deepEqual(
     normalizeUser({
       id: 7, username: 'alice', displayName: ' 爱丽丝 ',
+      scene: 'relay', signature: '你好', emailVerified: true, steamVerified: false,
       email: 'alice@example.com', steamId: '76561198012345678',
     }),
     {
       id: '7', username: 'alice', displayName: '爱丽丝',
+      scene: 'relay', avatar: '', signature: '你好', joinedAt: undefined, emailVerified: true, steamVerified: false,
       email: 'alice@example.com', steamId: '76561198012345678',
     },
   )
@@ -165,7 +168,7 @@ test('账号接口发送 JSON，并保留服务端的错误说明', async () => 
   await api.login({ username: 'alice', password: 'password123' })
   await api.register({
     username: 'alice', password: 'password123', displayName: 'Alice',
-    email: 'alice@example.com', steamId: '76561198012345678',
+    email: 'alice@example.com',
   })
   await api.logout()
   assert.deepEqual(calls.map(call => `${call.method} ${call.url}`), [
@@ -176,7 +179,7 @@ test('账号接口发送 JSON，并保留服务端的错误说明', async () => 
   assert.deepEqual(JSON.parse(calls[0].body), { username: 'alice', password: 'password123' })
   assert.deepEqual(JSON.parse(calls[1].body), {
     username: 'alice', password: 'password123', displayName: 'Alice',
-    email: 'alice@example.com', steamId: '76561198012345678',
+    email: 'alice@example.com',
   })
   assert.equal(calls[2].body, undefined)
 

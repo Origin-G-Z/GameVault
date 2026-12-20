@@ -28,5 +28,9 @@ defineProps({ name: { type: String, required: true } })
     <template v-else-if="name === 'reply'"><path d="M10 5 3 12l7 7M4 12h10q7 0 7 7"/></template>
     <template v-else-if="name === 'delete'"><path d="M3 6h18M9 6V3h6v3m-10 0 1 15h12l1-15M10 10v7m4-7v7"/></template>
     <template v-else-if="name === 'send'"><path d="m3 10 18-7-7 18-3-8-8-3Zm8 3L21 3"/></template>
+    <template v-else-if="name === 'shield'"><path d="M12 2 3.5 5.5V12q0 6 8.5 10 8.5-4 8.5-10V5.5Z M8.5 12l2.4 2.4 5-5"/></template>
+    <template v-else-if="name === 'edit'"><path d="M4 16 17 3l4 4L8 20H4zm10-10 4 4M13 21h8"/></template>
+    <template v-else-if="name === 'medal'"><path d="M6 3h12v5q0 7-6 7t-6-7zM6 5H2q0 7 5 7m11-7h4q0 7-5 7m-5 3v5m-5 1h10"/></template>
+    <template v-else-if="name === 'upload'"><path d="M12 16V3L7 8m5-5 5 5M4 15v6h16v-6"/></template>
   </svg>
 </template>

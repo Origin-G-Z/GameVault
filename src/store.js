@@ -40,9 +40,10 @@ export const links = {
   },
   get library() { return pages + 'library.html' + (params.value ? '?' + params.value : '') },
   get catalog() { return pages + 'catalog.html' },
+  get profile() { return pages + 'profile.html' },
   get stats() { return pages + 'stats.html' + (params.value ? '?' + params.value : '') },
 }
-if (page !== 'home') links.update(new URLSearchParams(location.search))
+if (page !== 'home' && page !== 'profile') links.update(new URLSearchParams(location.search))
 
 // Web 构建始终连接后端；独立的离线构建仍保留内置数据，但账号与足迹只属于在线服务。
 const localBuild = import.meta.env.MODE === 'standalone'
@@ -100,7 +101,7 @@ export async function initialize() {
   let [list, profile] = await Promise.all([repository.listGames(), repository.readProfile()])
 
   // 注册用户首次进入时没有缓存：同步一次 Steam 库存，再按其 Steam 数据组装全站目录。
-  if (profile?.user && profile.steam && !profile.steam.synced) {
+  if (profile?.user?.steamVerified && !profile.steam?.synced && page !== 'profile') {
     try {
       await repository.syncSteamLibrary()
       list = await repository.listGames()
@@ -111,11 +112,11 @@ export async function initialize() {
     }
   }
   if (profile?.user && !libraryError.value && !list.length) {
-    libraryError.value = 'Steam 游戏库暂无数据，请打开账户菜单重新同步 Steam 游戏库'
+    libraryError.value = profile.user.steamVerified ? 'Steam 游戏库暂无数据，请打开账户菜单重新同步 Steam 游戏库' : '在个人主页完成 Steam 验证，即可同步自己的库存和游玩记录。'
   }
 
   let catalogList = []
-  if (profile?.user && !libraryError.value && repository.listCatalog) {
+  if (profile?.user && repository.listCatalog) {
     try {
       catalogList = await repository.listCatalog()
     } catch (error) {
@@ -248,9 +249,21 @@ export async function recordVisit(id) {
   }
 }
 
-function accountRepository() {
+export function accountRepository() {
   if (!repository?.login) throw new Error('离线版本不含账号服务，请使用连接 MySQL 后端的在线版本')
   return repository
+}
+
+export async function saveProfile(data) {
+  const updated = await accountRepository().updateProfile(data)
+  revision++
+  applyProfile(updated)
+  channel?.postMessage('changed')
+}
+
+export function signedOutEverywhere() {
+  channel?.postMessage('changed')
+  location.replace(links.profile)
 }
 
 function signedIn(profile, mode) {
@@ -266,7 +279,8 @@ function signedIn(profile, mode) {
       mode, account: user.value.id, path: location.pathname + location.search, target,
     }))
   } catch { /* 禁止存储时仍可通过章节锚点返回。 */ }
-  window.location.reload()
+  if (!target && !user.value.steamVerified && !profile.steam?.synced && page !== 'profile') location.assign(links.profile)
+  else window.location.reload()
   return user.value
 }
 

@@ -2,6 +2,7 @@
 import mysql from 'mysql2/promise'
 import { readFile, readdir } from 'node:fs/promises'
 import { config } from '../config.js'
+import { ensureAccounts } from './accounts.js'
 import catalog from '../../src/data/games.js'
 
 const connection = await mysql.createConnection({
@@ -11,7 +12,7 @@ const connection = await mysql.createConnection({
 })
 
 // v8.0.0 的 users 表没有邮箱和 SteamID。保留旧账号可登录，给历史记录填入唯一的占位值，
-// 再把两列收紧为 NOT NULL + UNIQUE；新注册必须填写真实的邮箱与 SteamID。
+// 再把两列收紧为 NOT NULL + UNIQUE。新账号在 Steam 授权前使用独立占位值。
 async function ensureIdentityColumns() {
   const [before] = await connection.query('SHOW COLUMNS FROM users')
   const columns = new Set(before.map(column => column.Field))
@@ -111,6 +112,7 @@ async function allowSteamGameHistory() {
 
 try {
   await connection.query(await readFile(new URL('./schema.sql', import.meta.url), 'utf8'))
+  await ensureAccounts(connection)
   await ensureIdentityColumns()
   await ensureDemoColumns()
   await allowSteamGameHistory()

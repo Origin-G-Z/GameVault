@@ -4,7 +4,8 @@ import {
   clearSessionCookie, createSession, destroySession, hashPassword, setSessionCookie, verifyPassword,
 } from '../auth.js'
 import { getProfile } from '../profile.js'
-import { normalizeEmail, normalizeSteamId } from '../../src/services/identity.js'
+import { normalizeEmail } from '../../src/services/identity.js'
+import { randomBytes } from 'node:crypto'
 
 const router = Router()
 const USERNAME_RE = /^[a-z0-9_\u4e00-\u9fff]{2,24}$/
@@ -28,7 +29,8 @@ router.post('/register', async (req, res) => {
   const { usernameRaw, username, password } = credentials(req.body)
   const suppliedDisplayName = req.body?.displayName == null ? '' : req.body.displayName
   const email = normalizeEmail(req.body?.email)
-  const steamId = normalizeSteamId(req.body?.steamId)
+  // 不允许客户端声明 Steam 身份。只有通过 Steam 回调才能占用真实 ID。
+  const steamId = 'pending-' + randomBytes(12).toString('hex')
 
   if (typeof suppliedDisplayName !== 'string') {
     return res.status(400).json({ error: '显示名称格式不正确' })
@@ -45,26 +47,20 @@ router.post('/register', async (req, res) => {
   if (!email) {
     return res.status(400).json({ error: '请输入有效的邮箱地址' })
   }
-  if (!steamId) {
-    return res.status(400).json({ error: '请输入有效的 SteamID（17 位 SteamID64、个人资料链接或 STEAM_ / [U:1:] 写法）' })
-  }
   const displayName = suppliedDisplayName.trim()
   if (displayName.length > 32) {
     return res.status(400).json({ error: '显示名称最多 32 个字符' })
   }
 
   const conflicts = await query(
-    'SELECT username, email, steam_id AS steamId FROM users WHERE username = ? OR email = ? OR steam_id = ?',
-    [username, email, steamId],
+    'SELECT username, email FROM users WHERE username = ? OR email = ?',
+    [username, email],
   )
   if (conflicts.length) {
     if (conflicts.some(user => String(user.username).toLowerCase() === username)) {
       return res.status(409).json({ error: '这个用户名已被注册，请换一个' })
     }
-    if (conflicts.some(user => String(user.email).toLowerCase() === email)) {
-      return res.status(409).json({ error: '这个邮箱已绑定其他账号' })
-    }
-    return res.status(409).json({ error: '这个 SteamID 已绑定其他账号' })
+    return res.status(409).json({ error: '这个邮箱已绑定其他账号' })
   }
 
   const passwordHash = await hashPassword(password)
@@ -82,7 +78,8 @@ router.post('/register', async (req, res) => {
   }
 
   if (req.sessionHash) await destroySession(req.sessionHash)
-  const session = await createSession(result.insertId)
+  const session = await createSession(result.insertId, passwordHash)
+  if (!session) return res.status(409).json({ error: '账号信息已变更，请重新登录' })
   setSessionCookie(res, session.token, session.maxAge)
   res.status(201).json(await getProfile(result.insertId))
 })
@@ -105,7 +102,8 @@ router.post('/login', async (req, res) => {
   if (!valid) return res.status(401).json({ error: '用户名或密码不正确' })
 
   if (req.sessionHash) await destroySession(req.sessionHash)
-  const session = await createSession(user.id)
+  const session = await createSession(user.id, user.password_hash)
+  if (!session) return res.status(401).json({ error: '账号信息已变更，请重新登录' })
   setSessionCookie(res, session.token, session.maxAge)
   res.json(await getProfile(user.id))
 })

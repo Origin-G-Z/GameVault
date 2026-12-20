@@ -34,7 +34,7 @@ import { page, links } from '../store.js'
             </svg>
             返回顶部
           </a>
-          <a v-if="page === 'home' || page === 'stats'" :href="links.library" data-page="library" class="footer-link">
+          <a v-if="page === 'home' || page === 'stats' || page === 'profile'" :href="links.library" data-page="library" class="footer-link">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
               <path d="M2 4h6v16H2zM11 4h3v16h-3zM16 5l3-1 3 15-3 1Z"/>
             </svg>
@@ -45,6 +45,12 @@ import { page, links } from '../store.js'
               <path d="M4 20V10M10 20V4M16 20v-7M22 20H2" />
             </svg>
             数据看板
+          </a>
+          <a v-if="page !== 'profile'" :href="links.profile" class="footer-link">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <circle cx="12" cy="7" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>
+            </svg>
+            个人主页
           </a>
         </nav>
 

@@ -2,7 +2,7 @@
 import { defineAsyncComponent, nextTick, onBeforeUnmount, ref, shallowRef } from 'vue'
 import {
   authMode, closeAuth, games, initialize, libraryError, motion, notice, openSteam, page, steamOpen,
-  terminal, watchProfile,
+  terminal, watchProfile, links, user,
 } from './store.js'
 import SiteHeader from './components/SiteHeader.vue'
 import SiteFooter from './components/SiteFooter.vue'
@@ -18,6 +18,7 @@ const loaders = {
   catalog: () => import('./views/CatalogView.vue'),
   stats: () => import('./views/StatsView.vue'),
   detail: () => import('./views/DetailView.vue'),
+  profile: () => import('./views/ProfileView.vue'),
 }
 const view = shallowRef(null)
 const failure = ref('')
@@ -55,24 +56,29 @@ onBeforeUnmount(() => stop?.())
 <template>
   <template v-if="view">
     <SiteHeader ref="header" @navigate="dial.open()" />
-    <main v-if="libraryError" class="steam-unavailable">
+    <main v-if="libraryError && !['profile', 'catalog', 'detail'].includes(page)" class="steam-unavailable"
+          :class="{ 'steam-connect': !user?.steamVerified }">
       <p class="eyebrow" lang="en">STEAM LIBRARY SYNC</p>
-      <h1>Steam 游戏库暂未同步</h1>
+      <h1>{{ user?.steamVerified ? 'Steam 游戏库暂未同步' : '连接 Steam 游戏库' }}</h1>
       <p class="steam-unavailable-reason">{{ libraryError }}</p>
-      <p class="steam-unavailable-tip">
+      <p v-if="user?.steamVerified" class="steam-unavailable-tip">
         请确认该账号的 Steam「游戏详情」隐私设置为公开，并检查本机到 Steam API 的网络连接。
         同步成功后，游戏库、游玩时长与总览都会使用你的 Steam 数据。
       </p>
-      <div class="steam-unavailable-actions">
+      <div v-if="user?.steamVerified" class="steam-unavailable-actions">
         <button type="button" @click="reloadPage">重试同步 ↗</button>
         <button type="button" class="secondary" @click="openSteam()">打开 Steam 游戏库</button>
+      </div>
+      <div v-else class="steam-unavailable-actions">
+        <a :href="links.profile + '#security'">前往验证 Steam ↗</a>
+        <a :href="links.catalog">浏览全部游戏 ↗</a>
       </div>
     </main>
     <component v-else :is="view" />
     <SiteFooter />
     <NavigationDial ref="dial" @search="header.search()" />
     <PosterDeck ref="deck" />
-    <Assistant v-if="page !== 'stats' && games.length && !libraryError" />
+    <Assistant v-if="!['stats', 'profile'].includes(page) && games.length && !libraryError" />
     <AuthDialog v-if="authMode" :initial-mode="authMode" @close="closeAuth" />
     <SteamLibraryDialog v-if="steamOpen" />
   </template>

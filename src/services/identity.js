@@ -39,7 +39,7 @@ export function normalizeSteamId(value) {
   return ''
 }
 
-// 表单只检查本地可判断的规则，邮箱、SteamID 和用户名是否已绑定由服务端判定。
+// 表单只检查本地可判断的规则，邮箱和用户名是否已绑定由服务端判定。
 export function validateAuthField(key, values, registering) {
   const name = values.username.trim()
   switch (key) {
@@ -53,10 +53,6 @@ export function validateAuthField(key, values, registering) {
       break
     case 'email':
       if (!normalizeEmail(values.email)) return values.email.trim() ? '请检查邮箱格式' : '请输入邮箱地址'
-      break
-    case 'steamId':
-      if (/steamcommunity\.com\/id\//i.test(values.steamId)) return '自定义链接无法识别，请改用 17 位 SteamID64'
-      if (!normalizeSteamId(values.steamId)) return values.steamId.trim() ? '请检查 SteamID 或数字资料链接' : '请填写 SteamID'
       break
     case 'password':
       if (!values.password) return '请输入密码'

@@ -11,7 +11,8 @@ const busy = ref(false)
 const mode = ref(props.initialMode)
 const register = computed(() => mode.value === 'register')
 const lead = computed(() => {
-  if (register.value) return '绑定 Steam，建立你的个人游戏档案。'
+  if (mode.value === 'forgot') return '通过已验证的邮箱重置密码。'
+  if (register.value) return '建立你的个人游戏档案。'
   if (authTarget.value?.section === 'comments') return '登录后回到评论区，继续参与讨论。'
   if (authTarget.value?.section === 'rating') return '登录后为库存中的游戏评分。'
   return '同步你的 Steam 游戏库、收藏和游玩足迹。'
@@ -45,7 +46,7 @@ onBeforeUnmount(() => {
           <div class="auth-brand" aria-hidden="true"><img :src="assetRoot + 'image/vault.svg'" alt="">GameVault</div>
           <div :key="mode" class="auth-caption">
             <div class="auth-signal" aria-hidden="true"><i></i><i></i><i></i></div>
-            <h2 id="auth-dialog-title">{{ register ? '创建账号' : '欢迎回来' }}</h2>
+            <h2 id="auth-dialog-title">{{ register ? '创建账号' : mode === 'forgot' ? '账号恢复' : '欢迎回来' }}</h2>
             <p id="auth-dialog-lead">{{ lead }}</p>
           </div>
         </div>

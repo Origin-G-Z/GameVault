@@ -3,7 +3,9 @@ import { getDemoUserId } from './library.js'
 
 export async function getProfile(userId) {
   const [[user], favorites, recent, syncRows] = await Promise.all([
-    query('SELECT id, username, email, steam_id AS steamId, display_name AS displayName FROM users WHERE id = ? LIMIT 1', [userId]),
+    query(`SELECT u.id, u.username, u.email, u.steam_id AS steamId, u.display_name AS displayName,
+                  u.created_at AS joinedAt, p.signature, p.avatar, p.scene, p.verified_email, p.verified_steam
+             FROM users u LEFT JOIN account_profiles p ON p.user_id = u.id WHERE u.id = ? LIMIT 1`, [userId]),
     query('SELECT game_id FROM user_favorites WHERE user_id = ? ORDER BY created_at, game_id', [userId]),
     query('SELECT game_id FROM user_recent WHERE user_id = ? ORDER BY viewed_at DESC, game_id LIMIT 5', [userId]),
     query('SELECT game_count, total_minutes, synced_at FROM user_steam_sync WHERE user_id = ? LIMIT 1', [userId]),
@@ -16,7 +18,13 @@ export async function getProfile(userId) {
       username: user.username,
       displayName: user.displayName,
       email: user.email,
-      steamId: user.steamId,
+      steamId: /^\d{17}$/.test(user.steamId) ? user.steamId : '',
+      steamVerified: user.verified_steam === user.steamId,
+      emailVerified: user.verified_email === user.email,
+      joinedAt: user.joinedAt,
+      signature: user.signature || '',
+      scene: user.scene || 'frontier',
+      avatar: user.avatar || '',
     },
     demo: false,
     favorites: favorites.map(row => row.game_id),

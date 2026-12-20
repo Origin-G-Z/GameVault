@@ -2,7 +2,7 @@ import { defineConfig, loadEnv } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import { resolve } from 'node:path'
 
-export const pages = ['index.html', 'pages/library.html', 'pages/catalog.html', 'pages/detail.html', 'pages/stats.html']
+export const pages = ['index.html', 'pages/library.html', 'pages/catalog.html', 'pages/detail.html', 'pages/stats.html', 'pages/profile.html']
 
 // 原始 HTML 可直接从磁盘打开。仅由 Vite 提供页面时才加载模块入口，
 // 避免 file:// 浏览器提前请求 ES 模块，或同时执行两套入口。

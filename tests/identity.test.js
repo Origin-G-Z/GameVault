@@ -28,10 +28,9 @@ test('SteamID 的各种写法统一为同一个 SteamID64', () => {
   assert.equal(normalizeSteamId('76561198012345678x'), '')
 })
 
-test('注册表单按字段检查用户名、邮箱、SteamID 和两次密码', () => {
+test('注册表单按字段检查用户名、邮箱和两次密码', () => {
   const values = {
     username: '远野_02', displayName: '', email: 'player@example.test',
-    steamId: 'https://steamcommunity.com/profiles/76561198012345678/',
     password: 'pass1234', confirmPassword: 'pass1234',
   }
   for (const key of Object.keys(values)) assert.equal(validateAuthField(key, values, true), '')
@@ -40,8 +39,6 @@ test('注册表单按字段检查用户名、邮箱、SteamID 和两次密码', 
     ['username', '__Demo__', /保留/],
     ['displayName', '名'.repeat(33), /32/],
     ['email', 'player@test', /邮箱格式/],
-    ['steamId', 'https://steamcommunity.com/id/player/', /自定义链接/],
-    ['steamId', '123', /SteamID/],
     ['password', '1234567', /至少 8/],
     ['confirmPassword', 'pass1235', /不一致/],
   ]) {

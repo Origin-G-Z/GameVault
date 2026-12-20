@@ -5,6 +5,7 @@ import { rootDir } from './config.js'
 import { pool } from './db.js'
 import { attachUser, csrfGuard } from './auth.js'
 import authRoutes from './routes/auth.js'
+import securityRoutes, { loginLimit } from './routes/security.js'
 import commentRoutes from './routes/comments.js'
 import gameRoutes from './routes/games.js'
 import meRoutes from './routes/me.js'
@@ -31,6 +32,8 @@ export function createApp() {
     await pool.query('SELECT 1')
     res.json({ ok: true, database: 'connected' })
   })
+  app.use(['/api/auth/login', '/api/auth/register'], loginLimit)
+  app.use('/api', securityRoutes)
   app.use('/api/auth', authRoutes)
   app.use('/api', commentRoutes)
   app.use('/api/games', gameRoutes)
@@ -70,7 +73,7 @@ export function createApp() {
     if (error?.type === 'entity.too.large') {
       return res.status(413).json({ error: '请求内容过大' })
     }
-    console.error(`[${req.method} ${req.originalUrl}]`, error)
+    console.error(`[${req.method} ${req.path}]`, error.code || error.name)
     if (res.headersSent) return
     res.status(500).json({ error: '服务器内部错误' })
   })

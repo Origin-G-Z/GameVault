@@ -1,7 +1,7 @@
 <script setup>
 import { computed, nextTick, reactive, ref, useId } from 'vue'
-import { signIn, signUp } from '../../store.js'
-import { normalizeEmail, normalizeSteamId, validateAuthField } from '../../services/identity.js'
+import { accountRepository, signIn, signUp } from '../../store.js'
+import { normalizeEmail, validateAuthField } from '../../services/identity.js'
 import SiteIcon from '../SiteIcon.vue'
 
 const emit = defineEmits(['busy'])
@@ -11,20 +11,21 @@ const prefix = useId()
 const register = computed(() => mode.value === 'register')
 const busy = ref(false)
 const caps = ref(false)
-const help = ref(false)
+const forgot = computed(() => mode.value === 'forgot')
+const sent = ref(false)
 const reveal = reactive({})
 const errorMessage = ref('')
 const errors = reactive({})
-const values = reactive({ username: '', displayName: '', email: '', steamId: '', password: '', confirmPassword: '' })
-const steam = computed(() => normalizeSteamId(values.steamId))
+const values = reactive({ username: '', displayName: '', email: '', password: '', confirmPassword: '' })
 const fields = computed(() => [
-  { key: 'username', label: '用户名', icon: 'user', auto: 'username', max: 24, placeholder: register.value ? '2–24 位中英文、数字或 _' : '输入用户名', half: register.value },
+  ...(forgot.value ? [] : [{ key: 'username', label: '用户名', icon: 'user', auto: 'username', max: 24, placeholder: register.value ? '2–24 位中英文、数字或 _' : '输入用户名', half: register.value }]),
   ...(register.value ? [
     { key: 'displayName', label: '显示名称', icon: 'id', auto: 'nickname', max: 32, placeholder: '默认使用用户名', half: true, optional: true },
-    { key: 'email', label: '邮箱', icon: 'mail', auto: 'email', max: 254, placeholder: 'you@example.com', type: 'email' },
-    { key: 'steamId', label: 'SteamID', icon: 'tag', auto: 'off', max: 256, placeholder: '17 位 SteamID64 或数字资料链接' },
   ] : []),
-  { key: 'password', label: '密码', icon: 'lock', auto: register.value ? 'new-password' : 'current-password', max: 128, placeholder: register.value ? '至少 8 位' : '输入密码', secret: true, half: register.value },
+  ...(register.value || forgot.value ? [
+    { key: 'email', label: '邮箱', icon: 'mail', auto: 'email', max: 254, placeholder: 'you@example.com', type: 'email' },
+  ] : []),
+  ...(forgot.value ? [] : [{ key: 'password', label: '密码', icon: 'lock', auto: register.value ? 'new-password' : 'current-password', max: 128, placeholder: register.value ? '至少 8 位' : '输入密码', secret: true, half: register.value }]),
   ...(register.value ? [
     { key: 'confirmPassword', label: '确认密码', icon: 'lock', auto: 'new-password', max: 128, placeholder: '再次输入密码', secret: true, half: true },
   ] : []),
@@ -34,7 +35,7 @@ function switchMode(next) {
   if (busy.value || next === mode.value) return
   mode.value = next
   errorMessage.value = ''
-  help.value = caps.value = false
+  sent.value = caps.value = false
   values.password = values.confirmPassword = ''
   reveal.password = reveal.confirmPassword = false
   for (const key in errors) delete errors[key]
@@ -76,8 +77,11 @@ async function submit() {
   let focus
   try {
     const credentials = { username: values.username.trim(), password: values.password }
-    if (register.value) {
-      await signUp({ ...credentials, displayName: values.displayName.trim(), email: normalizeEmail(values.email), steamId: steam.value })
+    if (forgot.value) {
+      await accountRepository().forgot(normalizeEmail(values.email))
+      sent.value = true
+    } else if (register.value) {
+      await signUp({ ...credentials, displayName: values.displayName.trim(), email: normalizeEmail(values.email) })
     } else await signIn(credentials)
     values.password = values.confirmPassword = ''
   } catch (error) {
@@ -101,7 +105,8 @@ async function submit() {
 <template>
   <form ref="form" class="auth-form" :class="{ 'is-register': register }" novalidate
         :aria-busy="busy" @submit.prevent="submit">
-    <div class="auth-tabs" role="group" aria-label="登录或注册">
+    <div v-if="forgot" class="auth-recovery"><button type="button" class="auth-help" :disabled="busy" @click="switchMode('login')">← 返回登录</button><h3>找回密码</h3></div>
+    <div v-else class="auth-tabs" role="group" aria-label="登录或注册">
       <button v-for="(label, name, i) in { login: '登录', register: '注册' }" :key="name" type="button" class="auth-tab"
               :class="{ active: mode === name }" :aria-pressed="mode === name" :disabled="busy" @click="switchMode(name)">
         <span aria-hidden="true">0{{ i + 1 }}</span>{{ label }}
@@ -111,8 +116,7 @@ async function submit() {
       <div v-for="field in fields" :key="field.key" class="auth-field" :class="{ half: field.half, invalid:errors[field.key] }">
         <div class="auth-label">
           <label :for="prefix + field.key">{{ field.label }} <small v-if="field.optional">可选</small></label>
-          <button v-if="field.key === 'steamId'" type="button" class="auth-help" :aria-expanded="help"
-                  :aria-controls="prefix + 'steam-help'" @click="help = !help">{{ help ? '收起说明' : '如何查看？' }}</button>
+          <button v-if="field.key === 'password' && !register" type="button" class="auth-help" :disabled="busy" @click="switchMode('forgot')">忘记密码？</button>
         </div>
         <div class="auth-input">
           <SiteIcon :name="field.icon" />
@@ -127,23 +131,21 @@ async function submit() {
                   :disabled="busy" @mousedown.prevent @click="reveal[field.key] = !reveal[field.key]">
             <SiteIcon :name="reveal[field.key] ? 'hidden' : 'eye'" />
           </button>
-          <SiteIcon v-else-if="register && (field.key === 'steamId' ? steam : field.key === 'email' && normalizeEmail(values.email)) && !errors[field.key]"
+          <SiteIcon v-else-if="register && field.key === 'email' && normalizeEmail(values.email) && !errors[field.key]"
                     class="auth-check" name="check" />
         </div>
         <span v-if="errors[field.key]" :id="prefix + field.key + '-error'" class="auth-error" role="alert">{{ errors[field.key] }}</span>
-        <p v-if="field.key === 'steamId'" v-show="help" :id="prefix + 'steam-help'" class="auth-help-text">
-          在 Steam 客户端打开「账户明细」，复制用户名下方的 17 位 Steam ID。也支持含 /profiles/数字 的个人资料链接、SteamID2 和 SteamID3。
-        </p>
       </div>
     </div>
     <p v-if="caps" class="auth-warning" role="status">大写锁定已开启</p>
     <p v-if="errorMessage" class="auth-warning auth-error" role="alert">{{ errorMessage }}</p>
-    <p v-if="register" class="auth-note">邮箱和 SteamID 各限绑定一个账号。注册后会自动登录并同步公开的 Steam 游戏库。</p>
-    <button class="auth-submit" type="submit" :disabled="busy">
-      <span>{{ busy ? (register ? '正在创建账号…' : '正在登录…') : register ? '注册并登录' : '登录' }}</span>
+    <p v-if="register" class="auth-note">注册后可在个人主页验证邮箱，并通过 Steam 官方页面绑定游戏库。</p>
+    <p v-if="forgot" class="auth-note" role="status">{{ sent ? '若该邮箱已经验证，我们会发送重置链接，15 分钟内有效。' : '请输入账号已验证的邮箱，接收重置密码链接。' }}</p>
+    <button class="auth-submit" type="submit" :disabled="busy || sent">
+      <span>{{ forgot ? (sent ? '已提交' : busy ? '提交中…' : '发送重置链接') : busy ? (register ? '正在创建账号…' : '正在登录…') : register ? '注册并登录' : '登录' }}</span>
       <i v-if="busy" class="auth-spinner" aria-hidden="true"></i>
       <SiteIcon v-else name="arrow" />
     </button>
-    <div v-if="!register" class="auth-register-tip">还没有账号？<button type="button" :disabled="busy" @click="switchMode('register')">立即注册 ↗</button></div>
+    <div v-if="!register && !forgot" class="auth-register-tip">还没有账号？<button type="button" :disabled="busy" @click="switchMode('register')">立即注册 ↗</button></div>
   </form>
 </template>

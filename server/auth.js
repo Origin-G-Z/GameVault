@@ -1,7 +1,7 @@
 import { createHash, randomBytes, scrypt as scryptCallback, timingSafeEqual } from 'node:crypto'
 import { promisify } from 'node:util'
 import { config } from './config.js'
-import { query } from './db.js'
+import { query, transaction } from './db.js'
 
 const scrypt = promisify(scryptCallback)
 const COOKIE_NAME = 'gv_session'
@@ -36,16 +36,21 @@ export function tokenHash(token) {
   return createHash('sha256').update(token).digest('hex')
 }
 
-export async function createSession(userId) {
+export async function createSession(userId, checkedHash) {
   const token = randomBytes(32).toString('base64url')
   const maxAge = config.sessionTtlDays * 24 * 60 * 60
   const expiresAt = Date.now() + maxAge * 1000
   await query('DELETE FROM sessions WHERE expires_at_ms <= ?', [Date.now()])
-  await query(
-    'INSERT INTO sessions (token_hash, user_id, expires_at_ms) VALUES (?, ?, ?)',
-    [tokenHash(token), userId, expiresAt],
-  )
-  return { token, maxAge }
+  // 验密与创建会话之间可能发生改密。与密码更新使用相同的账号行锁。
+  return transaction(async db => {
+    const [[account]] = await db.execute('SELECT password_hash FROM users WHERE id = ? FOR UPDATE', [userId])
+    if (!account || checkedHash !== account.password_hash) return null
+    await db.execute(
+      'INSERT INTO sessions (token_hash, user_id, expires_at_ms) VALUES (?, ?, ?)',
+      [tokenHash(token), userId, expiresAt],
+    )
+    return { token, maxAge }
+  })
 }
 
 export async function destroySession(sessionHash) {
@@ -91,8 +96,9 @@ export async function attachUser(req, _res, next) {
     if (token && /^[A-Za-z0-9_-]{32,128}$/.test(token)) {
       const hash = tokenHash(token)
       const rows = await query(
-        `SELECT s.expires_at_ms, u.id, u.username, u.email, u.steam_id, u.display_name
+        `SELECT s.expires_at_ms, u.id, u.username, u.email, u.steam_id, u.display_name, p.verified_steam
            FROM sessions s JOIN users u ON u.id = s.user_id
+           LEFT JOIN account_profiles p ON p.user_id = u.id
           WHERE s.token_hash = ? LIMIT 1`,
         [hash],
       )
@@ -105,6 +111,7 @@ export async function attachUser(req, _res, next) {
           displayName: row.display_name,
           email: row.email,
           steamId: row.steam_id,
+          steamVerified: row.verified_steam === row.steam_id,
         }
       } else if (row) {
         await query('DELETE FROM sessions WHERE token_hash = ?', [hash])

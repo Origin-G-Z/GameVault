@@ -55,6 +55,12 @@ export function normalizeUser(value) {
     id,
     username,
     displayName,
+    scene: value.scene || 'frontier',
+    avatar: value.avatar || '',
+    signature: value.signature || '',
+    joinedAt: value.joinedAt,
+    emailVerified: value.emailVerified === true,
+    steamVerified: value.steamVerified === true,
     email: typeof value.email === 'string' ? value.email : '',
     steamId: typeof value.steamId === 'string' ? value.steamId : '',
   }

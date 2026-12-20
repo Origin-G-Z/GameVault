@@ -2,6 +2,8 @@ import { Router } from 'express'
 import { query, transaction } from '../db.js'
 import { requireUser } from '../auth.js'
 import { fetchOwnedGames } from '../steam.js'
+import { config } from '../config.js'
+import { rateLimit } from 'express-rate-limit'
 
 const router = Router()
 router.use(requireUser)
@@ -39,7 +41,32 @@ router.get('/', async (req, res) => {
   res.json(await readLibrary(req.user))
 })
 
+router.get('/achievements/:id', rateLimit({ windowMs: 60000, limit: 30, message: { error: '请稍后再试' } }), async (req, res) => {
+  if (!req.user.steamVerified) return res.status(403).json({ error: '请先验证 Steam 账号' })
+  const appId = Number(req.params.id)
+  if (!Number.isSafeInteger(appId) || appId <= 0) return res.status(400).json({ error: '无效游戏' })
+  const [own] = await query('SELECT app_id FROM user_steam_games WHERE user_id = ? AND app_id = ?', [req.user.id, appId])
+  if (!own) return res.status(404).json({ error: '库存中没有这款游戏' })
+  if (!config.steamApiKey) return res.status(503).json({ error: '站点尚未配置 Steam API Key' })
+  const params = new URLSearchParams({ key: config.steamApiKey, steamid: req.user.steamId, appid: appId, l: 'schinese' })
+  try {
+    const response = await fetch(config.steamApiBase + '/ISteamUserStats/GetPlayerAchievements/v1/?' + params,
+      { signal: AbortSignal.timeout(config.steamTimeoutMs), redirect: 'error' })
+    const stats = (await response.json()).playerstats
+    if (!response.ok || !stats?.success || !Array.isArray(stats.achievements)) {
+      return res.status(422).json({ error: '此游戏暂无可读取的成就，请检查游戏详情是否公开。' })
+    }
+    res.json(stats.achievements.map(item => ({
+      name: item.name || item.apiname, description: item.description || '', unlocked: item.achieved === 1,
+      time: Number(item.unlocktime) || 0,
+    })))
+  } catch {
+    res.status(503).json({ error: '暂时无法读取 Steam 成就，请稍后再试' })
+  }
+})
+
 router.post('/sync', async (req, res) => {
+  if (!req.user.steamVerified) return res.status(403).json({ error: '请先在个人主页验证 Steam 账号' })
   const library = await fetchOwnedGames(req.user.steamId)
   await transaction(async connection => {
     await connection.execute('DELETE FROM user_steam_games WHERE user_id = ?', [req.user.id])

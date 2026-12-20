@@ -1,6 +1,6 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
-import { closeSteam, fetchSteamLibrary, notify, refreshSteamLibrary } from '../../store.js'
+import { closeSteam, fetchSteamLibrary, notify, refreshSteamLibrary, user, links } from '../../store.js'
 import SiteIcon from '../SiteIcon.vue'
 
 const dialog = ref(null)
@@ -60,7 +60,7 @@ async function loadInitial() {
   try {
     const data = await fetchSteamLibrary()
     library.value = data
-    if (!data.synced || !data.gameCount) await sync(true)
+    if ((!data.synced || !data.gameCount) && user.value?.steamVerified) await sync(true)
   } catch (error) {
     errorMessage.value = error?.message || '无法读取 Steam 游戏库'
   } finally {
@@ -137,7 +137,8 @@ onBeforeUnmount(() => {
                 <span>搜索</span>
                 <input v-model="search" type="search" placeholder="游戏名称或 AppID" autocomplete="off" aria-label="搜索 Steam 游戏">
               </label>
-              <button type="button" class="steam-sync" :disabled="syncing" @click="sync()">
+              <a v-if="!user?.steamVerified" :href="links.profile + '#security'" class="steam-sync" @click="dismiss">验证后同步 ↗</a>
+              <button v-else type="button" class="steam-sync" :disabled="syncing" @click="sync()">
                 {{ syncing ? '正在同步…' : '重新同步 Steam' }}
               </button>
             </div>
@@ -173,7 +174,8 @@ onBeforeUnmount(() => {
 
           <div v-else-if="!errorMessage" class="steam-empty">
             <p>还没有同步 Steam 游戏数据。</p>
-            <button type="button" class="steam-retry" :disabled="syncing" @click="sync()">
+            <a v-if="!user?.steamVerified" :href="links.profile + '#security'" class="steam-retry" @click="dismiss">验证后同步 ↗</a>
+            <button v-else type="button" class="steam-retry" :disabled="syncing" @click="sync()">
               {{ syncing ? '正在同步…' : '同步 Steam 游戏库' }}
             </button>
           </div>

@@ -52,6 +52,14 @@ export function createApi(baseURL, request = fetch) {
   }
 
   return {
+    updateProfile: data => send('/me/profile', 'PUT', data),
+    activity: (kind, offset) => send('/me/activity?kind=' + encodeURIComponent(kind) + '&offset=' + offset),
+    verifyEmail: () => send('/me/email', 'POST', undefined, 35000),
+    verifySteam: () => send('/me/steam/verify', 'POST'),
+    forgot: email => send('/auth/forgot', 'POST', { email }),
+    confirm: data => send('/auth/confirm', 'POST', data),
+    password: data => send('/me/password', 'PUT', data),
+    revoke: () => send('/me/sessions', 'DELETE'),
     listGames: () => send('/games'),
     listCatalog: () => send('/games?scope=all'),
     loadReview: id => send(`/games/${encodeURIComponent(id)}/review`),
@@ -73,6 +81,7 @@ export function createApi(baseURL, request = fetch) {
     setRating: (id, score) => send(`/me/ratings/${encodeURIComponent(id)}`, 'PUT', { score }),
     clearRating: id => send(`/me/ratings/${encodeURIComponent(id)}`, 'DELETE'),
     getSteamLibrary: () => send('/me/steam'),
+    achievements: appId => send('/me/steam/achievements/' + encodeURIComponent(appId), 'GET', undefined, 18000),
     // Steam 请求失败时服务端会超时重试一次，等待时间要覆盖两次上游请求。
     syncSteamLibrary: () => send('/me/steam/sync', 'POST', undefined, 45000),
     login: credentials => send('/auth/login', 'POST', credentials),

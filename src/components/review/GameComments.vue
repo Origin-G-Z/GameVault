@@ -78,6 +78,14 @@ async function load() {
     loading.value = false
   }
   const target = resumeAfterLogin.value
+  const anchor = location.hash.match(/^#comment-(\d+)$/)
+  if (anchor && !target) {
+    await nextTick()
+    const item = rowEl(Number(anchor[1]))
+    focusAt(item || document.getElementById('comments'))
+    if (item) motion.play(item, [{ backgroundColor: 'var(--soft)' }, { backgroundColor: 'var(--panel)' }], { duration: 1800 })
+    else notify('这条评论已不存在')
+  }
   if (target?.section !== 'comments' || !user.value) return
   resumeAfterLogin.value = null
   if (target.owner === user.value.id) Object.assign(drafts, target.drafts)

@@ -114,3 +114,14 @@ html:has(dialog.steam-dialog[open]) { overflow: hidden; }
   .steam-icon { width: 28px; height: 28px; }
   .steam-game-name strong { white-space: normal; }
 }
+
+.steam-unavailable.steam-connect {
+  width: 100%; padding-inline: var(--gutter); min-height: 72svh; align-content: center;
+  background: linear-gradient(100deg, #f8f9f7 16%, #f8f9f7da 41%, transparent 85%),
+              url('../public/image/relay.webp') 80% 45% / cover;
+}
+.steam-connect h1 { font-size: clamp(32px, 5vw, 78px); line-height: 1.16; }
+.steam-connect .steam-unavailable-reason { color: var(--ink); background: #ffffffbd; border-color: var(--accent); }
+.steam-connect .steam-unavailable-actions a { padding: 13px 20px; font-weight: 720; font-size: 15px; background: var(--panel); clip-path: var(--cut); }
+.steam-connect .steam-unavailable-actions a:first-child { background: var(--accent); }
+.steam-connect .steam-unavailable-actions a:hover { background: var(--ink); color: white; }

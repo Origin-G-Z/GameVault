@@ -15,10 +15,11 @@ const THEMES = [
   { id: 'ocean',   name: '海蓝',   accent: '#67ceff' }
 ]
 const home = page === 'home'
-const current = computed(() => home ? homeSection.value : page === 'stats' ? 2 : 1)
+const current = computed(() => home ? homeSection.value : page === 'stats' ? 2 : page === 'profile' ? 3 : 1)
 const entries = computed(() => home
   ? [['home', '首页', '#top'], ['featured', '精选评测', '#featured'], ['journey', '游玩足迹', '#journey']]
-  : [['home', '首页', '../index.html'], ['library', '游戏库', links.library], ['stats', '数据看板', links.stats]])
+  : [['home', '首页', '../index.html'], ['library', '游戏库', links.library], ['stats', '数据看板', links.stats],
+     ['user', '个人主页', links.profile]])
 
 const active = ref('')
 const theme = ref(THEMES[0])
