@@ -37,6 +37,7 @@ export const config = Object.freeze({
   smtpUser: process.env.SMTP_USER,
   smtpPassword: process.env.SMTP_PASSWORD,
   mailFrom: process.env.MAIL_FROM,
+  feedbackTo: process.env.FEEDBACK_TO || process.env.MAIL_FROM || '',
   steamApiKey: process.env.STEAM_API_KEY || '',
   steamApiBase: (process.env.STEAM_API_BASE || 'https://api.steampowered.com').replace(/\/+$/, ''),
   steamTimeoutMs: number(process.env.STEAM_TIMEOUT_MS, 15000),

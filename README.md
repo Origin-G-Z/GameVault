@@ -1,6 +1,6 @@
 # 🎮 GameVault · 个人游戏档案与深度鉴赏库
 
-**v9.0.6** 使用 Vue 3、Vite、Express 与 MySQL 构建。访客可浏览示例账户的 31 款游戏、2077 小时游玩记录、31 篇评测与公开评论。绑定并同步 Steam 后，游戏库、游玩足迹和数据看板使用个人 Steam 库存与时长。登录统一使用注册邮箱与密码；用户名仍用于注册、@用户名和账号展示。
+**v9.1.0** 使用 Vue 3、Vite、Express 与 MySQL 构建。访客可浏览示例账户的 31 款游戏、2077 小时游玩记录、31 篇评测与公开评论。绑定并同步 Steam 后，游戏库、游玩足迹和数据看板使用个人 Steam 库存与时长。登录统一使用注册邮箱与密码；用户名仍用于注册、@用户名和账号展示。页脚新增「意见反馈」弹窗，访客和登录用户都可提交分类反馈；反馈保存到 MySQL，并尝试邮件通知管理员。
 
 本版加入[个人主页](pages/profile.html)与账号安全面板。通过页头账户菜单或页脚进入，编辑头像、签名与主题封面，回看游戏成就、评分和评论。个人主页默认仅本人可见。访客和离线版展示示例档案。
 
@@ -24,7 +24,7 @@ npm start
 
 **站点配置**　将 `SITE_URL` 设为用户实际打开的站点源，包括协议和非默认端口。默认是 `http://127.0.0.1:3000`。Vite 开发环境应填写前端地址，例如 `http://localhost:5173`，并用相同域名打开网页，以便 Steam 回调携带登录会话。正式部署使用 HTTPS 并设置 `COOKIE_SECURE=true`。
 
-**邮件服务**　在服务器环境配置 `SMTP_HOST`、`SMTP_PORT`、`SMTP_USER`、`SMTP_PASSWORD` 和 `MAIL_FROM`。465 端口使用 TLS，其他端口要求 STARTTLS。缺少配置时禁用验证邮件和密码找回，仍可使用当前密码改密。请勿把发信凭据写进前端或 Git。
+**邮件服务**　在服务器环境配置 `SMTP_HOST`、`SMTP_PORT`、`SMTP_USER`、`SMTP_PASSWORD` 和 `MAIL_FROM`。465 端口使用 TLS，其他端口要求 STARTTLS。缺少配置时禁用验证邮件和密码找回，仍可使用当前密码改密。意见反馈通知复用同一 SMTP，收件邮箱用 `FEEDBACK_TO` 指定（留空默认使用 `MAIL_FROM`）；没有 SMTP 或收件邮箱时，反馈仍会保存到数据库，只跳过邮件通知。请勿把发信凭据写进前端或 Git。
 
 **开发与联调**　使用 Node.js 20.19+（20.x）或 22.12 及以上版本，依赖版本由 `package-lock.json` 锁定。需要热更新时在两个终端分别运行：
 
@@ -164,7 +164,8 @@ Vite 会把 `/api` 代理到 `API_PROXY_TARGET`（默认 `http://127.0.0.1:3000`
 ### 7. 其他
 
 - **SEO 与分享**　`description` / `keywords` / `author` 与 OG、Twitter 分享卡片标签。详情页会根据当前游戏动态注入标题与封面
-- **页脚**　首页、游戏库、全部游戏目录、详情页、个人主页和数据看板共用三栏 `<footer>`，窄屏纵向排列。包含品牌、六个游戏平台官网链接、站内快捷入口、技术栈、版本徽章（`v9.0.6 · Vue 3 · Vite`）与版权。首页页脚位于「游玩足迹」/ 登录区之后，可以返回顶部、打开游戏库或进入数据看板。
+- **页脚**　首页、游戏库、全部游戏目录、详情页、个人主页和数据看板共用三栏 `<footer>`，窄屏纵向排列。包含品牌、六个游戏平台官网链接、站内快捷入口、技术栈、版本徽章（`v9.1.0 · Vue 3 · Vite`）与版权。首页页脚位于「游玩足迹」/ 登录区之后，可以返回顶部、打开游戏库或进入数据看板。
+- **意见反馈**　页脚导航新增「意见反馈」链接，点击打开弹窗。访客和登录用户都可提交；登录用户自动带入账号邮箱。提交成功后显示反馈编号并保存在数据库，同时尝试邮件通知管理员。
 
 ### 8. 数据看板
 
@@ -225,11 +226,20 @@ Vite 会把 `/api` 代理到 `API_PROXY_TARGET`（默认 `http://127.0.0.1:3000`
 - **树状回复与点赞**　回复支持多层树状「楼中楼」，最多 8 层（根评论为第 0 层）；回复按时间从旧到新挂在所属评论下，并标出回复对象。评论和回复都能被登录用户点赞、再次点击取消点赞；点赞数公开显示，点赞接口是幂等的。自己的评论显示「我」标记和删除按钮。
 - **接口与数据**　`GET /api/games/:id/comments` 返回按 AppID 汇总的平铺评论（含 `parentId`、`author`、`likeCount`、`liked`、`createdAt`），`POST /api/games/:id/comments` 发表评论/回复（`{ content, parentId? }`，201）；`DELETE /api/comments/:id` 删除自己的评论及子树；`PUT/DELETE /api/comments/:id/like` 点赞/取消。完整字段和示例见 [接口与数据库说明](docs/api.md#玩家评论)。
 
+### 14. 意见反馈
+
+- **入口与权限**　页脚导航增加「意见反馈」按钮，点击打开意见反馈弹窗；访客和登录用户都可以提交。登录用户自动带入账号邮箱（可修改或留空），访客可选填联系邮箱；提交时自动附带当前页面地址。
+- **表单内容**　反馈类型三选一：功能建议 / 问题反馈 / 其他；反馈内容为必填纯文本，最多 1000 字（整理换行并去除首尾空白）；联系邮箱可选，填写时必须是有效邮箱。前端会即时校验并聚焦第一个错误字段。
+- **保存与编号**　提交保存到 MySQL 的 `feedback` 表；成功后弹窗显示「反馈编号 #000123」并给出关闭 / 再写一条按钮。反馈不公开展示，也没有后台页面，直接查看数据库即可；支持查询 `SELECT id, user_id, category, content, contact_email, page_url, mail_status, created_at FROM feedback ORDER BY id DESC;`。
+- **管理员邮件通知**　保存后如果配置了 SMTP 与收件邮箱，会尝试发送「GameVault 意见反馈 #编号 · 分类」通知邮件，`FEEDBACK_TO` 指定管理员收件箱（未设置时回退到 `MAIL_FROM`），并设置 `replyTo` 为反馈者留下的联系邮箱。邮件成功 / 失败 / 未配置的状态写入 `mail_status`（`sent` / `failed` / `skipped`）；失败不影响反馈保存，弹窗也会如实告知当前未配置邮件通知。
+- **接口**　`POST /api/feedback`，请求体 `{ category, content, contactEmail?, pageUrl? }`；成功 201 返回 `{ id, mailStatus }`。公开接口每 IP 每 15 分钟最多提交 8 条，超过返回 429「提交过于频繁，请稍后再试」。完整字段见 [接口与数据库说明](docs/api.md#意见反馈)。
+
 ## 📌 维护说明
 
 - 在线模式的收藏和最近浏览按用户保存在 MySQL；访客读写的是示例账户的只读视图（写操作会要求登录）。浏览器里的 `gv_favorites`、`gv_recent` 只在离线构建中沿用。视图、配色与动效偏好保存在 `gv_view`、`gv_theme` 和 `gv_motion`。首页选中的光盘与足迹站点用 `history.state` 记住。
 - 评分保存在 `user_ratings (user_id, app_id, score)`，以 `(user_id, app_id)` 为联合主键；`app_id` 是 Steam AppID，示例游戏的 `games.steam_appid` 与登录用户库存的 AppID 一致，所以两边的票能汇总到同一款游戏。`server/library.js` 的 `applyRatingStats()` 把聚合结果附到 `/api/games`；`server/routes/ratings.js` 负责校验 0–10 分、0.5 步进并 upsert / 删除。重跑 `db:setup` 只重置示例账户的 31 票，不会删除真实用户评分。
 - 评论保存在 `game_comments`（`app_id`、`user_id`、`parent_id`、`depth`、最长 500 字的 `content`、UTC `created_at`）与 `game_comment_likes`（`comment_id`、`user_id` 联合主键）；`parent_id` 自引用并级联，用户删除时评论和点赞一并级联。`server/comments.js` 负责内容整理、500 字校验、8 层深度限制、递归删除子树与幂等点赞；`server/routes/comments.js` 负责接口与归属校验。重跑 `db:setup` 不会清空用户评论。
+- 意见反馈保存在 `feedback`（`user_id` 可空、`category`、最长 1000 字的 `content`、`contact_email`、`page_url`、`mail_status`、UTC `created_at`）；`user_id` 在账号删除时置空，反馈保留。`server/feedback.js` 负责分类 / 内容 / 邮箱 / 页面地址校验，`server/routes/feedback.js` 负责限流、入库与邮件通知；`server/mail.js` 使用 `SMTP_*`、`MAIL_FROM`、`FEEDBACK_TO`。重跑 `db:setup` 不会清空反馈。
 - 示例账户由 `server/db/setup.js` 幂等维护：`games` / `reviews` 的 31 条内容都挂在 `users.is_demo = 1` 名下，`games.steam_appid` 唯一且用于匹配 Steam 库存，`games.two_weeks_minutes` 保存示例近两周分钟数；`user_favorites` / `user_recent` 已移除指向示例 `games` 的外键，以允许登录用户收藏 `steam-<AppID>` 这类 Steam 独有游戏。`user_steam_games.name` 来自 Steam，不写入示例目录。
 - 登录会话在 `HttpOnly`、`SameSite=Lax` 的 `gv_session` Cookie 中（默认 30 天，`SESSION_TTL_DAYS` 可调），数据库只存 SHA-256 摘要；退出会删除对应会话。生产 HTTPS 部署请设 `COOKIE_SECURE=true`。数据库凭据只放在被 Git 忽略的 `.env`。
 - Steam Web API Key 仅放在服务端 `STEAM_API_KEY` 中。Steam 登录验证、数据读取使用不同接口，详见 [HTTP 接口说明](docs/api.md)。
@@ -241,6 +251,7 @@ Vite 会把 `/api` 代理到 `API_PROXY_TARGET`（默认 `http://127.0.0.1:3000`
 
 | 版本 | 主要内容 |
 | --- | --- |
+| v9.1.0 | 新增页脚「意见反馈」：访客和登录用户都能在弹窗中提交「功能建议 / 问题反馈 / 其他」反馈，内容最多 1000 字，可选联系邮箱并自动附带当前页面地址；登录用户自动带入账号邮箱；新增 `feedback` 表与限流公开接口 `POST /api/feedback`；保存后尝试用 SMTP 向 `FEEDBACK_TO`（默认 `MAIL_FROM`）发通知并记录 `mail_status`，成功后显示反馈编号；同步更新测试与文档 |
 | v9.0.6 | 登录改为邮箱登录：登录表单用「邮箱 + 密码」替代「用户名 + 密码」，`POST /api/auth/login` 改为按规范化邮箱查找账号并只接受 `email`；用户名保留用于注册、@用户名与展示，不能再用于登录；同步更新校验、测试与文档 |
 | v9.0.5 | 海岸环线列车完全驶离后再返回，按屏幕可见范围调整折返点。 |
 | v9.0.4 | 校准海岸环线信号灯位置，加入玻璃反光和渐隐光晕，柔化列车经过灯杆时的遮挡边缘。 |

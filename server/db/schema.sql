@@ -176,3 +176,21 @@ CREATE TABLE IF NOT EXISTS game_comment_likes (
   CONSTRAINT fk_game_comment_likes_comment FOREIGN KEY (comment_id) REFERENCES game_comments (id) ON DELETE CASCADE,
   CONSTRAINT fk_game_comment_likes_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE IF NOT EXISTS feedback (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  user_id BIGINT UNSIGNED NULL,
+  category VARCHAR(16) NOT NULL,
+  content VARCHAR(1000) NOT NULL,
+  contact_email VARCHAR(254) NULL,
+  page_url VARCHAR(500) NOT NULL DEFAULT '',
+  mail_status VARCHAR(16) NOT NULL DEFAULT 'pending',
+  created_at DATETIME(3) NOT NULL DEFAULT (UTC_TIMESTAMP(3)),
+  PRIMARY KEY (id),
+  KEY idx_feedback_created (created_at, id),
+  KEY idx_feedback_user (user_id),
+  CONSTRAINT fk_feedback_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE SET NULL,
+  CONSTRAINT chk_feedback_category CHECK (category IN ('suggestion', 'bug', 'other')),
+  CONSTRAINT chk_feedback_content CHECK (CHAR_LENGTH(content) BETWEEN 1 AND 1000),
+  CONSTRAINT chk_feedback_mail_status CHECK (mail_status IN ('pending', 'sent', 'failed', 'skipped'))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;

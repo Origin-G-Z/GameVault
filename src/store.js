@@ -385,3 +385,10 @@ export async function likeGameComment(commentId, liked) {
   const repo = commentRepository()
   return liked ? repo.likeComment(commentId) : repo.unlikeComment(commentId)
 }
+
+export async function submitFeedback(payload) {
+  if (!onlineMode || !repository?.submitFeedback) {
+    throw new Error('意见反馈仅在线站点可用')
+  }
+  return repository.submitFeedback(payload)
+}

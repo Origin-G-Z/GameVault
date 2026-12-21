@@ -7,6 +7,7 @@ import { attachUser, csrfGuard } from './auth.js'
 import authRoutes from './routes/auth.js'
 import securityRoutes, { loginLimit } from './routes/security.js'
 import commentRoutes from './routes/comments.js'
+import feedbackRoutes from './routes/feedback.js'
 import gameRoutes from './routes/games.js'
 import meRoutes from './routes/me.js'
 import ratingRoutes from './routes/ratings.js'
@@ -36,6 +37,7 @@ export function createApp() {
   app.use('/api', securityRoutes)
   app.use('/api/auth', authRoutes)
   app.use('/api', commentRoutes)
+  app.use('/api/feedback', feedbackRoutes)
   app.use('/api/games', gameRoutes)
   app.use('/api/me/ratings', ratingRoutes)
   app.use('/api/me/steam', steamRoutes)

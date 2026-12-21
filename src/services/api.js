@@ -68,6 +68,7 @@ export function createApi(baseURL, request = fetch) {
     removeComment: commentId => send(`/comments/${encodeURIComponent(commentId)}`, 'DELETE'),
     likeComment: commentId => send(`/comments/${encodeURIComponent(commentId)}/like`, 'PUT'),
     unlikeComment: commentId => send(`/comments/${encodeURIComponent(commentId)}/like`, 'DELETE'),
+    submitFeedback: payload => send('/feedback', 'POST', payload, 30000),
     async readProfile() {
       try {
         return await send('/me')

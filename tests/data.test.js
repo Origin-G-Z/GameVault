@@ -250,3 +250,24 @@ test('全部游戏目录与评论接口使用约定路径、请求体和 CSRF �
   assert.equal(calls[3].body, undefined)
   assert.equal(calls[5].body, undefined)
 })
+
+test('意见反馈接口发送分类、内容、可选邮箱与当前页面', async () => {
+  const calls = []
+  const api = createApi('/api', async (url, options) => {
+    calls.push({ url, method: options.method, headers: options.headers, body: options.body })
+    return Response.json({ id: 7, mailStatus: 'skipped' })
+  })
+  const result = await api.submitFeedback({
+    category: 'suggestion', content: '希望增加夜间模式', contactEmail: 'alice@example.com',
+    pageUrl: 'http://127.0.0.1:3000/pages/library.html',
+  })
+  assert.deepEqual(result, { id: 7, mailStatus: 'skipped' })
+  assert.equal(calls[0].method, 'POST')
+  assert.equal(calls[0].url, '/api/feedback')
+  assert.equal(calls[0].headers['X-Requested-With'], 'GameVault')
+  assert.equal(calls[0].headers['Content-Type'], 'application/json')
+  assert.deepEqual(JSON.parse(calls[0].body), {
+    category: 'suggestion', content: '希望增加夜间模式', contactEmail: 'alice@example.com',
+    pageUrl: 'http://127.0.0.1:3000/pages/library.html',
+  })
+})

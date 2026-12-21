@@ -1,6 +1,6 @@
 # GameVault HTTP 接口与 MySQL 后端
 
-仓库内的 Express 5 服务位于 `server/`，使用 `mysql2` 连接本机 MySQL 8。在线站点由 [`server/app.js`](../server/app.js) 提供同源 `/api`，并托管 `npm run build` 生成的 `dist/`。31 款游戏、2077 小时记录、31 篇评测、示例评分和默认收藏都归入同一个「示例账户」，未登录访客在游戏库、数据看板与详情页默认读取它；首页第三部分未登录时显示示例数据说明、01–03 三项提示与登录 / 注册表单，不显示「示例账户」大标题 / DEMO 标签和示例游玩足迹。完成 Steam 验证并同步后，登录用户使用自己的库存与时长。所有登录用户都可评分，页面显示所有用户评分的平均分；登录用户还可进入「全部游戏」目录浏览 31 款示例游戏，并在任意示例游戏或自己库存独有游戏的详情页评论、回复和点赞。所有内容都保存在 MySQL 的 `gamevault` 数据库中；`src/data/` 仅作为导入种子与离线构建的数据源。
+仓库内的 Express 5 服务位于 `server/`，使用 `mysql2` 连接本机 MySQL 8。在线站点由 [`server/app.js`](../server/app.js) 提供同源 `/api`，并托管 `npm run build` 生成的 `dist/`。31 款游戏、2077 小时记录、31 篇评测、示例评分和默认收藏都归入同一个「示例账户」，未登录访客在游戏库、数据看板与详情页默认读取它；首页第三部分未登录时显示示例数据说明、01–03 三项提示与登录 / 注册表单，不显示「示例账户」大标题 / DEMO 标签和示例游玩足迹。完成 Steam 验证并同步后，登录用户使用自己的库存与时长。所有登录用户都可评分，页面显示所有用户评分的平均分；登录用户还可进入「全部游戏」目录浏览 31 款示例游戏，并在任意示例游戏或自己库存独有游戏的详情页评论、回复和点赞；页脚的「意见反馈」弹窗向所有访客和登录用户开放。所有内容都保存在 MySQL 的 `gamevault` 数据库中；`src/data/` 仅作为导入种子与离线构建的数据源。
 
 ## 本地启动
 
@@ -44,7 +44,7 @@ STEAM_API_KEY=……
 - 数据库实例：本机 `MySQL80` 服务，`127.0.0.1:3306`；数据库名 `gamevault`，应用连接账号 `gamevault_app`。
 - 表文件：由 MySQL 的 `datadir` 管理，本机已迁至 `E:\MySQLDate\gamevault\`（可在 SQL 中执行 `SELECT @@datadir;` 查看）。`my.ini` 的 `datadir` 已改为 `E:/MySQLDate`，服务的 `NT AUTHORITY\NETWORK SERVICE` 账号拥有该目录的完整权限。Windows 上这个目录默认只允许管理员/MySQL 服务读取，请通过 SQL 或 Workbench 访问，不要直接改 `.ibd` 文件。迁移时的旧数据目录备份为 `C:\ProgramData\MySQL\MySQL Server 8.0\Data.before-E-MySQLDate-20261220-132117\`，原 `my.ini` 备份为同目录下的 `my.ini.before-E-MySQLDate-20261220-132117.bak`；确认数据无误后可删除。
 - 连接密码：只在仓库根目录被 Git 忽略的 `.env` 中，未进入 Git、前端代码或 `dist/`。
-- 已入库数据：示例账户的 31 款游戏、31 篇评测、默认收藏、5 个平台、37 个类型，按用户隔离的会话、收藏和最近浏览，`user_ratings` 中的用户评分，以及 `game_comments` / `game_comment_likes` 中的玩家评论与点赞。用户账号和绑定邮箱 / SteamID 在完成注册后产生；登录后首次加载或手动重新同步时，Steam 库存按用户缓存在 `user_steam_games` 与 `user_steam_sync` 两张表，不会改动示例目录。
+- 已入库数据：示例账户的 31 款游戏、31 篇评测、默认收藏、5 个平台、37 个类型，按用户隔离的会话、收藏和最近浏览，`user_ratings` 中的用户评分，`game_comments` / `game_comment_likes` 中的玩家评论与点赞，以及 `feedback` 中的意见反馈。用户账号和绑定邮箱 / SteamID 在完成注册后产生；登录后首次加载或手动重新同步时，Steam 库存按用户缓存在 `user_steam_games` 与 `user_steam_sync` 两张表，不会改动示例目录。
 - 备份：用 `mysqldump -u gamevault_app -p --single-transaction gamevault > gamevault.sql`，或使用 MySQL Workbench 的导出功能。
 
 ## 数据表
@@ -66,10 +66,11 @@ STEAM_API_KEY=……
 | `user_ratings` | 每个登录用户对每款 Steam AppID 的一票：`user_id`、`app_id`、`score`（0–10 分，0.5 步进）、时间戳；`(user_id, app_id)` 联合主键 |
 | `game_comments` | 玩家评论：`app_id`（Steam AppID）、`user_id`、`parent_id`（自引用父评论）、`depth`（根为 0）、最长 500 字的 `content` 与 UTC `created_at`；`parent_id` 与 `user_id` 均 `ON DELETE CASCADE` |
 | `game_comment_likes` | 评论 / 回复点赞：`(comment_id, user_id)` 联合主键；评论或用户删除时级联清理 |
+| `feedback` | 意见反馈：`user_id`（可空，账号删除时置空）、`category`（`suggestion` / `bug` / `other`）、最长 1000 字的 `content`、可空 `contact_email`、`page_url`（≤500 字）、`mail_status`（`pending` / `sent` / `failed` / `skipped`）与 UTC `created_at` |
 | `user_steam_games` | 每个用户最近一次成功同步的 Steam 游戏：`app_id`、名称、总时长分钟、近两周分钟、图标 URL |
 | `user_steam_sync` | 每个用户的 Steam 同步摘要：绑定的 SteamID、游戏数、总分钟数与最近同步时间 |
 
-`npm run db:setup` 会执行建表语句并按 `games.id` 幂等更新示例目录、关联表与评测，不会清空用户、收藏、最近浏览、评分和评论。迁移包括：为旧版 `users` 补上 `email` / `steam_id` 及唯一索引，新增 `users.is_demo`、`games.steam_appid`、`games.owner_user_id`、`games.two_weeks_minutes`、`user_ratings`、`game_comments`、`game_comment_likes`；确保唯一示例账户存在，并把 31 条 `games` 归到它名下；将种子中的 `isFavorite` 同步为示例账户的 `user_favorites`；把种子里的 31 个评分写为示例账户在 `user_ratings` 的 31 票（重跑只重置示例账户自己的票，不删除真实用户评分）；移除 `user_favorites` / `user_recent` 指向示例 `games` 的外键以允许记录 `steam-<AppID>`。`users`、`user_ratings`、`game_comments`、`game_comment_likes` 与 Steam 缓存表保留 `ON DELETE CASCADE`。
+`npm run db:setup` 会执行建表语句并按 `games.id` 幂等更新示例目录、关联表与评测，不会清空用户、收藏、最近浏览、评分、评论和反馈。迁移包括：为旧版 `users` 补上 `email` / `steam_id` 及唯一索引，新增 `users.is_demo`、`games.steam_appid`、`games.owner_user_id`、`games.two_weeks_minutes`、`user_ratings`、`game_comments`、`game_comment_likes`、`feedback`；确保唯一示例账户存在，并把 31 条 `games` 归到它名下；将种子中的 `isFavorite` 同步为示例账户的 `user_favorites`；把种子里的 31 个评分写为示例账户在 `user_ratings` 的 31 票（重跑只重置示例账户自己的票，不删除真实用户评分）；移除 `user_favorites` / `user_recent` 指向示例 `games` 的外键以允许记录 `steam-<AppID>`。`users`、`user_ratings`、`game_comments`、`game_comment_likes` 与 Steam 缓存表保留 `ON DELETE CASCADE`；`feedback.user_id` 使用 `ON DELETE SET NULL`。
 
 ## 路由
 
@@ -86,6 +87,7 @@ STEAM_API_KEY=……
 | DELETE | `/comments/:id` | 删除自己的评论并连带删除其下所有回复与点赞；200 返回 `{ deletedIds }`；不是作者时 403 |
 | PUT | `/comments/:id/like` | 当前登录用户给评论 / 回复点赞，幂等；200 返回 `{ commentId, liked: true, likeCount }` |
 | DELETE | `/comments/:id/like` | 取消当前用户的点赞；200 返回 `{ commentId, liked: false, likeCount }` |
+| POST | `/feedback` | 访客或登录用户提交意见反馈（`{ category, content, contactEmail?, pageUrl? }`）；201 返回 `{ id, mailStatus }` |
 | POST | `/auth/register` | 201，创建账号并登录，返回当前用户资料 |
 | POST | `/auth/login` | 200，用注册邮箱 + 密码登录并返回当前用户资料；不接受用户名登录 |
 | POST | `/auth/logout` | 204，删除当前会话并清除 Cookie（未登录也可调用） |
@@ -110,7 +112,7 @@ STEAM_API_KEY=……
 
 Steam 绑定使用 [Steam OpenID](https://partner.steamgames.com/doc/features/auth)。`SITE_URL` 必须与浏览器使用的站点源一致。服务端只向固定 Steam 端点提交 [OpenID 验证请求](https://openid.net/specs/openid-authentication-2_0.html#verification)。Steam 回调为授权协议指定的 GET，依赖一次性 state 和当前会话。
 
-邮件需要配置 [SMTP](https://nodemailer.com/smtp) 与 `MAIL_FROM`，详见 [环境变量示例](../.env.example)。未配置时发送邮件返回 503。邮件链接把令牌放在 URL 片段中，前端读取后清除，用户确认时才提交。[密码找回](https://cheatsheetseries.owasp.org/cheatsheets/Forgot_Password_Cheat_Sheet.html)和验证链接各自保留最新一枚，15 分钟失效。登录和注册共享每 IP 每 10 分钟 20 次的限额，邮件每 IP 每 15 分钟 6 次，同账号同用途发信间隔 60 秒。IP 限额基于单进程内存。
+邮件需要配置 [SMTP](https://nodemailer.com/smtp) 与 `MAIL_FROM`，详见 [环境变量示例](../.env.example)。未配置时发送邮件返回 503。邮件链接把令牌放在 URL 片段中，前端读取后清除，用户确认时才提交。[密码找回](https://cheatsheetseries.owasp.org/cheatsheets/Forgot_Password_Cheat_Sheet.html)和验证链接各自保留最新一枚，15 分钟失效。登录和注册共享每 IP 每 10 分钟 20 次的限额，邮件每 IP 每 15 分钟 6 次，同账号同用途发信间隔 60 秒。IP 限额基于单进程内存。意见反馈通知使用同一 SMTP，收件邮箱为 `FEEDBACK_TO`（未设置时回退到 `MAIL_FROM`）；未配置时反馈仍会保存，`mail_status` 记为 `skipped`。
 
 所有写请求（`POST` / `PUT` / `DELETE`）都要带 `X-Requested-With: GameVault`。`/auth/login` 和 `/auth/register` 请求体为 JSON，响应会设置 `gv_session` HttpOnly Cookie；浏览器端的 `fetch` 需要 `credentials: 'include'`。客户端普通请求超时 12 秒，Steam 同步请求超时 45 秒（覆盖服务端 15 秒超时 + 一次重试）。
 
@@ -120,6 +122,7 @@ Steam 绑定使用 [Steam OpenID](https://partner.steamgames.com/doc/features/au
 - 401：未登录时调用个人写接口或 `/me/steam*`，或邮箱 / 密码不正确。
 - 403：写请求缺少 `X-Requested-With`，或尝试删除别人的评论。
 - 404：游戏、评测或评论不存在；收藏 / 浏览的 id 不在当前用户的库存中也会返回「找不到这款游戏」；评论目标不在当前用户可访问的游戏范围内也会返回 404。
+- 429：登录 / 注册 / 邮件 / 意见反馈超过每 IP 限额，返回「操作过于频繁，请稍后再试」或「提交过于频繁，请稍后再试」。
 - 409 表示用户名、邮箱已占用或资料已变化。Steam 验证冲突会重定向至个人主页并提示。
 - 422：Steam 游戏详情未公开 / 无游戏可读取（`code: "STEAM_PRIVATE"`）。
 - 502 / 503：Steam API Key 被拒绝、Steam 网络失败或未配置 `STEAM_API_KEY`；具体原因见 `error`。
@@ -445,6 +448,48 @@ X-Requested-With: GameVault
 - `DELETE /api/comments/14/like` → 200 `{ "commentId": 14, "liked": false, "likeCount": 0 }`
 - `DELETE /api/comments/12` → 200 `{ "deletedIds": [12, 13, …] }`（仅作者；删除后前端重新加载评论；被删子树可能包含多层回复）
 
+## 意见反馈
+
+页脚导航的「意见反馈」按钮打开弹窗表单，访客和登录用户都可提交。登录用户提交时请求会自动带上会话 Cookie，服务端记录 `user_id`；前端同时把账号邮箱带入联系邮箱输入框（用户可修改或留空）。访客可自愿填写联系邮箱。提交时前端自动把当前页面 `location.href` 作为 `pageUrl` 发送。
+
+| 字段 | 规则 |
+| --- | --- |
+| `category` | 必填，只接受 `suggestion`（功能建议）、`bug`（问题反馈）、`other`（其他） |
+| `content` | 必填纯文本，统一换行并去除首尾空白，最多 1000 个 Unicode 字符 |
+| `contactEmail` | 可选；填写时必须是有效邮箱，统一转为小写；不填存 `NULL` |
+| `pageUrl` | 可选；只保存长度不超过 500 的 `http(s)` 页面地址，否则保存空串 |
+
+```http
+POST /api/feedback
+Content-Type: application/json
+X-Requested-With: GameVault
+
+{
+  "category": "bug",
+  "content": "登录后打开个人主页时，勋章提示有时不更新。",
+  "contactEmail": "player@example.com",
+  "pageUrl": "http://127.0.0.1:3000/pages/profile.html"
+}
+```
+
+返回 201：
+
+```json
+{ "id": 7, "mailStatus": "skipped" }
+```
+
+- 反馈写入 `feedback` 表：`id`、可空 `user_id`（登录用户）、`category`、`content`、`contact_email`、`page_url`、`mail_status` 与 UTC `created_at`。`mailStatus` 可能是 `sent`（已发邮件）、`failed`（发送失败，但反馈已保存）、`skipped`（未配置 SMTP 或收件邮箱，反馈已保存）。
+- 保存成功后，若设置了 `SMTP_*`、`MAIL_FROM` 且 `FEEDBACK_TO`（或默认 `MAIL_FROM`）有收件地址，服务端会发送主题为「GameVault 意见反馈 #编号 · 分类」的通知邮件，邮件包含编号、类型、时间、提交者账号、联系邮箱、页面地址与正文，并把 `replyTo` 设为反馈者留下的联系邮箱。通知失败只记录 `failed`，不影响已保存的反馈，也不会让提交失败。
+- 该接口公开、无需登录，按 IP 限制每 15 分钟最多 8 条；超过返回 429「提交过于频繁，请稍后再试」。写请求仍需 `X-Requested-With: GameVault`。
+- 反馈不提供公开列表，也没有后台管理页面。管理员直接查库：
+
+```sql
+SELECT id, user_id, category, content, contact_email, page_url, mail_status, created_at
+  FROM feedback ORDER BY id DESC;
+```
+
+- 前端 `FeedbackDialog.vue` 在提交成功后会显示六位补零的反馈编号（如 `#000007`）与邮件通知状态；可关闭或「再写一条」。在未配置 SMTP 的当前环境，`mailStatus` 为 `skipped`，弹窗会提示「管理员邮件通知暂未配置」。
+
 ## 评测正文
 
 ```json
@@ -479,7 +524,7 @@ X-Requested-With: GameVault
 
 - 会话令牌是随机的 32 字节 base64url 字符串，只放在名为 `gv_session` 的 `HttpOnly`、`SameSite=Lax` Cookie 中；数据库只保存其 SHA-256 摘要与过期时间（`SESSION_TTL_DAYS`，默认 30 天）。生产 HTTPS 部署请设置 `COOKIE_SECURE=true`。
 - 写接口要求自定义请求头 `X-Requested-With: GameVault`，跨站表单无法设置它；这能与 `SameSite` Cookie 一起缓解 CSRF。个人记录路径不接受用户 ID，归属完全由当前会话决定；所有 SQL 使用参数绑定。
-- 前端 [`src/services/api.js`](../src/services/api.js) 提供 `listGames`、`listCatalog`、`loadReview`、`readComments`、`addComment`、`removeComment`、`likeComment`、`unlikeComment`、`readProfile`、`setFavorite`、`recordVisit`、`setRating`、`clearRating`、`getSteamLibrary`、`syncSteamLibrary`，以及 `login`、`register`、`logout`。`GET /me` 对访客正常返回 `user: null` 的示例档案；`readProfile` 仍兼容 401 并转为 `null`。`initialize()` 会在登录账号 `steam.synced === false` 时自动调用同步，同步失败则展示 `libraryError` 页；登录账号还会读取 `GET /games?scope=all` 填充 `catalogGames`，供全部游戏目录与未拥有游戏详情使用；登录 / 注册 / 退出成功后整页刷新，以切换全站数据源。
+- 前端 [`src/services/api.js`](../src/services/api.js) 提供 `listGames`、`listCatalog`、`loadReview`、`readComments`、`addComment`、`removeComment`、`likeComment`、`unlikeComment`、`submitFeedback`、`readProfile`、`setFavorite`、`recordVisit`、`setRating`、`clearRating`、`getSteamLibrary`、`syncSteamLibrary`，以及 `login`、`register`、`logout`。`GET /me` 对访客正常返回 `user: null` 的示例档案；`readProfile` 仍兼容 401 并转为 `null`。`initialize()` 会在登录账号 `steam.synced === false` 时自动调用同步，同步失败则展示 `libraryError` 页；登录账号还会读取 `GET /games?scope=all` 填充 `catalogGames`，供全部游戏目录与未拥有游戏详情使用；登录 / 注册 / 退出成功后整页刷新，以切换全站数据源。
 - 在线 Web 构建的数据源固定为 `/api`（可用 `VITE_API_BASE_URL` 改前缀）；`npm run build:offline` 的内置数据构建才使用本地数据。正常构建的产物不包含内置游戏目录和评测，只从 MySQL 读取。
 - 用户访问详情页时调用 `POST /me/recent/:id`，写入 `user_recent`；`GET /me` 返回该用户最近 5 条（访客得到示例账户的最近记录，但不会写入）。收藏是乐观更新、按游戏 ID 排队写入；失败会回滚已确认的状态并提示原因。同源标签页通过 `BroadcastChannel` 刷新个人记录；检测到登录身份变化时会刷新页面以切换游戏库。登录或退出后也会刷新。
 - 登录失败信息来自服务端 `{ error }`，`api.js` 会保留该说明（如“邮箱或密码不正确”）而不是只显示通用状态码。
