@@ -1,10 +1,10 @@
 <script setup>
 import { ref } from 'vue'
 import { version } from '../../package.json'
-import { page, links, onlineMode } from '../store.js'
+import { page, links, onlineMode, user } from '../store.js'
 import FeedbackDialog from './FeedbackDialog.vue'
 
-const feedbackOpen = ref(false)
+const feedback = ref(null)
 </script>
 
 <template>
@@ -57,11 +57,12 @@ const feedbackOpen = ref(false)
             个人主页
           </a>
           <button v-if="onlineMode" type="button" class="footer-link footer-feedback-link" aria-haspopup="dialog"
-                  @click="feedbackOpen = true">
+                  @click="feedback.open()">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M3 4h18v13H10l-6 4v-4H3zM7 9h10M7 13h6"/>
             </svg>
             意见反馈
+            <span v-if="feedback?.status" class="footer-feedback-status">{{ feedback.status }}</span>
           </button>
         </nav>
 
@@ -81,5 +82,5 @@ const feedbackOpen = ref(false)
       </div>
     </div>
   </footer>
-  <FeedbackDialog v-if="feedbackOpen" @close="feedbackOpen = false" />
+  <FeedbackDialog v-if="onlineMode" :key="user?.id" ref="feedback" />
 </template>
