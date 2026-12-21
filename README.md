@@ -1,6 +1,6 @@
 # 🎮 GameVault · 个人游戏档案与深度鉴赏库
 
-**v9.3.1** 使用 Vue 3、Vite、Express 与 MySQL 构建。「游戏库」分为个人 Steam 库存和公开的 Steam 商店目录。访客可浏览商店目录，也可浏览示例账户的 31 款游戏、2077 小时游玩记录、31 篇评测与公开评论。绑定并同步 Steam 后，游戏库、游玩足迹和数据看板使用个人 Steam 库存与时长。登录统一使用注册邮箱与密码；用户名仍用于注册、@用户名和账号展示。页脚新增「意见反馈」弹窗，访客和登录用户都可提交分类反馈；反馈保存到 MySQL，并尝试邮件通知管理员。「所有游戏库」新增 Steam 官方当前在线人数与全球周热销榜筛选。
+**v9.4.0** 使用 Vue 3、Vite、Express 与 MySQL 构建。「游戏库」分为个人 Steam 库存和公开的 Steam 商店目录。访客可浏览商店目录，也可浏览示例账户的 31 款游戏、2077 小时游玩记录、31 篇评测与公开评论。绑定并同步 Steam 后，游戏库、游玩足迹和数据看板使用个人 Steam 库存与时长。登录统一使用注册邮箱与密码；用户名仍用于注册、@用户名和账号展示。页脚新增「意见反馈」弹窗，访客和登录用户都可提交分类反馈；反馈保存到 MySQL，并尝试邮件通知管理员。「所有游戏库」新增 Steam 官方当前在线人数与全球周热销榜筛选。
 
 通过页头账户菜单或页脚进入[个人主页](pages/profile.html)，可编辑头像、签名与主题封面，回看游戏成就、评分和评论。个人主页默认仅本人可见。访客和离线版展示示例档案。
 
@@ -67,7 +67,7 @@ Vite 会把 `/api` 代理到 `API_PROXY_TARGET`（默认 `http://127.0.0.1:3000`
 - **认证与会话**　`POST /api/auth/register`、`POST /api/auth/login`、`POST /api/auth/logout` 由 `server/routes/auth.js` 实现。登录以注册邮箱为账号标识，邮箱不区分大小写；用户名仅用于注册、@用户名和展示，不再能用于登录。密码使用带随机盐的 `scrypt` 哈希；登录后只通过 `HttpOnly`、`SameSite=Lax` 的 `gv_session` Cookie 携带随机会话令牌，数据库保存令牌摘要与过期时间。`GET /api/me` 对访客返回 `user: null` 的示例账户档案（收藏与最近浏览），对登录用户返回自己的资料、收藏、最近浏览及 Steam 同步状态。
 - **示例账户与数据导入**　`npm run db:setup` 读取 `src/data/` 的 31 款游戏与 31 篇评测，幂等写入 MySQL，并保证存在一条 `users.is_demo = 1` 的「示例账户」：31 条 `games.owner_user_id` 都指向它，种子中的默认收藏也写入它的 `user_favorites`。每条示例游戏还带唯一的 `steam_appid`，用于把 Steam 库存中的同一款作品匹配回示例简介。在线 `dist/` 不包含游戏目录和评测正文；`src/data/` 只作为 MySQL 种子与离线构建来源。改完目录或评测后重新运行 `npm run db:setup`。
 - **登录与个人数据**　访客展示示例账户数据。登录后会使用个人库存，尚未同步时可以访问个人主页、账号安全、全部游戏目录和示例详情，参与评论。Steam 私密或暂时不可用时仍可管理资料。
-- **Steam 数据**　`server/steam.js` 用仅存于服务端 `.env` 的站点级 `STEAM_API_KEY` 调用 `IPlayerService/GetOwnedGames`。验证 Steam 后没有缓存或点「重新同步 Steam」时会请求 Steam 并写入 MySQL；`user_steam_games` 保存游戏名、AppID、总时长与近两周时长，`user_steam_sync` 保存游戏数、总分钟数、绑定 SteamID 与同步时间。用户需把 Steam「游戏详情」设为公开。
+- **Steam 数据**　`server/steam.js` 用仅存于服务端 `.env` 的站点级 `STEAM_API_KEY` 调用 `IPlayerService/GetOwnedGames`。已验证账号每次打开在线页面或点击「重新同步 Steam」时都会请求库存。服务端按 AppID 比对，仅写入变化的游戏记录并更新同步摘要；`user_steam_games` 保存游戏名、AppID、总时长与近两周时长，`user_steam_sync` 保存游戏数、总分钟数、绑定 SteamID 与同步时间。用户需把 Steam「游戏详情」设为公开。
 - **离线模式（可选）**　`npm run build:offline` 的产物沿用内置示例目录和浏览器 `localStorage`，不连接后端、不能登录，不包含 Steam 同步。数据库凭据只放在被 Git 忽略的 `.env` 或部署环境中，绝不进入 `VITE_*` 变量或前端代码。
 
 ## 📂 源码结构
@@ -179,7 +179,7 @@ Vite 会把 `/api` 代理到 `API_PROXY_TARGET`（默认 `http://127.0.0.1:3000`
 ### 7. 其他
 
 - **SEO 与分享**　`description` / `keywords` / `author` 与 OG、Twitter 分享卡片标签。详情页会根据当前游戏动态注入标题与封面
-- **页脚**　首页、游戏库选择页、我的游戏库、所有游戏库、详情页、个人主页和数据看板共用三栏 `<footer>`，窄屏纵向排列。包含品牌、六个游戏平台官网链接、站内快捷入口、技术栈、版本徽章（`v9.3.1 · Vue 3 · Vite`）与版权。首页页脚位于「游玩足迹」/ 登录区之后，可以返回顶部、打开游戏库或进入数据看板。
+- **页脚**　首页、游戏库选择页、我的游戏库、所有游戏库、详情页、个人主页和数据看板共用三栏 `<footer>`，窄屏纵向排列。包含品牌、六个游戏平台官网链接、站内快捷入口、技术栈、版本徽章（`v9.4.0 · Vue 3 · Vite`）与版权。首页页脚位于「游玩足迹」/ 登录区之后，可以返回顶部、打开游戏库或进入数据看板。
 - **意见反馈**　在线版页脚的「意见反馈」按钮可打开弹窗、续写本页草稿或查看后台发送结果。访客和登录用户都可提交；登录用户自动带入账号邮箱。提交成功后显示反馈编号并保存在数据库，同时尝试邮件通知管理员。
 
 ### 8. 数据看板
@@ -217,7 +217,7 @@ Vite 会把 `/api` 代理到 `API_PROXY_TARGET`（默认 `http://127.0.0.1:3000`
 - **登录用户的数据来源**　登录后 `/api/games` 读取该账号的 `user_steam_games` 缓存，按时长倒序返回 Steam 库存，不回退到示例目录。`hours` 由 Steam 的 `playtime_forever` 分钟换算为 1 位小数小时，`twoWeeksMinutes` 直接取 Steam 的 `playtime_2weeks`（分钟）；首页足迹、精选评测、游戏库摘要、数据看板和详情页的游玩时长都用这份 Steam 数据。中文名、封面、类型与简介只有匹配到示例简介的游戏才有；其余显示 Steam 库存封面（`library_600x900_2x.jpg`）、PC 平台与空类型。评分不再由示例简介决定，而是按 Steam AppID 汇总所有用户评分。
 - **近两周游玩时长**　登录用户与访客使用同一个 `twoWeeksMinutes` 字段。示例目录在 `src/data/games.js` 的 8 款游戏上预置了近两周示例值（合计 3465 分钟 / 57.8 小时），其余为 0；登录后改为 Steam 的近两周分钟数。卡片、详情指标、首页足迹（登录后）、数据看板 KPI、游戏库筛选面板都按当前查看者计算；示例账户没有近两周数据时按 0 处理。
 - **游戏介绍匹配**　每条示例游戏有唯一的 `steam_appid`（`src/data/games.js` 的 `steamAppId`，如严阵以待 = 1144200）。登录用户的 Steam 库存出现同一 AppID 时，返回示例的 `id`、中文名、`desc`、封面、平台、类型与简介全文，并加上该用户自己的 Steam 时长。示例账户没有的 AppID 使用 id `steam-<AppID>`，其详情页返回 `pending: true` 的占位评测，并在 Hero 标语与正文提示 **「该游戏简介仍在更新，请稍后再来」**；游戏库卡片也显示同一句占位简介。
-- **首次同步与错误**　仅在验证完成后请求个人 Steam 库存。个人主页优先展示已有资料，用户可在安全面板打开游戏库同步。游戏库选择页和公开目录可直接浏览，进入「我的游戏库」时若尚未同步则自动拉取。读取失败时可检查隐私设置后重试。
+- **自动同步与错误**　登录并验证 Steam 后，每次打开或刷新在线页面都会更新库存、累计时长与近两周时长。同账号同时发起的请求共用一次拉取。首次导入建立基准，之后提示新入库数量和逐款增加的时长，新游戏按当前总时长计入。Steam 返回不完整或请求失败时保留上次库存。等待超过 1.6 秒且已有缓存时，可点「先看上次库存」，后台继续同步，当前页面保留已加载的内容。
 - **Steam 弹窗**　登录后打开页头账户菜单，点「Steam 游戏库」仍可查看 SteamID64、游戏数、Steam 总时长与最近同步时间；列表按总时长降序，支持搜索与每次 50 款，显示总时长与近两周时长。它读取 `GET /api/me/steam` 的缓存，未同步时自动触发同步。
 - **隐私与配置**　Steam「游戏详情」非公开时 Steam 返回空 `response`，接口转 422 并保留上次成功缓存；服务端超时 15 秒、重试一次，前端等待 45 秒。`.env` 中仅服务端可见的 `STEAM_API_KEY` 由所有用户共用；可选 `STEAM_API_BASE`（代理）与 `STEAM_TIMEOUT_MS`。绑定账号必须通过 Steam OpenID 验证。接口字段见 [接口与数据库说明](docs/api.md#示例账户与-steam-数据)。
 
@@ -234,8 +234,9 @@ Vite 会把 `/api` 代理到 `API_PROXY_TARGET`（默认 `http://127.0.0.1:3000`
 
 - **游戏库**　`pages/libraries.html` 是统一入口。选择「我的游戏库」可进入 `pages/library.html`，查看当前账号同步的 Steam 库存、时长和收藏。访客点击会打开登录，另有标明来源的示例库。未绑定账号时，按页面提示前往个人主页验证 Steam。
 - **所有游戏库**　`pages/catalog.html` 向在线版访客开放。服务端通过 [Steam IStoreService/GetAppList](https://partner.steamgames.com/doc/webapi/IStoreService#GetAppList) 分批获取有名称的游戏，排除 DLC、软件、视频和硬件。目录默认按 AppID 升序，每页 24 款，可跳页、搜索 Steam 原名、AppID 或站内已有的中文别名。已有个人库存时可筛选「仅看未拥有」；新增按 Steam 官方「当前在线人数」和「热销榜排名」筛选、排序。有站内资料或已拥有的游戏可进入详情，其他游戏直接前往 Steam 商店。封面加载失败时显示游戏名。
+- **目录卡片**　悬停时卡片抬升，封面随指针移动并扫光，边角标记和入口提示展开。键盘聚焦也会显示入口提示。卡片常显在线人数与热销排名，已拥有的游戏显示个人时长，可直接收藏。「所有游戏库」和「我的游戏库」都会标出本次同步新增的游戏或时长。
 - **官方热度筛选**　「当前在线」来自 Steam 官方实时在线榜前 100，可选 1 万+ / 5 万+ / 10 万+；「热销榜」来自 Steam 官方全球周热销榜前 100，可选前 10 / 前 50 / 前 100。排序可选 AppID 升序 / 降序、当前在线（高→低）、热销榜（高→低）。两个榜单之外的卡片显示「未上榜」并排在最后。**Steam 不公开全目录的下载量和购买量，这两项是官方热度榜单而不是销量或下载数字**；卡片和筛选条件都以「当前在线」「热销榜」命名。
-- **缓存与离线**　服务端首次访问需要等待完整拉取，之后目录在进程内缓存 6 小时，在线榜 / 热销榜热度缓存 5 分钟（过期后后台刷新，失败保留旧快照；单次网络失败重试一次）。热度榜不可用目录仍正常返回，此时显示「Steam 热度数据暂时不可用」并忽略热度筛选。重启服务后会重新拉取。双击 HTML 的离线版仍可浏览内置示例，完整目录与账号同步需要在线版。
+- **缓存与离线**　服务端首次访问需要等待完整拉取，之后每次进入「所有游戏库」检查新增和变更，筛选与翻页复用缓存，每隔 6 小时在访问时全量重建，在线榜 / 热销榜热度缓存 5 分钟（过期后后台刷新，失败保留旧快照；单次网络失败重试一次）。热度榜不可用目录仍正常返回，此时显示「Steam 热度数据暂时不可用」并忽略热度筛选。重启服务后会重新拉取。双击 HTML 的离线版仍可浏览内置示例，完整目录与账号同步需要在线版。
 - **未拥有游戏的详情与返回**　从目录打开不在自己库存中的示例游戏时，详情页显示「不在你的 Steam 库存」提示、仍可阅读完整简介与评论；顶部没有收藏按钮，评分面板只显示均分和「暂不能评分」说明，不渲染滑块；「返回所有游戏库」可恢复搜索、排序和页码。访问记录只记录自己的库存游戏。
 - **评论范围与权限**　每款游戏详情页底部新增「玩家评论」区。所有登录 / 注册用户都可以评论全站任意示例游戏（无需拥有）以及自己 Steam 库存中的 Steam 独有游戏；评论按 Steam AppID 全局共享，同一款游戏的不同用户看到同一棵树。访客只读：能查看评论及点赞数，点击发表、回复或点赞会打开登录 / 注册弹窗。
 - **浏览讨论**　详情页顶部的评论按钮可直达 `#comments`。默认最新话题在前，可改为最早或最热。最热按主评论获赞数排序，同赞时优先显示较新话题。每个话题可以折叠所有下级回复。桌面侧栏统计话题数、回复数和参与玩家数。
@@ -259,7 +260,7 @@ Vite 会把 `/api` 代理到 `API_PROXY_TARGET`（默认 `http://127.0.0.1:3000`
 - 评分保存在 `user_ratings (user_id, app_id, score)`，以 `(user_id, app_id)` 为联合主键；`app_id` 是 Steam AppID，示例游戏的 `games.steam_appid` 与登录用户库存的 AppID 一致，所以两边的票能汇总到同一款游戏。`server/library.js` 的 `applyRatingStats()` 把聚合结果附到 `/api/games`；`server/routes/ratings.js` 负责校验 0–10 分、0.5 步进并 upsert / 删除。重跑 `db:setup` 只重置示例账户的 31 票，不会删除真实用户评分。
 - 评论保存在 `game_comments`（`app_id`、`user_id`、`parent_id`、`depth`、最长 500 字的 `content`、UTC `created_at`）与 `game_comment_likes`（`comment_id`、`user_id` 联合主键）；`parent_id` 自引用并级联，用户删除时评论和点赞一并级联。`server/comments.js` 负责内容整理、500 字校验、8 层深度限制、递归删除子树与幂等点赞；`server/routes/comments.js` 负责接口与归属校验。重跑 `db:setup` 不会清空用户评论。
 - 意见反馈保存在 `feedback`（`user_id` 可空、`category`、最长 1000 字的 `content`、`contact_email`、`page_url`、`mail_status`、UTC `created_at`）；`user_id` 在账号删除时置空，反馈保留。`server/feedback.js` 负责分类 / 内容 / 邮箱 / 页面地址校验，`server/routes/feedback.js` 负责限流、入库与邮件通知；`server/mail.js` 使用 `SMTP_*`、`MAIL_FROM`、`FEEDBACK_TO`。重跑 `db:setup` 不会清空反馈。
-- Steam 商店目录由 `server/steamCatalog.js` 拉取 `IStoreService/GetAppList`（6 小时缓存）；当前在线人数与全球周热销榜由 `server/steamCharts.js` 拉取 `ISteamChartsService/GetGamesByConcurrentPlayers` 与 `IStoreTopSellersService/GetWeeklyTopSellers`（5 分钟缓存）。两个官方榜单都只取前 100 名，未上榜保持 `null`，不估算销量或下载量；热度榜失败不影响目录，目录请求和热度请求在网络失败时各重试一次。
+- Steam 商店目录由 `server/steamCatalog.js` 拉取 `IStoreService/GetAppList`（进入时增量刷新，6 小时全量重建）；当前在线人数与全球周热销榜由 `server/steamCharts.js` 拉取 `ISteamChartsService/GetGamesByConcurrentPlayers` 与 `IStoreTopSellersService/GetWeeklyTopSellers`（5 分钟缓存）。两个官方榜单都只取前 100 名，未上榜保持 `null`，不估算销量或下载量；热度榜失败不影响目录，目录请求和热度请求在网络失败时各重试一次。
 - 示例账户由 `server/db/setup.js` 幂等维护：`games` / `reviews` 的 31 条内容都挂在 `users.is_demo = 1` 名下，`games.steam_appid` 唯一且用于匹配 Steam 库存，`games.two_weeks_minutes` 保存示例近两周分钟数；`user_favorites` / `user_recent` 已移除指向示例 `games` 的外键，以允许登录用户收藏 `steam-<AppID>` 这类 Steam 独有游戏。`user_steam_games.name` 来自 Steam，不写入示例目录。
 - 登录会话在 `HttpOnly`、`SameSite=Lax` 的 `gv_session` Cookie 中（默认 30 天，`SESSION_TTL_DAYS` 可调），数据库只存 SHA-256 摘要；退出会删除对应会话。生产 HTTPS 部署请设 `COOKIE_SECURE=true`。数据库凭据只放在被 Git 忽略的 `.env`。
 - Steam Web API Key 仅放在服务端 `STEAM_API_KEY` 中。Steam 登录验证、数据读取使用不同接口，详见 [HTTP 接口说明](docs/api.md)。
@@ -271,6 +272,7 @@ Vite 会把 `/api` 代理到 `API_PROXY_TARGET`（默认 `http://127.0.0.1:3000`
 
 | 版本 | 主要内容 |
 | --- | --- |
+| v9.4.0 | 重绘 Steam 商店卡片，加入封面跟随、扫光、收藏与时长标记。打开在线页面时自动同步已验证账号的库存与游玩时长，进入商店目录时增量检查新游戏。 |
 | v9.3.1 | 统一游戏目录、库内排序与成就选择框，新增条件标签、匹配数预览、键盘操作和移动端菜单布局。 |
 | v9.3.0 | 「所有游戏库」新增 Steam 官方热度筛选与排序：当前在线人数（官方实时在线榜前 100，支持 1 万+ / 5 万+ / 10 万+）与全球周热销榜排名（前 10 / 50 / 100），卡片显示两项数据，未上榜明确标记并排在最后；热度缓存 5 分钟、失败降级不影响目录；新增 `server/steamCharts.js` 与测试，优化 Steam 请求重试和系统根证书支持。Steam 不公开全目录下载量 / 购买量，界面使用官方热度指标而非销量数字。 |
 | v9.2.2 | 核验 Saira 字体授权，在线构建补齐 OFL 许可，页脚新增授权链接，系统字体改用通用字体族。 |

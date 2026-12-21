@@ -8,7 +8,7 @@ const refreshMs = 6 * 60 * 60 * 1000
 const normalize = text => text.replace(/[™®©]/g, '').normalize('NFKC').toLowerCase()
 
 // 此目录仅含 Steam 商店的游戏。完整读取最后一批后才能替换在线索引。
-export async function fetchSteamCatalog(request = steamFetch, settings = config) {
+export async function fetchSteamCatalog(request = steamFetch, settings = config, since = 0) {
   if (!settings.steamApiKey) throw new SteamError('服务器尚未配置 Steam API Key', 503)
   const apps = new Map()
   let cursor = 0
@@ -18,6 +18,7 @@ export async function fetchSteamCatalog(request = steamFetch, settings = config)
       include_software: 'false', include_videos: 'false', include_hardware: 'false',
       max_results: String(batchSize), last_appid: String(cursor),
     })
+    if (since) params.set('if_modified_since', String(since))
     let data
     for (let attempt = 0; attempt < 2; attempt += 1) {
       let result
@@ -39,6 +40,8 @@ export async function fetchSteamCatalog(request = steamFetch, settings = config)
       break
     }
     const rows = data?.apps
+    if (since && !cursor && data && !data.have_more_results &&
+        (Object.keys(data).length === 0 || (Array.isArray(rows) && rows.length === 0))) return []
     if (!Array.isArray(rows) || !rows.length) throw new SteamError('Steam 游戏目录响应不完整')
     for (const { appid, name } of rows) {
       if (!Number.isSafeInteger(appid) || appid <= 0 || typeof name !== 'string' || !name.trim()) continue
@@ -53,21 +56,33 @@ export async function fetchSteamCatalog(request = steamFetch, settings = config)
   return Array.from(apps.values()).sort((a, b) => a.appId - b.appId)
 }
 
-// 并发访问只拉取一次。刷新期间或刷新失败时继续使用上一次完整快照。
-export function createCatalogCache(load = fetchSteamCatalog, now = Date.now) {
+// 打开目录时增量检查新增与变更，定期全量重建以移除下架项。并发请求共享进行中的任务。
+export function createCatalogCache(load = since => fetchSteamCatalog(steamFetch, config, since), now = Date.now) {
   let snapshot, pending, lastError
-  let retryAt = 0
-  return async function read() {
-    if (!pending && now() >= retryAt && (!snapshot || now() - snapshot.updatedAt >= refreshMs)) {
-      pending = load().then(apps => {
-        snapshot = { apps, updatedAt: now() }
+  let retryAt = 0, lastFull = 0
+  return async function read(refresh = false) {
+    const start = now()
+    const full = !snapshot || start - lastFull >= refreshMs
+    if (!pending && start >= retryAt && (full || refresh)) {
+      // 从上次请求开始前一秒算起，避免漏掉翻页期间或时间边界的更新。
+      const since = full ? 0 : Math.max(1, Math.floor(snapshot.updatedAt / 1000) - 1)
+      pending = load(since).then(rows => {
+        let apps = rows
+        if (full) lastFull = start
+        else if (!rows.length) apps = snapshot.apps
+        else {
+          const merged = new Map(snapshot.apps.map(item => [item.appId, item]))
+          for (const row of rows) merged.set(row.appId, row)
+          apps = [...merged.values()].sort((a, b) => a.appId - b.appId)
+        }
+        snapshot = { apps, updatedAt: start }
         lastError = null
       }).catch(error => {
         lastError = error
         retryAt = now() + 30000
       }).finally(() => { pending = null })
     }
-    if (!snapshot) await pending
+    if (!snapshot || refresh) await pending
     if (!snapshot) throw lastError
     return { ...snapshot, stale: !!lastError }
   }

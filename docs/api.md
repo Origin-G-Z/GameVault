@@ -44,7 +44,7 @@ STEAM_API_KEY=……
 - 数据库实例：本机 `MySQL80` 服务，`127.0.0.1:3306`；数据库名 `gamevault`，应用连接账号 `gamevault_app`。
 - 表文件：由 MySQL 的 `datadir` 管理，本机已迁至 `E:\MySQLDate\gamevault\`（可在 SQL 中执行 `SELECT @@datadir;` 查看）。`my.ini` 的 `datadir` 已改为 `E:/MySQLDate`，服务的 `NT AUTHORITY\NETWORK SERVICE` 账号拥有该目录的完整权限。Windows 上这个目录默认只允许管理员/MySQL 服务读取，请通过 SQL 或 Workbench 访问，不要直接改 `.ibd` 文件。迁移时的旧数据目录备份为 `C:\ProgramData\MySQL\MySQL Server 8.0\Data.before-E-MySQLDate-20261220-132117\`，原 `my.ini` 备份为同目录下的 `my.ini.before-E-MySQLDate-20261220-132117.bak`；确认数据无误后可删除。
 - 连接密码：只在仓库根目录被 Git 忽略的 `.env` 中，未进入 Git、前端代码或 `dist/`。
-- 已入库数据：示例账户的 31 款游戏、31 篇评测、默认收藏、5 个平台、37 个类型，按用户隔离的会话、收藏和最近浏览，`user_ratings` 中的用户评分，`game_comments` / `game_comment_likes` 中的玩家评论与点赞，以及 `feedback` 中的意见反馈。用户账号和绑定邮箱 / SteamID 在完成注册后产生；登录后首次加载或手动重新同步时，Steam 库存按用户缓存在 `user_steam_games` 与 `user_steam_sync` 两张表，不会改动示例目录。
+- 已入库数据：示例账户的 31 款游戏、31 篇评测、默认收藏、5 个平台、37 个类型，按用户隔离的会话、收藏和最近浏览，`user_ratings` 中的用户评分，`game_comments` / `game_comment_likes` 中的玩家评论与点赞，以及 `feedback` 中的意见反馈。用户账号和绑定邮箱 / SteamID 在完成注册后产生；登录且已验证 Steam 后，每次打开在线页面或手动重新同步时，Steam 库存按用户缓存在 `user_steam_games` 与 `user_steam_sync` 两张表，不会改动示例目录。
 - 备份：用 `mysqldump -u gamevault_app -p --single-transaction gamevault > gamevault.sql`，或使用 MySQL Workbench 的导出功能。
 
 ## 数据表
@@ -80,7 +80,7 @@ STEAM_API_KEY=……
 | --- | --- | --- |
 | GET | `/health` | 200，`{ "ok": true, "database": "connected" }` |
 | GET | `/games` | 200，按当前会话返回游戏数组：访客是示例账户 31 款；登录用户是自己的 Steam 库存映射结果（按时长倒序）；未同步时为空数组。每项含 `rating`（所有用户平均）、`ratingCount`、`myRating` |
-| GET | `/games/steam-catalog` | 200，公开 Steam 游戏目录，支持 `q`、`page`、`order`、`outside`、`minPlayers`、`topSellerMax`；每项带 `currentPlayers`、`topSellerRank` |
+| GET | `/games/steam-catalog` | 200，公开 Steam 游戏目录，支持 `q`、`page`、`order`、`outside`、`minPlayers`、`topSellerMax`、`refresh`；每项带 `currentPlayers`、`topSellerRank` |
 | GET | `/games?scope=all` | 200，返回站内 31 款示例游戏。登录用户每项带 `inLibrary: true/false`（是否在自己的 Steam 库存），自己库中的游戏使用自己的 Steam 时长，未拥有游戏使用示例资料与示例时长；访客返回 `inLibrary: false` |
 | GET | `/games/:id/review` | 200，返回一篇评测；登录用户的 `steam-<AppID>` 没有示例简介时返回 `pending: true` 的占位正文 |
 | GET | `/games/:id/comments` | 200，返回该 Steam AppID 的平铺评论树数据、点赞数与当前用户是否已赞；访客可读，登录用户可以评论任意示例游戏或自己库存独有的游戏 |
@@ -297,8 +297,9 @@ GET https://api.steampowered.com/IPlayerService/GetOwnedGames/v1/
 
 - `playtimeForeverMinutes` 来自 Steam 的 `playtime_forever`（分钟）；`playtimeTwoWeeksMinutes` 来自 `playtime_2weeks`，可能为 0 或缺失。游戏按总时长降序返回。
 - 只有 Steam 隐私设置里的「游戏详情」公开时才能读到列表；私密资料下 Steam 会返回空的 `{"response":{}}`，本站转为 422 并保留用户上一次成功同步的数据，不会清空缓存。
-- **自动同步流程**　首次通过 Steam 验证后可从安全面板同步。个人主页不等待库存拉取，其他页面在已验证且未缓存时自动同步。
-- **手动同步**　账户菜单的「Steam 游戏库」弹窗读取 `GET /api/me/steam` 的缓存；未同步或 `gameCount=0` 时自动触发同步。点击「重新同步 Steam」成功后整页刷新，以新的 Steam 时长 / 库存更新全站。同步只读公开游戏列表，不改动账号、收藏或示例目录。
+- **自动同步流程**　已登录且已验证 Steam 的用户每次加载在线页面时都会请求同步，随后读取 `GET /api/games`，其中 `playtimeMinutes` 保留每款游戏的准确分钟数。同一进程合并同账号、同一 Steam 绑定进行中的同步。按 AppID 比较后，在事务中重新核对绑定、更新变动项并移除已不在库存中的游戏。失败保留旧库存，有缓存时可跳过等待。
+- **同步摘要**　可选请求体 `{"summary":true}` 返回精简结果，例如 `{"gameCount":2,"totalMinutes":135,"changes":[{"appId":730,"added":false,"minutes":15},{"appId":570,"added":true,"minutes":0}]}`。首次导入的 `changes` 为空。之后只返回新入库或时长增长的游戏，新增游戏按当前总分钟数计算，已移除游戏或减少的时长不抵消其他游戏的增量。省略参数仍返回完整库存。
+- **手动同步**　账户菜单的「Steam 游戏库」弹窗读取 `GET /api/me/steam` 的缓存；未同步或 `gameCount=0` 时自动触发同步。点击「重新同步 Steam」成功后整页刷新。紧接着的程序刷新仅复用一次同账号的同步摘要，仍从服务端读取最新库存。用户之后手动刷新仍会重新请求 Steam。同步只读公开游戏列表，不改动账号、收藏或示例目录。
 - **超时与重试**　网络请求由服务端完成，单次超时 15 秒并重试一次；前端同步请求等待 45 秒。网络错误返回 `STEAM_NETWORK`，未配置 Key 返回 503，无效 Key 返回 `STEAM_KEY_REJECTED`，请求频繁返回 `STEAM_RATE_LIMITED`。Key 不进入任何响应或错误文本；相关实现见 `server/steam.js` 与 `server/library.js`。
 - 旧账号保留原库存缓存和历史绑定，重新验证时必须使用原 Steam 账号。不要把 Steam Web API Key 发到浏览器或提交 `.env`。
 
@@ -376,7 +377,7 @@ X-Requested-With: GameVault
 
 `GET /api/games/steam-catalog?page=1&q=Portal&order=players&minPlayers=50000&topSellerMax=50&outside=1` 面向访客与登录玩家，供「所有游戏库」使用。
 
-- 服务端使用 `STEAM_API_KEY` 调用 [IStoreService/GetAppList](https://partner.steamgames.com/doc/webapi/IStoreService#GetAppList)，每批最多 50,000 条。仅请求游戏，忽略空名称，按 AppID 去重。单批网络失败会重试一次。进程内共享完整目录 6 小时，首次请求合并加载。过期后异步刷新，失败则沿用旧快照，等待 30 秒再接受刷新。没有快照时，缺少配置或连接失败返回 503，上游响应异常返回 502。
+- 服务端使用 `STEAM_API_KEY` 调用 [IStoreService/GetAppList](https://partner.steamgames.com/doc/webapi/IStoreService#GetAppList)，每批最多 50,000 条。仅请求游戏，忽略空名称，按 AppID 去重。单批网络失败会重试一次。首次请求合并加载。每次进入目录带 `refresh=1`，使用 `if_modified_since` 拉取上次请求以来的变更并按 AppID 合并，满 6 小时后改为全量重建。筛选和翻页不带此参数，优先使用已有缓存，过期后异步刷新。失败则沿用旧快照，等待 30 秒再接受刷新。没有快照时，缺少配置或连接失败返回 503，上游响应异常返回 502。
 - **热度数据说明**：Steam 没有公开全目录的下载量或购买量。本接口的 `currentPlayers` 来自 Steam 官方实时在线榜（[Most Played](https://store.steampowered.com/charts/mostplayed) 页使用的 `ISteamChartsService/GetGamesByConcurrentPlayers`），`topSellerRank` 来自 Steam 官方全球周热销榜（[Weekly Top Sellers](https://store.steampowered.com/charts/topsellers/global/) 页使用的 `IStoreTopSellersService/GetWeeklyTopSellers`）。两个榜单都只有前 100 名：未上榜的条目不推测数值，`currentPlayers` 与 `topSellerRank` 均为 `null`，界面上显示「未上榜」；热销榜是排名，不是销量数字。
 - 热度榜在进程内单独缓存 5 分钟，合并并发刷新，失败时沿用旧快照；单次网络请求失败重试一次。目录接口先取游戏目录再取热度榜，热度榜失败不影响目录返回，此时 `popularity.available` 为 `false`，热度筛选和热度排序会被忽略。
 - `q` 可传 Steam 名称、站内中文别名或 AppID。`order` 支持 `asc`（默认，AppID 升序）、`desc`（AppID 降序）、`players`（当前在线人数从高到低，未上榜排最后）和 `topSeller`（周热销榜排名从高到低，未上榜排最后）。`minPlayers` 为当前在线人数下限（界面提供 10,000 / 50,000 / 100,000）；`topSellerMax` 为热销榜最高名次（界面提供前 10 / 前 50 / 前 100）。两者都只匹配有官方榜单数据的游戏，可与其他条件同时使用。页码从 1 开始，每页 24 款。登录时 `outside=1` 按本次会话的 Steam 库存排除已拥有游戏，访客忽略该参数。个人库存不会写入公共快照。

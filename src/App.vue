@@ -2,7 +2,7 @@
 import { defineAsyncComponent, nextTick, onBeforeUnmount, ref, shallowRef } from 'vue'
 import {
   authMode, closeAuth, games, initialize, libraryError, motion, notice, openSteam, page, steamOpen,
-  terminal, watchProfile, links, user,
+  terminal, watchProfile, links, user, syncingSteam, showCachedLibrary,
 } from './store.js'
 import SiteHeader from './components/SiteHeader.vue'
 import SiteFooter from './components/SiteFooter.vue'
@@ -89,7 +89,11 @@ onBeforeUnmount(() => stop?.())
       <p>游戏库载入失败 · {{ failure }}</p>
       <button type="button" @click="boot">重新载入 ↗</button>
     </template>
-    <progress v-else aria-label="正在载入游戏库"></progress>
+    <template v-else>
+      <progress aria-label="正在载入游戏库"></progress>
+      <span v-if="syncingSteam">正在同步 Steam 库存和游玩时长…</span>
+      <button v-if="showCachedLibrary" type="button" @click="showCachedLibrary()">先看上次库存 ↗</button>
+    </template>
   </main>
   <div v-if="notice" class="vault-notice" role="status">{{ notice }}</div>
 </template>

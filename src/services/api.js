@@ -85,7 +85,7 @@ export function createApi(baseURL, request = fetch) {
     getSteamLibrary: () => send('/me/steam'),
     achievements: appId => send('/me/steam/achievements/' + encodeURIComponent(appId), 'GET', undefined, 18000),
     // Steam 请求失败时服务端会超时重试一次，等待时间要覆盖两次上游请求。
-    syncSteamLibrary: () => send('/me/steam/sync', 'POST', undefined, 45000),
+    syncSteamLibrary: (summary = false) => send('/me/steam/sync', 'POST', summary ? { summary: true } : undefined, 45000),
     login: credentials => send('/auth/login', 'POST', credentials),
     register: details => send('/auth/register', 'POST', details),
     logout: () => send('/auth/logout', 'POST'),

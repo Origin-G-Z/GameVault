@@ -19,6 +19,8 @@ export function normalizeSteamLibrary(payload) {
     const appId = Number(entry?.appid)
     if (!Number.isSafeInteger(appId) || appId <= 0 || seen.has(appId)) continue
     seen.add(appId)
+    if (![entry.playtime_forever, entry.playtime_2weeks].every(value =>
+      value == null || Number.isSafeInteger(Number(value)))) return null
     const forever = Math.max(0, Math.floor(Number(entry.playtime_forever) || 0))
     const twoWeeks = Math.max(0, Math.floor(Number(entry.playtime_2weeks) || 0))
     const name = String(entry.name || `Steam App ${appId}`).trim().slice(0, 255) || `Steam App ${appId}`
@@ -34,7 +36,8 @@ export function normalizeSteamLibrary(payload) {
       iconUrl,
     })
   }
-  if (!games.length) return null
+  // 截断的响应不能作为删除旧库存的依据。
+  if (!games.length || (response.game_count != null && Number(response.game_count) !== games.length)) return null
   games.sort((a, b) => b.playtimeForeverMinutes - a.playtimeForeverMinutes || a.name.localeCompare(b.name, 'zh-CN'))
   return {
     gameCount: games.length,

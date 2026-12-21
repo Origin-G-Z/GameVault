@@ -24,6 +24,7 @@ export function normalizeGames(items, root) {
     return {
       id, title: item.title, en: text(item.en) || item.title, desc: text(item.desc), cover,
       rating: rating == null ? null : Math.min(10, Math.max(0, rating)), hours: Math.max(0, numeric(item.hours)),
+      playtimeMinutes: optionalNumber(item.playtimeMinutes),
       ratingCount,
       myRating: myRating == null ? null : Math.min(10, Math.max(0, myRating)),
       platforms: labels(item.platforms), genres: labels(item.genres), isFavorite: item.isFavorite === true,

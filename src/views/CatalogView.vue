@@ -1,8 +1,9 @@
 <script setup>
 import { computed, onBeforeUnmount, ref, shallowRef } from 'vue'
 import {
-  accountRepository, catalogError, catalogGames, favorites, games, links, onlineMode, openAuth, toggleFavorite, user,
+  accountRepository, catalogError, catalogGames, games, links, onlineMode, openAuth, user,
 } from '../store.js'
+import CatalogCard from '../components/catalog/CatalogCard.vue'
 import FilterSelect from '../components/FilterSelect.vue'
 import SiteIcon from '../components/SiteIcon.vue'
 
@@ -82,7 +83,7 @@ const cards = computed(() => (result.value?.items || []).map(({ appId, name, cur
   const store = 'https://store.steampowered.com/app/' + appId + '/'
   return {
     appId, name, personal, store, title: local?.title || name, currentPlayers, topSellerRank,
-    cover: local?.cover || 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/' + appId + '/header.jpg',
+    cover: local?.hasIntro ? local.cover : 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/' + appId + '/header.jpg',
     detail: local && links.review(local.id) + '&from=catalog&catalogQuery=' + encodeURIComponent(pageQuery.value),
   }
 }))
@@ -101,7 +102,7 @@ async function load(page = 1, scroll = false) {
   if (topSellerMax.value) filters.topSellerMax = topSellerMax.value
   if (scroll) toolbar.value.scrollIntoView({ block: 'start', behavior: 'instant' })
   try {
-    const data = await accountRepository().steamCatalog(filters)
+    const data = await accountRepository().steamCatalog(result.value ? filters : { ...filters, refresh: '1' })
     if (current !== revision) return
     result.value = data
     // 热度服务降级时，服务端忽略榜单参数，控件与地址栏也须反映真实结果。
@@ -223,29 +224,8 @@ onBeforeUnmount(() => {
         </div>
         <template v-else>
           <div class="index-grid" :aria-busy="loading">
-            <article v-for="(game, index) in cards" :key="game.appId" class="index-card">
-              <a :href="game.detail || game.store" :target="game.detail ? undefined : '_blank'" rel="noopener"
-                 :title="game.name + (game.detail ? ' · 查看详情' : ' · 在 Steam 打开')">
-                <div class="index-cover">
-                  <div class="cover-fallback" aria-hidden="true"><SiteIcon name="library" />{{ game.name }}</div>
-                  <img :src="game.cover" alt="" :loading="index < 4 ? 'eager' : 'lazy'"
-                       :fetchpriority="index < 4 ? 'high' : 'auto'" decoding="async" @error="$event.target.hidden = true">
-                  <span v-if="game.personal">已拥有</span>
-                </div>
-                <strong>{{ game.title }}</strong>
-                <span v-if="heatAvailable" class="index-heat">
-                  <span :class="{ off: game.currentPlayers == null }">当前在线 <b>{{ game.currentPlayers == null ? '未上榜' : formatPlayers(game.currentPlayers) }}</b></span>
-                  <span :class="{ off: game.topSellerRank == null }">热销榜 <b>{{ game.topSellerRank == null ? '未上榜' : '#' + game.topSellerRank }}</b></span>
-                </span>
-                <span class="index-id">APP / {{ game.appId }} <b v-if="!game.detail">Steam ↗</b></span>
-              </a>
-              <a v-if="game.detail" class="index-store" :href="game.store" target="_blank" rel="noopener"
-                 :aria-label="'在 Steam 打开 ' + game.name">Steam ↗</a>
-              <button v-if="game.personal" class="index-favorite" :aria-pressed="favorites.includes(game.personal.id)"
-                      :aria-label="'收藏 ' + game.title" @click="toggleFavorite(game.personal.id)">
-                <SiteIcon name="featured" />
-              </button>
-            </article>
+            <CatalogCard v-for="(game, index) in cards" :key="game.appId"
+                         :game="game" :index="index" :heat="heatAvailable" />
           </div>
           <form v-if="result.pages > 1" class="index-pages" aria-label="目录翻页" @submit.prevent="load(jump, true)">
             <button type="button" :disabled="loading || result.page === 1" @click="load(1, true)">首页</button>

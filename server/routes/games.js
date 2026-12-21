@@ -9,7 +9,7 @@ const readSteamCatalog = createCatalogCache()
 const readSteamCharts = createChartsCache()
 
 router.get('/steam-catalog', async (req, res) => {
-  const snapshot = await readSteamCatalog()
+  const snapshot = await readSteamCatalog(req.query.refresh === '1')
   let charts = null
   try {
     charts = await readSteamCharts()

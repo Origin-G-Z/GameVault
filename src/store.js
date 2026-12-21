@@ -1,4 +1,6 @@
 import { ref, shallowRef } from 'vue'
+import { openingInventory } from './services/openingInventory.js'
+import { formatPlaytime } from './services/playtime.js'
 import { createApi } from './services/api.js'
 import { normalizeGames, normalizeProfile, normalizeUser } from './services/catalog.js'
 import { profileKeys } from './services/local.js'
@@ -20,6 +22,8 @@ export const authTarget = shallowRef(null)
 export const resumeAfterLogin = shallowRef(null)
 export const steamOpen = ref(false)
 export const libraryError = ref('')
+export const syncingSteam = ref(false)
+export const showCachedLibrary = shallowRef(null)
 export const homeSection = ref(0)
 export const headerQuery = ref('')
 export const terminal = {}
@@ -99,19 +103,20 @@ export async function initialize() {
   libraryError.value = ''
   catalogError.value = ''
   repository = apiBase ? createApi(apiBase) : (await import('./services/builtin.js')).builtin
-  let [list, profile] = await Promise.all([repository.listGames(), repository.readProfile()])
-
-  // 注册用户首次进入时没有缓存：同步一次 Steam 库存，再按其 Steam 数据组装全站目录。
-  if (profile?.user?.steamVerified && !profile.steam?.synced && !['profile', 'catalog', 'libraries'].includes(page)) {
-    try {
-      await repository.syncSteamLibrary()
-      list = await repository.listGames()
-      profile = await repository.readProfile()
-    } catch (error) {
-      libraryError.value = 'Steam 游戏库同步失败：' + (error?.message || '请稍后重试')
-      list = []
-    }
-  }
+  const manual = takeManualSync()
+  const profile = await repository.readProfile()
+  const completed = profile?.user?.steamVerified && manual?.account === String(profile.user.id) ? manual : null
+  syncingSteam.value = !!(onlineMode && profile?.user?.steamVerified && !completed)
+  let timer
+  const skip = syncingSteam.value && profile.steam?.synced && new Promise(resolve => {
+    timer = setTimeout(() => { showCachedLibrary.value = () => resolve(null) }, 1600)
+  })
+  const { list, warning, changes } = await openingInventory(repository, profile, skip, completed).finally(() => {
+    clearTimeout(timer)
+    syncingSteam.value = false
+    showCachedLibrary.value = null
+  })
+  if (warning && !list.length) libraryError.value = warning
   if (profile?.user && !libraryError.value && !list.length) {
     libraryError.value = profile.user.steamVerified ? 'Steam 游戏库暂无数据，请打开账户菜单重新同步 Steam 游戏库' : '在个人主页完成 Steam 验证，即可同步自己的库存和游玩记录。'
   }
@@ -132,6 +137,16 @@ export async function initialize() {
   nextCatalog.forEach(game => knownIds.add(game.id))
   applyProfile(profile)
   restoreSignIn()
+  if (warning && list.length) notify(warning)
+  if (completed && !changes.length) notify('Steam 游戏库已重新同步')
+  if (changes.length) {
+    const byId = new Map(changes.map(item => [item.appId, item]))
+    for (const game of next) game.steamChange = byId.get(game.steamAppId)
+    const added = changes.filter(item => item.added).length
+    const minutes = changes.reduce((sum, item) => sum + item.minutes, 0)
+    const summary = [added && '新入库 ' + added + ' 款', minutes && '游玩时长 +' + formatPlaytime(minutes)]
+    notify('Steam 已同步 · ' + summary.filter(Boolean).join(' · '))
+  }
   games.length = 0
   next.forEach(game => games.push(game))
   catalogGames.length = 0
@@ -331,8 +346,22 @@ export async function fetchSteamLibrary() {
   return steamRepository().getSteamLibrary()
 }
 
+// 手动同步后的程序刷新只消费一次结果，后续打开与用户刷新照常查询 Steam。
+function takeManualSync() {
+  if (typeof history === 'undefined' || !history.state?.steamSync) return null
+  const { steamSync, ...rest } = history.state
+  history.replaceState(rest, '')
+  if (performance.getEntriesByType('navigation')[0]?.type !== 'reload') return null
+  return Math.abs(performance.timeOrigin - steamSync.at) < 5000 ? steamSync : null
+}
+
 export async function refreshSteamLibrary() {
-  return steamRepository().syncSteamLibrary()
+  const account = user.value.id
+  const { changes = [] } = await steamRepository().syncSteamLibrary(true)
+  try {
+    history.replaceState({ ...history.state, steamSync: { account, changes, at: Date.now() } }, '')
+  } catch { /* 浏览器禁止写入历史时，刷新后正常重新同步。 */ }
+  window.location.reload()
 }
 
 export async function rateGame(id, score) {

@@ -1,6 +1,6 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
-import { closeSteam, fetchSteamLibrary, notify, refreshSteamLibrary, user, links } from '../../store.js'
+import { closeSteam, fetchSteamLibrary, refreshSteamLibrary, user, links } from '../../store.js'
 import SiteIcon from '../SiteIcon.vue'
 
 const dialog = ref(null)
@@ -39,14 +39,12 @@ function formatDuration(minutes) {
   return `${(value / 60).toLocaleString('zh-CN', { maximumFractionDigits: 1 })} 小时`
 }
 
-async function sync(initial = false) {
+async function sync() {
   if (syncing.value) return
   syncing.value = true
   errorMessage.value = ''
   try {
-    library.value = await refreshSteamLibrary()
-    if (!initial) notify('Steam 游戏库已重新同步')
-    window.location.reload()
+    await refreshSteamLibrary()
   } catch (error) {
     errorMessage.value = error?.message || 'Steam 同步失败，请稍后重试'
   } finally {
@@ -60,7 +58,7 @@ async function loadInitial() {
   try {
     const data = await fetchSteamLibrary()
     library.value = data
-    if ((!data.synced || !data.gameCount) && user.value?.steamVerified) await sync(true)
+    if ((!data.synced || !data.gameCount) && user.value?.steamVerified) await sync()
   } catch (error) {
     errorMessage.value = error?.message || '无法读取 Steam 游戏库'
   } finally {

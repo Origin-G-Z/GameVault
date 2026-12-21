@@ -117,3 +117,43 @@ test('目录按 Steam 当前在线人数与热销榜排名筛选和排序，未�
   assert.equal(fallback.items[0].currentPlayers, null)
   assert.equal(fallback.popularity.available, false)
 })
+
+test('进入目录时增量合并新游戏与更名，翻页复用缓存，6 小时后全量删除下架项', async () => {
+  let clock = 100000
+  const calls = []
+  const batches = [
+    [{ appId: 10, name: 'Old' }, { appId: 30, name: 'B' }],
+    [{ appId: 10, name: 'New' }, { appId: 20, name: 'A' }],
+    [], null, [{ appId: 20, name: 'A' }],
+  ]
+  const read = createCatalogCache(async since => {
+    calls.push(since)
+    const batch = batches.shift()
+    if (!batch) throw Error('offline')
+    return batch
+  }, () => clock)
+  await read(true)
+  clock += 3000
+  const [a, b] = await Promise.all([read(true), read(true)])
+  assert.deepEqual(a.apps.map(app => app.name), ['New', 'A', 'B'])
+  assert.equal(a.apps, b.apps)
+  await read()
+  assert.deepEqual(calls, [0, 99])
+  clock += 1000
+  assert.equal((await read(true)).apps, a.apps)
+  assert.equal((await read(true)).stale, true)
+  assert.equal((await read()).apps, a.apps)
+  clock += 21600000
+  assert.deepEqual((await read(true)).apps, [{ appId: 20, name: 'A' }])
+  assert.deepEqual(calls, [0, 99, 102, 103, 0])
+})
+
+test('Steam 增量请求携带时间戳，允许没有发生变更', async () => {
+  for (const payload of [{}, { apps: [] }]) {
+    const result = await fetchSteamCatalog(async url => {
+      assert.equal(new URL(url).searchParams.get('if_modified_since'), '12345')
+      return batch(payload)
+    }, settings, 12345)
+    assert.deepEqual(result, [])
+  }
+})

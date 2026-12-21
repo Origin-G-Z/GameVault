@@ -352,6 +352,10 @@
   transition: opacity .24s, transform .55s cubic-bezier(.15,.55,.3,1);
 }
 .cover-img.is-loading { opacity: 0; }
+.card-badge {
+  position: absolute; bottom: 0; left: 0; max-width: 100%; padding: 3px 10px;
+  background: var(--accent); color: var(--ink); font: 800 12px/1.5 var(--display);
+}
 .skeleton {
   position: absolute;
   inset: 0;

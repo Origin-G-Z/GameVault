@@ -56,7 +56,10 @@ const title = computed(() => {
       <img class="cover-img" :class="loaded ? 'is-loaded' : 'is-loading'" alt=""
            :src="showCover || loaded ? coverSrc : undefined" :data-src="coverSrc"
            @load="loaded = true" @error="coverError">
-      <span v-if="badge" class="card-badge">{{ badge }}</span>
+      <span v-if="game.steamChange" class="card-badge">
+        {{ game.steamChange.added ? '新入库' : '+' + formatPlaytime(game.steamChange.minutes) }}
+      </span>
+      <span v-else-if="badge" class="card-badge">{{ badge }}</span>
     </div>
     <div class="card-content">
       <div class="card-heading">

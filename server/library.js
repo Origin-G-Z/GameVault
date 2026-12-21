@@ -97,11 +97,12 @@ export function buildViewerGames(demoGames, steamGames) {
   return steamGames.map(row => {
     const appId = Number(row.app_id)
     const matched = demoByAppId.get(appId)
-    const hours = hoursFromMinutes(row.playtime_forever_minutes)
+    const playtimeMinutes = Number(row.playtime_forever_minutes)
+    const hours = hoursFromMinutes(playtimeMinutes)
     if (matched) {
       return {
         ...matched,
-        hours,
+        hours, playtimeMinutes,
         twoWeeksMinutes: Number(row.playtime_2weeks_minutes) || 0,
         hasIntro: true,
       }
@@ -116,7 +117,7 @@ export function buildViewerGames(demoGames, steamGames) {
       platforms: ['PC'],
       genres: [],
       rating: null,
-      hours,
+      hours, playtimeMinutes,
       twoWeeksMinutes: Number(row.playtime_2weeks_minutes) || 0,
       hasIntro: false,
     }
