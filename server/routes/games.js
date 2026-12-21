@@ -2,17 +2,25 @@ import { Router } from 'express'
 import { query, jsonValue } from '../db.js'
 import { PENDING_INTRO, readCatalogGames, readViewerGames } from '../library.js'
 import { catalogPage, createCatalogCache } from '../steamCatalog.js'
+import { createChartsCache } from '../steamCharts.js'
 
 const router = Router()
 const readSteamCatalog = createCatalogCache()
+const readSteamCharts = createChartsCache()
 
 router.get('/steam-catalog', async (req, res) => {
   const snapshot = await readSteamCatalog()
+  let charts = null
+  try {
+    charts = await readSteamCharts()
+  } catch (error) {
+    console.error('[steam-charts]', error?.code || error?.name || 'unavailable')
+  }
   const owned = req.user && req.query.outside === '1'
     ? await query('SELECT app_id FROM user_steam_games WHERE user_id = ?', [req.user.id]) : []
   const aliases = req.query.q
     ? await query('SELECT steam_appid, title, en FROM games WHERE steam_appid IS NOT NULL') : []
-  res.json(catalogPage(snapshot, req.query, new Set(owned.map(row => Number(row.app_id))), aliases))
+  res.json(catalogPage(snapshot, req.query, new Set(owned.map(row => Number(row.app_id))), aliases, charts))
 })
 
 router.get('/', async (req, res) => {

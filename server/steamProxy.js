@@ -1,7 +1,20 @@
 import { execFile } from 'node:child_process'
+import tls from 'node:tls'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
 import { EnvHttpProxyAgent } from 'undici'
+
+// Node 的默认根证书可能不包含 Windows 系统或安全软件安装的证书；在支持的版本中合并。
+export function trustSystemCertificates() {
+  if (typeof tls.getCACertificates !== 'function' || typeof tls.setDefaultCACertificates !== 'function') return false
+  try {
+    const certs = [...new Set([...tls.getCACertificates('default'), ...tls.getCACertificates('system')])]
+    tls.setDefaultCACertificates(certs)
+    return true
+  } catch {
+    return false
+  }
+}
 
 // 只交给系统目标站点的源地址，不传入 Steam Key、用户参数或代理凭据。
 async function windowsProxies(origins) {
@@ -62,6 +75,7 @@ export async function resolveSteamProxy(apiBase, env = process.env, platform = p
 let proxy
 
 export async function configureSteamProxy(apiBase) {
+  trustSystemCertificates()
   proxy = await resolveSteamProxy(apiBase)
   console.log('Steam 网络连接：' + proxy.source)
 }

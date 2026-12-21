@@ -1,6 +1,6 @@
 # 🎮 GameVault · 个人游戏档案与深度鉴赏库
 
-**v9.2.2** 使用 Vue 3、Vite、Express 与 MySQL 构建。「游戏库」分为个人 Steam 库存和公开的 Steam 商店目录。访客可浏览商店目录，也可浏览示例账户的 31 款游戏、2077 小时游玩记录、31 篇评测与公开评论。绑定并同步 Steam 后，游戏库、游玩足迹和数据看板使用个人 Steam 库存与时长。登录统一使用注册邮箱与密码；用户名仍用于注册、@用户名和账号展示。页脚新增「意见反馈」弹窗，访客和登录用户都可提交分类反馈；反馈保存到 MySQL，并尝试邮件通知管理员。
+**v9.3.0** 使用 Vue 3、Vite、Express 与 MySQL 构建。「游戏库」分为个人 Steam 库存和公开的 Steam 商店目录。访客可浏览商店目录，也可浏览示例账户的 31 款游戏、2077 小时游玩记录、31 篇评测与公开评论。绑定并同步 Steam 后，游戏库、游玩足迹和数据看板使用个人 Steam 库存与时长。登录统一使用注册邮箱与密码；用户名仍用于注册、@用户名和账号展示。页脚新增「意见反馈」弹窗，访客和登录用户都可提交分类反馈；反馈保存到 MySQL，并尝试邮件通知管理员。「所有游戏库」新增 Steam 官方当前在线人数与全球周热销榜筛选。
 
 通过页头账户菜单或页脚进入[个人主页](pages/profile.html)，可编辑头像、签名与主题封面，回看游戏成就、评分和评论。个人主页默认仅本人可见。访客和离线版展示示例档案。
 
@@ -28,7 +28,7 @@ npm start
 
 **从 v9.2.0 升级**　运行 `npm ci` 安装新增依赖，然后重启后端。无需改表或重新导入数据。
 
-**Steam 网络连接**　Windows 上执行 `npm start`、`npm run dev:server` 或 `node server/index.js`，后端都会在启动时读取运行账号的系统代理，分别检查 Steam Web API 和社区验证地址。适用于商店目录、个人库存、成就和绑定回验。启动日志显示连接方式，不打印代理地址或凭据。先打开代理软件并启用系统代理，修改代理设置后重启后端即可。
+**Steam 网络连接**　Windows 上执行 `npm start`、`npm run dev:server` 或 `node server/index.js`，后端都会在启动时读取运行账号的系统代理，分别检查 Steam Web API 和社区验证地址。适用于商店目录、个人库存、成就和绑定回验。启动日志显示连接方式，不打印代理地址或凭据。先打开代理软件并启用系统代理，修改代理设置后重启后端即可。支持的 Node 版本会在启动时合并系统根证书，避免本机代理或安全软件的证书导致 Steam HTTPS 校验失败。
 
 - 没有系统代理时直接连接。自动检测失败时会提示并直连。可在 `.env` 设置 `GAMEVAULT_SYSTEM_PROXY=false` 关闭 Windows 自动检测。
 - 各平台都可在环境变量或 `.env` 中显式设置 `HTTPS_PROXY`、`HTTP_PROXY`，优先于自动检测。可用 `NO_PROXY` 排除特定主机，设置 `NO_PROXY=*` 则全部直连。回环地址默认绕过代理。配置示例见 [环境变量模板](.env.example)。
@@ -178,7 +178,7 @@ Vite 会把 `/api` 代理到 `API_PROXY_TARGET`（默认 `http://127.0.0.1:3000`
 ### 7. 其他
 
 - **SEO 与分享**　`description` / `keywords` / `author` 与 OG、Twitter 分享卡片标签。详情页会根据当前游戏动态注入标题与封面
-- **页脚**　首页、游戏库选择页、我的游戏库、所有游戏库、详情页、个人主页和数据看板共用三栏 `<footer>`，窄屏纵向排列。包含品牌、六个游戏平台官网链接、站内快捷入口、技术栈、版本徽章（`v9.2.2 · Vue 3 · Vite`）与版权。首页页脚位于「游玩足迹」/ 登录区之后，可以返回顶部、打开游戏库或进入数据看板。
+- **页脚**　首页、游戏库选择页、我的游戏库、所有游戏库、详情页、个人主页和数据看板共用三栏 `<footer>`，窄屏纵向排列。包含品牌、六个游戏平台官网链接、站内快捷入口、技术栈、版本徽章（`v9.3.0 · Vue 3 · Vite`）与版权。首页页脚位于「游玩足迹」/ 登录区之后，可以返回顶部、打开游戏库或进入数据看板。
 - **意见反馈**　在线版页脚的「意见反馈」按钮可打开弹窗、续写本页草稿或查看后台发送结果。访客和登录用户都可提交；登录用户自动带入账号邮箱。提交成功后显示反馈编号并保存在数据库，同时尝试邮件通知管理员。
 
 ### 8. 数据看板
@@ -232,8 +232,9 @@ Vite 会把 `/api` 代理到 `API_PROXY_TARGET`（默认 `http://127.0.0.1:3000`
 ### 13. 游戏库选择与玩家评论
 
 - **游戏库**　`pages/libraries.html` 是统一入口。选择「我的游戏库」可进入 `pages/library.html`，查看当前账号同步的 Steam 库存、时长和收藏。访客点击会打开登录，另有标明来源的示例库。未绑定账号时，按页面提示前往个人主页验证 Steam。
-- **所有游戏库**　`pages/catalog.html` 向在线版访客开放。服务端通过 [Steam IStoreService/GetAppList](https://partner.steamgames.com/doc/webapi/IStoreService#GetAppList) 分批获取有名称的游戏，排除 DLC、软件、视频和硬件。目录按 AppID 排序，每页 24 款，可跳页、搜索 Steam 原名、AppID 或站内已有的中文别名。已有个人库存时可筛选「仅看未拥有」。有站内资料或已拥有的游戏可进入详情，其他游戏直接前往 Steam 商店。封面加载失败时显示游戏名。
-- **缓存与离线**　服务端首次访问需要等待完整拉取，之后在进程内缓存 6 小时。过期后下次访问触发后台刷新，失败则保留上一次完整结果。重启服务后会重新拉取。双击 HTML 的离线版仍可浏览内置示例，完整目录与账号同步需要在线版。
+- **所有游戏库**　`pages/catalog.html` 向在线版访客开放。服务端通过 [Steam IStoreService/GetAppList](https://partner.steamgames.com/doc/webapi/IStoreService#GetAppList) 分批获取有名称的游戏，排除 DLC、软件、视频和硬件。目录默认按 AppID 升序，每页 24 款，可跳页、搜索 Steam 原名、AppID 或站内已有的中文别名。已有个人库存时可筛选「仅看未拥有」；新增按 Steam 官方「当前在线人数」和「热销榜排名」筛选、排序。有站内资料或已拥有的游戏可进入详情，其他游戏直接前往 Steam 商店。封面加载失败时显示游戏名。
+- **官方热度筛选**　「当前在线」来自 Steam 官方实时在线榜前 100，可选 1 万+ / 5 万+ / 10 万+；「热销榜」来自 Steam 官方全球周热销榜前 100，可选前 10 / 前 50 / 前 100。排序可选 AppID 升序 / 降序、当前在线（高→低）、热销榜（高→低）。两个榜单之外的卡片显示「未上榜」并排在最后。**Steam 不公开全目录的下载量和购买量，这两项是官方热度榜单而不是销量或下载数字**；卡片和筛选条件都以「当前在线」「热销榜」命名。
+- **缓存与离线**　服务端首次访问需要等待完整拉取，之后目录在进程内缓存 6 小时，在线榜 / 热销榜热度缓存 5 分钟（过期后后台刷新，失败保留旧快照；单次网络失败重试一次）。热度榜不可用目录仍正常返回，此时显示「Steam 热度数据暂时不可用」并忽略热度筛选。重启服务后会重新拉取。双击 HTML 的离线版仍可浏览内置示例，完整目录与账号同步需要在线版。
 - **未拥有游戏的详情与返回**　从目录打开不在自己库存中的示例游戏时，详情页显示「不在你的 Steam 库存」提示、仍可阅读完整简介与评论；顶部没有收藏按钮，评分面板只显示均分和「暂不能评分」说明，不渲染滑块；「返回所有游戏库」可恢复搜索、排序和页码。访问记录只记录自己的库存游戏。
 - **评论范围与权限**　每款游戏详情页底部新增「玩家评论」区。所有登录 / 注册用户都可以评论全站任意示例游戏（无需拥有）以及自己 Steam 库存中的 Steam 独有游戏；评论按 Steam AppID 全局共享，同一款游戏的不同用户看到同一棵树。访客只读：能查看评论及点赞数，点击发表、回复或点赞会打开登录 / 注册弹窗。
 - **浏览讨论**　详情页顶部的评论按钮可直达 `#comments`。默认最新话题在前，可改为最早或最热。最热按主评论获赞数排序，同赞时优先显示较新话题。每个话题可以折叠所有下级回复。桌面侧栏统计话题数、回复数和参与玩家数。
@@ -257,6 +258,7 @@ Vite 会把 `/api` 代理到 `API_PROXY_TARGET`（默认 `http://127.0.0.1:3000`
 - 评分保存在 `user_ratings (user_id, app_id, score)`，以 `(user_id, app_id)` 为联合主键；`app_id` 是 Steam AppID，示例游戏的 `games.steam_appid` 与登录用户库存的 AppID 一致，所以两边的票能汇总到同一款游戏。`server/library.js` 的 `applyRatingStats()` 把聚合结果附到 `/api/games`；`server/routes/ratings.js` 负责校验 0–10 分、0.5 步进并 upsert / 删除。重跑 `db:setup` 只重置示例账户的 31 票，不会删除真实用户评分。
 - 评论保存在 `game_comments`（`app_id`、`user_id`、`parent_id`、`depth`、最长 500 字的 `content`、UTC `created_at`）与 `game_comment_likes`（`comment_id`、`user_id` 联合主键）；`parent_id` 自引用并级联，用户删除时评论和点赞一并级联。`server/comments.js` 负责内容整理、500 字校验、8 层深度限制、递归删除子树与幂等点赞；`server/routes/comments.js` 负责接口与归属校验。重跑 `db:setup` 不会清空用户评论。
 - 意见反馈保存在 `feedback`（`user_id` 可空、`category`、最长 1000 字的 `content`、`contact_email`、`page_url`、`mail_status`、UTC `created_at`）；`user_id` 在账号删除时置空，反馈保留。`server/feedback.js` 负责分类 / 内容 / 邮箱 / 页面地址校验，`server/routes/feedback.js` 负责限流、入库与邮件通知；`server/mail.js` 使用 `SMTP_*`、`MAIL_FROM`、`FEEDBACK_TO`。重跑 `db:setup` 不会清空反馈。
+- Steam 商店目录由 `server/steamCatalog.js` 拉取 `IStoreService/GetAppList`（6 小时缓存）；当前在线人数与全球周热销榜由 `server/steamCharts.js` 拉取 `ISteamChartsService/GetGamesByConcurrentPlayers` 与 `IStoreTopSellersService/GetWeeklyTopSellers`（5 分钟缓存）。两个官方榜单都只取前 100 名，未上榜保持 `null`，不估算销量或下载量；热度榜失败不影响目录，目录请求和热度请求在网络失败时各重试一次。
 - 示例账户由 `server/db/setup.js` 幂等维护：`games` / `reviews` 的 31 条内容都挂在 `users.is_demo = 1` 名下，`games.steam_appid` 唯一且用于匹配 Steam 库存，`games.two_weeks_minutes` 保存示例近两周分钟数；`user_favorites` / `user_recent` 已移除指向示例 `games` 的外键，以允许登录用户收藏 `steam-<AppID>` 这类 Steam 独有游戏。`user_steam_games.name` 来自 Steam，不写入示例目录。
 - 登录会话在 `HttpOnly`、`SameSite=Lax` 的 `gv_session` Cookie 中（默认 30 天，`SESSION_TTL_DAYS` 可调），数据库只存 SHA-256 摘要；退出会删除对应会话。生产 HTTPS 部署请设 `COOKIE_SECURE=true`。数据库凭据只放在被 Git 忽略的 `.env`。
 - Steam Web API Key 仅放在服务端 `STEAM_API_KEY` 中。Steam 登录验证、数据读取使用不同接口，详见 [HTTP 接口说明](docs/api.md)。
@@ -268,6 +270,7 @@ Vite 会把 `/api` 代理到 `API_PROXY_TARGET`（默认 `http://127.0.0.1:3000`
 
 | 版本 | 主要内容 |
 | --- | --- |
+| v9.3.0 | 「所有游戏库」新增 Steam 官方热度筛选与排序：当前在线人数（官方实时在线榜前 100，支持 1 万+ / 5 万+ / 10 万+）与全球周热销榜排名（前 10 / 50 / 100），卡片显示两项数据，未上榜明确标记并排在最后；热度缓存 5 分钟、失败降级不影响目录；新增 `server/steamCharts.js` 与测试，优化 Steam 请求重试和系统根证书支持。Steam 不公开全目录下载量 / 购买量，界面使用官方热度指标而非销量数字。 |
 | v9.2.2 | 核验 Saira 字体授权，在线构建补齐 OFL 许可，页脚新增授权链接，系统字体改用通用字体族。 |
 | v9.2.1 | 后端启动时自动检测 Windows 系统代理，Steam 目录、库存、成就和绑定回验共用连接设置。支持环境变量覆盖和直连例外。 |
 | v9.2.0 | 新增游戏库选择页，统一首页与导航入口。接入 Steam 商店全量游戏目录，支持服务端缓存、分页、搜索、库存筛选和详情返回。 |

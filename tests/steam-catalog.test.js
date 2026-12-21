@@ -34,6 +34,16 @@ test('Steam 目录拒绝缺失配置、无效响应与重复游标，错误不�
     error => error.status === 503 && !error.message.includes('key='))
 })
 
+test('Steam 目录单批网络失败后重试一次', async () => {
+  let calls = 0
+  const apps = await fetchSteamCatalog(async () => {
+    if (++calls === 1) throw Error('flaky network')
+    return batch({ apps: [{ appid: 10, name: 'One' }] })
+  }, settings)
+  assert.equal(calls, 2)
+  assert.deepEqual(apps.map(app => app.appId), [10])
+})
+
 test('目录缓存合并并发请求，过期后失败保留旧数据，冷却后可恢复', async () => {
   let calls = 0, clock = 0
   const read = createCatalogCache(async () => {
@@ -68,7 +78,42 @@ test('目录搜索支持站内别名与 AppID，筛选按当前用户隔离，�
   assert.equal(view.page, 2)
   assert.equal(view.total, 48)
   assert.equal(view.count, 49)
-  assert.deepEqual(view.items.at(-1), { appId: 101, name: 'Game' })
+  assert.deepEqual(view.items.at(-1), { appId: 101, name: 'Game', currentPlayers: null, topSellerRank: null })
   assert.equal(catalogPage(snapshot, filters).items[0].appId, 100)
   assert.equal(catalogPage(snapshot, { page: -1 }).items[0].appId, 100)
+})
+
+test('目录按 Steam 当前在线人数与热销榜排名筛选和排序，未上榜保留 null', () => {
+  const apps = Array.from({ length: 49 }, (_, i) => ({ appId: 100 + i, name: 'Game', search: 'game' }))
+  const snapshot = { apps, updatedAt: 123, stale: false }
+  const charts = {
+    currentPlayers: new Map([[100, 60000], [101, 12000], [102, 180000]]),
+    topSellerRanks: new Map([[100, 4], [102, 1]]),
+    updatedAt: 456, stale: false, currentUpdatedAt: 111, topSellerWeek: 222,
+  }
+
+  const players = catalogPage(snapshot, { order: 'players' }, new Set(), [], charts)
+  assert.deepEqual(players.items.slice(0, 4).map(item => item.appId), [102, 100, 101, 103])
+  assert.equal(players.items[0].currentPlayers, 180000)
+  assert.equal(players.items[0].topSellerRank, 1)
+  assert.equal(players.items.at(-1).currentPlayers, null)
+  assert.equal(players.items.at(-1).topSellerRank, null)
+
+  const sellers = catalogPage(snapshot, { order: 'topSeller' }, new Set(), [], charts)
+  assert.deepEqual(sellers.items.slice(0, 3).map(item => item.appId), [102, 100, 101])
+  assert.equal(sellers.items[2].topSellerRank, null)
+
+  assert.deepEqual(catalogPage(snapshot, { minPlayers: '50000' }, new Set(), [], charts).items.map(item => item.appId), [100, 102])
+  assert.deepEqual(catalogPage(snapshot, { topSellerMax: '5' }, new Set(), [], charts).items.map(item => item.appId), [100, 102])
+  assert.equal(catalogPage(snapshot, { minPlayers: '50000', order: 'players', page: '2' }, new Set(), [], charts).total, 2)
+  assert.deepEqual(players.popularity, {
+    available: true, updatedAt: 456, stale: false, currentUpdatedAt: 111, topSellerWeek: 222,
+  })
+
+  // 热度数据不可用时忽略热度筛选与排序，目录仍可搜索和翻页。
+  const fallback = catalogPage(snapshot, { minPlayers: '50000', order: 'players' }, new Set(), [], null)
+  assert.equal(fallback.total, 49)
+  assert.equal(fallback.items[0].appId, 100)
+  assert.equal(fallback.items[0].currentPlayers, null)
+  assert.equal(fallback.popularity.available, false)
 })

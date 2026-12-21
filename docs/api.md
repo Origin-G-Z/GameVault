@@ -80,7 +80,7 @@ STEAM_API_KEY=……
 | --- | --- | --- |
 | GET | `/health` | 200，`{ "ok": true, "database": "connected" }` |
 | GET | `/games` | 200，按当前会话返回游戏数组：访客是示例账户 31 款；登录用户是自己的 Steam 库存映射结果（按时长倒序）；未同步时为空数组。每项含 `rating`（所有用户平均）、`ratingCount`、`myRating` |
-| GET | `/games/steam-catalog` | 200，公开 Steam 游戏目录，支持 `q`、`page`、`order` 和 `outside` |
+| GET | `/games/steam-catalog` | 200，公开 Steam 游戏目录，支持 `q`、`page`、`order`、`outside`、`minPlayers`、`topSellerMax`；每项带 `currentPlayers`、`topSellerRank` |
 | GET | `/games?scope=all` | 200，返回站内 31 款示例游戏。登录用户每项带 `inLibrary: true/false`（是否在自己的 Steam 库存），自己库中的游戏使用自己的 Steam 时长，未拥有游戏使用示例资料与示例时长；访客返回 `inLibrary: false` |
 | GET | `/games/:id/review` | 200，返回一篇评测；登录用户的 `steam-<AppID>` 没有示例简介时返回 `pending: true` 的占位正文 |
 | GET | `/games/:id/comments` | 200，返回该 Steam AppID 的平铺评论树数据、点赞数与当前用户是否已赞；访客可读，登录用户可以评论任意示例游戏或自己库存独有的游戏 |
@@ -374,16 +374,18 @@ X-Requested-With: GameVault
 
 ### Steam 商店目录和示例游戏
 
-`GET /api/games/steam-catalog?page=1&q=Portal&order=desc&outside=1` 面向访客与登录玩家，供「所有游戏库」使用。
+`GET /api/games/steam-catalog?page=1&q=Portal&order=players&minPlayers=50000&topSellerMax=50&outside=1` 面向访客与登录玩家，供「所有游戏库」使用。
 
-- 服务端使用 `STEAM_API_KEY` 调用 [IStoreService/GetAppList](https://partner.steamgames.com/doc/webapi/IStoreService#GetAppList)，每批最多 50,000 条。仅请求游戏，忽略空名称，按 AppID 去重。进程内共享完整目录 6 小时，首次请求合并加载。过期后异步刷新，失败则沿用旧快照，等待 30 秒再接受刷新。没有快照时，缺少配置或连接失败返回 503，上游响应异常返回 502。
-- `q` 可传 Steam 名称、站内中文别名或 AppID。默认按 AppID 升序，`order=desc` 降序。页码从 1 开始，每页 24 款。登录时 `outside=1` 按本次会话的 Steam 库存排除已拥有游戏，访客忽略该参数。个人库存不会写入公共快照。
-- 返回 `{ items: [{ appId, name }], count, total, page, pages, updatedAt, stale }`。count 是全量条数，total 是筛选后条数，updatedAt 是毫秒时间戳，stale 标记最近一次后台刷新是否失败。
+- 服务端使用 `STEAM_API_KEY` 调用 [IStoreService/GetAppList](https://partner.steamgames.com/doc/webapi/IStoreService#GetAppList)，每批最多 50,000 条。仅请求游戏，忽略空名称，按 AppID 去重。单批网络失败会重试一次。进程内共享完整目录 6 小时，首次请求合并加载。过期后异步刷新，失败则沿用旧快照，等待 30 秒再接受刷新。没有快照时，缺少配置或连接失败返回 503，上游响应异常返回 502。
+- **热度数据说明**：Steam 没有公开全目录的下载量或购买量。本接口的 `currentPlayers` 来自 Steam 官方实时在线榜（[Most Played](https://store.steampowered.com/charts/mostplayed) 页使用的 `ISteamChartsService/GetGamesByConcurrentPlayers`），`topSellerRank` 来自 Steam 官方全球周热销榜（[Weekly Top Sellers](https://store.steampowered.com/charts/topsellers/global/) 页使用的 `IStoreTopSellersService/GetWeeklyTopSellers`）。两个榜单都只有前 100 名：未上榜的条目不推测数值，`currentPlayers` 与 `topSellerRank` 均为 `null`，界面上显示「未上榜」；热销榜是排名，不是销量数字。
+- 热度榜在进程内单独缓存 5 分钟，合并并发刷新，失败时沿用旧快照；单次网络请求失败重试一次。目录接口先取游戏目录再取热度榜，热度榜失败不影响目录返回，此时 `popularity.available` 为 `false`，热度筛选和热度排序会被忽略。
+- `q` 可传 Steam 名称、站内中文别名或 AppID。`order` 支持 `asc`（默认，AppID 升序）、`desc`（AppID 降序）、`players`（当前在线人数从高到低，未上榜排最后）和 `topSeller`（周热销榜排名从高到低，未上榜排最后）。`minPlayers` 为当前在线人数下限（界面提供 10,000 / 50,000 / 100,000）；`topSellerMax` 为热销榜最高名次（界面提供前 10 / 前 50 / 前 100）。两者都只匹配有官方榜单数据的游戏，可与其他条件同时使用。页码从 1 开始，每页 24 款。登录时 `outside=1` 按本次会话的 Steam 库存排除已拥有游戏，访客忽略该参数。个人库存不会写入公共快照。
+- 返回 `{ items: [{ appId, name, currentPlayers, topSellerRank }], count, total, page, pages, updatedAt, stale, popularity }`。count 是全量条数，total 是筛选后条数，updatedAt 是目录毫秒时间戳，stale 标记目录最近一次后台刷新是否失败。`popularity` 为 `{ available, updatedAt, stale, currentUpdatedAt, topSellerWeek }`：前两项表示热度数据是否可用与缓存时间，`currentUpdatedAt` 是在线榜更新时间，`topSellerWeek` 是周热销榜的周起始时间；全部为毫秒时间戳或 `null`。
 - 浏览器按 AppID 匹配个人游戏和站内资料。其余条目链接至 Steam 商店。个人库继续使用 `GET /api/games`，`GET /api/games?scope=all` 保留站内的 31 款示例资料。
 
 - 访客调用时每项 `inLibrary: false`；登录用户每项带 `inLibrary: true/false`，表示该 AppID 是否在自己的 Steam 库存中。
 - 已在库存中的游戏使用自己的 Steam `hours` 与 `twoWeeksMinutes`；不在库存中的游戏保留示例资料与示例时长，同时仍带聚合后的 `rating`、`ratingCount`、`myRating`。
-- 目录页面支持服务端搜索和「仅看未拥有」筛选，卡片链接带 `from=catalog`；未拥有的游戏也能进入 `detail.html?id=...&from=catalog` 阅读评测与评论，顶部显示「不在你的 Steam 库存」，隐藏收藏按钮和评分滑块，仅展示评分均分。`GET /api/games/:id/review` 与评论接口对这类示例游戏正常可用；评分 `PUT /api/me/ratings/:id` 仍只接受自己库存里的游戏（未拥有返回 404）。
+- 目录页面支持服务端搜索、「仅看未拥有」、当前在线人数下限和热销榜名次筛选，以及按当前在线 / 热销榜排序；卡片链接带 `from=catalog`，筛选与排序参数随 `catalogQuery` 一起保留，返回目录可以恢复。未拥有的游戏也能进入 `detail.html?id=...&from=catalog` 阅读评测与评论，顶部显示「不在你的 Steam 库存」，隐藏收藏按钮和评分滑块，仅展示评分均分。`GET /api/games/:id/review` 与评论接口对这类示例游戏正常可用；评分 `PUT /api/me/ratings/:id` 仍只接受自己库存里的游戏（未拥有返回 404）。
 - 登录用户自己 Steam 库存中独有的 `steam-<AppID>` 可从个人游戏库或商店目录进入，不在 31 款示例目录中，但同样可以评论。
 
 ## 玩家评论
