@@ -1,4 +1,5 @@
 import { config } from './config.js'
+import { steamFetch } from './steamProxy.js'
 
 export class SteamError extends Error {
   constructor(message, status = 502, code = 'STEAM_ERROR') {
@@ -62,7 +63,7 @@ export async function fetchOwnedGames(steamId) {
   let lastNetworkError
   for (let attempt = 0; attempt < 2; attempt += 1) {
     try {
-      response = await fetch(url, {
+      response = await steamFetch(url, {
         signal: AbortSignal.timeout(config.steamTimeoutMs),
         headers: { Accept: 'application/json' },
       })

@@ -1,5 +1,6 @@
 import { config } from './config.js'
 import { SteamError } from './steam.js'
+import { steamFetch } from './steamProxy.js'
 
 const batchSize = 50000
 const pageSize = 24
@@ -7,7 +8,7 @@ const refreshMs = 6 * 60 * 60 * 1000
 const normalize = text => text.replace(/[™®©]/g, '').normalize('NFKC').toLowerCase()
 
 // 此目录仅含 Steam 商店的游戏。完整读取最后一批后才能替换在线索引。
-export async function fetchSteamCatalog(request = fetch, settings = config) {
+export async function fetchSteamCatalog(request = steamFetch, settings = config) {
   if (!settings.steamApiKey) throw new SteamError('服务器尚未配置 Steam API Key', 503)
   const apps = new Map()
   let cursor = 0

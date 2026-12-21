@@ -2,6 +2,7 @@ import { Router } from 'express'
 import { query, transaction } from '../db.js'
 import { requireUser } from '../auth.js'
 import { fetchOwnedGames } from '../steam.js'
+import { steamFetch } from '../steamProxy.js'
 import { config } from '../config.js'
 import { rateLimit } from 'express-rate-limit'
 
@@ -50,7 +51,7 @@ router.get('/achievements/:id', rateLimit({ windowMs: 60000, limit: 30, message:
   if (!config.steamApiKey) return res.status(503).json({ error: '站点尚未配置 Steam API Key' })
   const params = new URLSearchParams({ key: config.steamApiKey, steamid: req.user.steamId, appid: appId, l: 'schinese' })
   try {
-    const response = await fetch(config.steamApiBase + '/ISteamUserStats/GetPlayerAchievements/v1/?' + params,
+    const response = await steamFetch(config.steamApiBase + '/ISteamUserStats/GetPlayerAchievements/v1/?' + params,
       { signal: AbortSignal.timeout(config.steamTimeoutMs), redirect: 'error' })
     const stats = (await response.json()).playerstats
     if (!response.ok || !stats?.success || !Array.isArray(stats.achievements)) {

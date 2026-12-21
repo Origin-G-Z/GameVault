@@ -2,6 +2,7 @@ import { config } from './config.js'
 import { createApp } from './app.js'
 import { pool } from './db.js'
 import { ensureAccounts } from './db/accounts.js'
+import { configureSteamProxy } from './steamProxy.js'
 
 try {
   await pool.query('SELECT 1')
@@ -12,6 +13,7 @@ try {
 }
 
 await ensureAccounts(pool)
+await configureSteamProxy(config.steamApiBase)
 const app = createApp()
 const server = app.listen(config.port, config.host, () => {
   console.log(`GameVault 已启动：http://${config.host}:${config.port}`)

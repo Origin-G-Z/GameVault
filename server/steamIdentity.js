@@ -1,4 +1,5 @@
 import { normalizeSteamId } from '../src/services/identity.js'
+import { steamFetch } from './steamProxy.js'
 
 const endpoint = 'https://steamcommunity.com/openid/login'
 const ns = 'http://specs.openid.net/auth/2.0'
@@ -13,7 +14,7 @@ export function steamLoginURL(origin, returnTo) {
 }
 
 // 只向固定的 Steam 端点回验。调用方还须原子消费绑定到当前会话的 state。
-export async function verifySteamIdentity(query, returnTo, request = fetch, now = Date.now()) {
+export async function verifySteamIdentity(query, returnTo, request = steamFetch, now = Date.now()) {
   const data = new URLSearchParams()
   for (const [key, value] of Object.entries(query)) {
     if (!key.startsWith('openid.')) continue
