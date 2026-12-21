@@ -1,9 +1,13 @@
 <script setup>
 import { computed, ref } from 'vue'
 import { games, user, accountRepository } from '../../store.js'
+import FilterSelect from '../FilterSelect.vue'
 import SiteIcon from '../SiteIcon.vue'
 
 defineEmits(['security'])
+const gameOptions = games.map(game => ({
+  value: game.id, label: game.title, keywords: [game.en, game.steamAppId].join(' '),
+}))
 const gameId = ref(games[0]?.id)
 const selected = computed(() => games.find(game => game.id === gameId.value))
 const loading = ref(false)
@@ -39,9 +43,8 @@ async function load() {
       <div class="pf-achieve-pick">
         <img :src="selected.cover" alt="">
         <div>
-          <select v-model="gameId" aria-label="选择游戏" :disabled="loading" @change="list = null; load()">
-            <option v-for="game in games" :key="game.id" :value="game.id">{{ game.title }}</option>
-          </select>
+          <FilterSelect v-model="gameId" :options="gameOptions" label="选择游戏" icon="library" searchable
+                        :disabled="loading" @change="list = null; load()" />
           <template v-if="list">
             <b>已解锁 {{ unlocked.length }} / {{ list.length }}</b>
             <progress :max="list.length || 1" :value="unlocked.length" aria-label="游戏成就进度"></progress>
@@ -51,9 +54,11 @@ async function load() {
       </div>
       <p v-if="error" class="pf-error" role="alert">{{ error }}</p>
       <template v-if="list">
-        <div class="pf-tools">
+        <div class="pf-tools pf-achievement-filters" role="group" aria-label="成就状态">
           <button v-for="(label, name) in { all: '全部', unlocked: '已解锁', locked: '未解锁' }" :key="name"
-                  class="pf-secondary" :aria-pressed="filter === name" @click="filter = name; shown = 12">{{ label }}</button>
+                  class="pf-secondary" :aria-pressed="filter === name" @click="filter = name; shown = 12">{{ label }}
+            <span>{{ name === 'all' ? list.length : name === 'unlocked' ? unlocked.length : list.length - unlocked.length }}</span>
+          </button>
         </div>
         <div v-for="item in filtered.slice(0, shown)" :key="item.name" class="pf-check">
           <SiteIcon :name="item.unlocked ? 'medal' : 'lock'" />

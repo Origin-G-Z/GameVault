@@ -7,6 +7,30 @@ import { createLocalProfile } from '../src/services/local.js'
 import { createApi } from '../src/services/api.js'
 import { createAssistant } from '../src/services/assistant.js'
 import { formatPlaytime, matchesTwoWeeks, TWO_WEEK_FILTERS } from '../src/services/playtime.js'
+import { countFilterOptions, matchesLibraryFilters } from '../src/services/libraryFilters.js'
+
+test('库内筛选预览与逐项换选后的游戏数一致，正确处理交叉筛选、空结果和重复标签', () => {
+  const games = [
+    { platforms: ['PC', 'PC'], genres: ['动作', '独立'], twoWeeksMinutes: 45 },
+    { platforms: ['PC', 'PS5'], genres: ['动作'], twoWeeksMinutes: 0 },
+    { platforms: ['PS5'], genres: ['独立'], twoWeeksMinutes: 60 },
+  ]
+  const filters = { platform: 'PC', genre: '动作', twoWeeks: '有游玩' }
+  const counts = countFilterOptions(games, filters)
+  assert.equal(counts.platform.get('PC'), 1)
+  assert.equal(counts.genre.get('独立'), 1)
+  assert.equal(counts.twoWeeks.get('全部'), 2)
+  assert.equal(counts.twoWeeks.get('未游玩'), 1)
+  for (const [type, options] of Object.entries({
+    platform: ['全部', 'PC', 'PS5'], genre: ['全部', '动作', '独立'], twoWeeks: TWO_WEEK_FILTERS,
+  })) {
+    for (const option of options) {
+      const expected = games.filter(game => matchesLibraryFilters(game, { ...filters, [type]: option }))
+      assert.equal(counts[type].get(option) ?? 0, expected.length)
+    }
+  }
+  assert.equal(countFilterOptions([], filters).genre.size, 0)
+})
 
 test('内置目录、封面和评测一一对应', async () => {
   const games = normalizeGames(catalog, '../')

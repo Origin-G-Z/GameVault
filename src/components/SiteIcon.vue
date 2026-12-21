@@ -6,6 +6,9 @@ defineProps({ name: { type: String, required: true } })
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2.2" aria-hidden="true">
     <template v-if="name === 'home'"><path d="M3 10 12 3l9 7v10H3Z"/><path d="M10 20v-6h4v6"/></template>
     <template v-else-if="name === 'library'"><path d="M2 4h6v16H2zM11 4h3v16h-3zM16 5l3-1 3 15-3 1Z"/></template>
+    <template v-else-if="name === 'sort'"><path d="M7 4v16l-4-4m4 4 4-4m6 4V4l-4 4m4-4 4 4"/></template>
+    <template v-else-if="name === 'pulse'"><path d="M2 12h5l3-8 4 16 3-8h5"/></template>
+    <template v-else-if="name === 'reset'"><path d="M4 10a8 8 0 1 1 2 8M4 4v6h6"/></template>
     <template v-else-if="name === 'stats'"><path d="M3 2v19h19M8 16V9m5 7V3m5 13V7"/></template>
     <template v-else-if="name === 'featured'"><path d="m12 2 3 6.7 7 .9-5.2 5 .9 7-5.7-3.5-5.9 3.5.9-7-5-5 7-.9Z"/></template>
     <template v-else-if="name === 'journey'"><path d="m2 6 7-3 6 3 7-3v15l-7 3-6-3-7 3ZM9 3v15m6-12v15"/></template>

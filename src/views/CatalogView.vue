@@ -3,25 +3,26 @@ import { computed, onBeforeUnmount, ref, shallowRef } from 'vue'
 import {
   accountRepository, catalogError, catalogGames, favorites, games, links, onlineMode, openAuth, toggleFavorite, user,
 } from '../store.js'
+import FilterSelect from '../components/FilterSelect.vue'
 import SiteIcon from '../components/SiteIcon.vue'
 
 const ORDER_OPTIONS = [
   { value: 'asc', label: 'AppID 升序' },
   { value: 'desc', label: 'AppID 降序' },
-  { value: 'players', label: '当前在线（高→低）' },
-  { value: 'topSeller', label: '热销榜（高→低）' },
+  { value: 'players', label: '在线从高到低', heat: true },
+  { value: 'topSeller', label: '热销榜优先', heat: true },
 ]
 const PLAYER_OPTIONS = [
-  { value: '', label: '当前在线：不限' },
-  { value: '10000', label: '当前在线 1 万+' },
-  { value: '50000', label: '当前在线 5 万+' },
-  { value: '100000', label: '当前在线 10 万+' },
+  { value: '', label: '不限' },
+  { value: '10000', label: '1 万人以上' },
+  { value: '50000', label: '5 万人以上' },
+  { value: '100000', label: '10 万人以上' },
 ]
 const SELLER_OPTIONS = [
-  { value: '', label: '热销榜：不限' },
-  { value: '10', label: '热销榜前 10' },
-  { value: '50', label: '热销榜前 50' },
-  { value: '100', label: '热销榜前 100' },
+  { value: '', label: '不限' },
+  { value: '10', label: '前 10 名' },
+  { value: '50', label: '前 50 名' },
+  { value: '100', label: '前 100 名' },
 ]
 const allowedValue = (options, value) => options.some(option => option.value === value) ? value : options[0].value
 const formatPlayers = value => Number(value).toLocaleString('zh-CN')
@@ -44,6 +45,20 @@ let timer, revision = 0, requestedPage = 1
 
 const heatAvailable = computed(() => result.value?.popularity?.available === true)
 const heatUnavailable = computed(() => result.value?.popularity?.available === false)
+const orderOptions = computed(() => ORDER_OPTIONS.map(option => ({
+  ...option, disabled: !!option.heat && heatUnavailable.value,
+})))
+const applied = computed(() => {
+  const chips = []
+  if (query.value.trim()) chips.push({ label: query.value.trim(), clear: () => { query.value = '' } })
+  if (outside.value) chips.push({ label: '仅看未拥有', clear: () => { outside.value = false } })
+  if (minPlayers.value) chips.push({ label: '在线 ≥ ' + formatPlayers(minPlayers.value), clear: () => { minPlayers.value = '' } })
+  if (topSellerMax.value) chips.push({ label: '热销前 ' + topSellerMax.value, clear: () => { topSellerMax.value = '' } })
+  if (order.value !== 'asc') chips.push({
+    label: ORDER_OPTIONS.find(item => item.value === order.value).label, clear: () => { order.value = 'asc' },
+  })
+  return chips
+})
 const heatMeta = computed(() => {
   const info = result.value?.popularity
   if (!info?.available) return ''
@@ -89,6 +104,16 @@ async function load(page = 1, scroll = false) {
     const data = await accountRepository().steamCatalog(filters)
     if (current !== revision) return
     result.value = data
+    // 热度服务降级时，服务端忽略榜单参数，控件与地址栏也须反映真实结果。
+    if (heatUnavailable.value) {
+      minPlayers.value = topSellerMax.value = ''
+      delete filters.minPlayers
+      delete filters.topSellerMax
+      if (ORDER_OPTIONS.find(item => item.value === order.value)?.heat) {
+        order.value = 'asc'
+        delete filters.order
+      }
+    }
     jump.value = data.page
     filters.page = data.page
     pageQuery.value = new URLSearchParams(filters).toString()
@@ -109,6 +134,7 @@ function search(event) {
 }
 
 function reset() {
+  order.value = 'asc'
   query.value = ''
   outside.value = false
   minPlayers.value = ''
@@ -144,27 +170,31 @@ onBeforeUnmount(() => {
       </div>
       <template v-else>
         <form ref="toolbar" class="index-tools" role="search" @submit.prevent="load()">
-          <label>
+          <label :class="{ filled: query }" class="index-search">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" aria-hidden="true">
               <circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/>
             </svg>
             <input v-model="query" type="search" placeholder="搜索游戏名称或 AppID" aria-label="搜索 Steam 游戏名称或 AppID"
                    maxlength="100" autocomplete="off" @input="search">
           </label>
-          <button v-if="owned.size" type="button" :aria-pressed="outside" @click="outside = !outside; load()">
-            <SiteIcon v-if="outside" name="check" /> 仅看未拥有
+          <button v-if="owned.size" class="index-outside" type="button" :aria-pressed="outside" @click="outside = !outside; load()">
+            <span><SiteIcon name="check" /></span>仅看未拥有
           </button>
-          <select v-model="minPlayers" aria-label="按当前在线人数筛选" :disabled="heatUnavailable" @change="load()">
-            <option v-for="option in PLAYER_OPTIONS" :key="option.value" :value="option.value">{{ option.label }}</option>
-          </select>
-          <select v-model="topSellerMax" aria-label="按 Steam 热销榜筛选" :disabled="heatUnavailable" @change="load()">
-            <option v-for="option in SELLER_OPTIONS" :key="option.value" :value="option.value">{{ option.label }}</option>
-          </select>
-          <select v-model="order" aria-label="游戏排序" @change="load()">
-            <option v-for="option in ORDER_OPTIONS" :key="option.value" :value="option.value">{{ option.label }}</option>
-          </select>
+          <FilterSelect v-model="minPlayers" :options="PLAYER_OPTIONS" icon="pulse" label="当前在线" stacked
+                        :active="!!minPlayers" :disabled="heatUnavailable" @change="load()" />
+          <FilterSelect v-model="topSellerMax" :options="SELLER_OPTIONS" icon="medal" label="热销榜" stacked
+                        :active="!!topSellerMax" :disabled="heatUnavailable" @change="load()" />
+          <FilterSelect v-model="order" :options="orderOptions" label="游戏排序" stacked
+                        :active="order !== 'asc'" @change="load()" />
         </form>
-        <div class="index-meta" role="status">
+        <div v-if="applied.length" class="index-applied" role="group" aria-label="生效中的筛选与排序">
+          <button v-for="(item, i) in applied" :key="i + item.label" type="button" :aria-label="'取消条件 ' + item.label"
+                  @click="item.clear(); load()">
+            <span>{{ item.label }}</span><SiteIcon name="close" />
+          </button>
+          <button class="index-reset" type="button" @click="reset"><SiteIcon name="reset" />全部重置</button>
+        </div>
+        <div class="index-meta" :class="{ 'is-busy': loading }" role="status">
           <span v-if="loading">{{ result ? '查询中…' : '正在连接 Steam，首次加载需要一点时间…' }}</span>
           <span v-else-if="error">目录加载失败</span>
           <span v-else-if="result">共 {{ result.total.toLocaleString() }} 款游戏 · 第 {{ result.page }} / {{ result.pages }} 页</span>
@@ -173,8 +203,11 @@ onBeforeUnmount(() => {
             <template v-if="heatMeta"> · {{ heatMeta }}</template>
           </span>
         </div>
-        <p v-if="result && heatAvailable" class="index-heat-note">「当前在线」来自 Steam 官方实时在线榜前 100，「热销榜」为 Steam 官方全球周热销榜前 100；「未上榜」只表示未进入对应榜单。</p>
-        <p v-else-if="result && heatUnavailable" class="index-heat-note" role="status">Steam 热度数据暂时不可用，当前仅按目录与搜索筛选。</p>
+        <details v-if="result && heatAvailable" class="index-heat-note">
+          <summary>榜单说明</summary>
+          当前在线人数来自 Steam 实时在线榜前 100，热销排名来自全球周热销榜前 100。「未上榜」表示未进入对应榜单。
+        </details>
+        <p v-else-if="result && heatUnavailable" class="index-heat-note" role="status">Steam 热度数据暂时不可用，榜单条件已停用。<button type="button" @click="load(result.page)">重试 ↻</button></p>
         <p v-if="catalogError && !error" role="status">部分站内资料暂时不可用，可继续浏览 Steam 商店。</p>
         <div v-if="error && !loading" class="index-state" role="alert">
           <p>{{ error }}</p>

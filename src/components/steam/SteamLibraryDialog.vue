@@ -134,8 +134,11 @@ onBeforeUnmount(() => {
 
             <div class="steam-tools">
               <label class="steam-search">
-                <span>搜索</span>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" aria-hidden="true">
+                  <circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/>
+                </svg>
                 <input v-model="search" type="search" placeholder="游戏名称或 AppID" autocomplete="off" aria-label="搜索 Steam 游戏">
+                <span v-if="search.trim()" role="status">{{ filteredGames.length }} 款</span>
               </label>
               <a v-if="!user?.steamVerified" :href="links.profile + '#security'" class="steam-sync" @click="dismiss">验证后同步 ↗</a>
               <button v-else type="button" class="steam-sync" :disabled="syncing" @click="sync()">

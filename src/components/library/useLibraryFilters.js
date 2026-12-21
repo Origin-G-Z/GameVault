@@ -1,6 +1,7 @@
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { games, favorites, recent, links, headerQuery } from '../../store.js'
-import { TWO_WEEK_FILTERS, matchesTwoWeeks } from '../../services/playtime.js'
+import { TWO_WEEK_FILTERS } from '../../services/playtime.js'
+import { countFilterOptions, matchesLibraryFilters } from '../../services/libraryFilters.js'
 
 export const sortOptions = [
   { value: 'default', label: '默认排序' },
@@ -91,15 +92,17 @@ export function useLibraryFilters() {
     catch { /* 不影响当前视图。 */ }
   })
 
-  const visibleGames = computed(() => {
+  const searchResults = computed(() => {
     const needle = query.value.toLowerCase()
-    const matches = games.filter(game =>
-      (filters.tab !== 'fav' || favoriteIds.value.has(game.id)) &&
-      (filters.platform === '全部' || game.platforms.includes(filters.platform)) &&
-      (filters.genre === '全部' || game.genres.includes(filters.genre)) &&
-      (filters.twoWeeks === '全部' || matchesTwoWeeks(game.twoWeeksMinutes, filters.twoWeeks)) &&
-      (!needle || game.title.toLowerCase().includes(needle))
-    )
+    return games.filter(game => (filters.tab !== 'fav' || favoriteIds.value.has(game.id)) &&
+      (!needle || game.title.toLowerCase().includes(needle) || game.en.toLowerCase().includes(needle) ||
+        (game.steamAppId != null && String(game.steamAppId) === needle)))
+  })
+
+  const counts = computed(() => filtersOpen.value ? countFilterOptions(searchResults.value, filters) : {})
+
+  const visibleGames = computed(() => {
+    const matches = searchResults.value.filter(game => matchesLibraryFilters(game, filters))
     const compare = sortOptions.find(option => option.value === filters.sort)?.compare
     return compare ? matches.sort(compare) : matches
   })
@@ -152,6 +155,6 @@ export function useLibraryFilters() {
 
   return {
     numbers, totalHours, twoWeeksMinutes, twoWeeksCount, recentGames, favoriteIds, visibleGames, query, filters, groups, chips,
-    genreLimit, view, filtersOpen, expanded, clearFilter, reset, applyFilter
+    counts, genreLimit, view, filtersOpen, expanded, clearFilter, reset, applyFilter
   }
 }

@@ -193,7 +193,12 @@ a.pf-record:hover { background: var(--soft); }
 .pf-achieve-pick { display: flex; gap: 18px; align-items: center; background: var(--panel); margin-block: 20px; padding: 20px; }
 .pf-achieve-pick img { width: 24%; aspect-ratio: 1.65; object-fit: cover; }
 .pf-achieve-pick > div { min-width: 0; flex: 1; }
-.pf-achieve-pick select { width: 100%; padding: 8px; background: var(--paper); border: 1px solid var(--line); font-weight: 650; }
+.pf-achievement-filters { gap: 5px; }
+.pf-achievement-filters button { transition: color .18s, background .18s, transform .18s; }
+.pf-achievement-filters button:active { transform: translateY(2px); }
+.pf-achievement-filters button span { font: 750 13px/1 var(--display); }
+.pf-achievement-filters button[aria-pressed=true] span { color: var(--accent); }
+.pf-achievement-filters button[aria-pressed=true] { box-shadow: inset 0 -3px var(--accent); }
 .pf-achieve-pick b { font-size: 14px; display: block; margin-top: 8px; }
 .pf-achieve-pick progress { width: 100%; accent-color: var(--accent); }
 .pf-module > .pf-tools { margin-bottom: 16px; }
@@ -298,6 +303,7 @@ html:has(.pf-dialog[open]) { overflow: hidden; }
   .pf-record strong { font-size: 20px; }
   .pf-achieve-pick { flex-wrap: wrap; gap: 12px; padding: 12px; }
   .pf-achieve-pick button { width: 100%; }
+  .pf-achievement-filters .pf-secondary { padding: 0 7px; gap: 5px; font-size: 13px; }
   .pf-module .pf-secondary { padding: 0 14px; }
 }
 @media (max-width: 420px) {

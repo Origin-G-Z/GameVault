@@ -24,9 +24,13 @@
 .comments-head h2 { margin: 0; gap: 12px; color: var(--ink); font: 850 clamp(26px, 2.2vw, 34px)/1.15 var(--display); }
 .comments-count { padding: 4px 8px; background: var(--accent); color: var(--ink); font: 820 17px/1 var(--display); }
 .comments-sort { border: 1px solid #c4c6c8; background: var(--panel); align-self: flex-end; }
-.comments-sort button { padding: 0 18px; color: var(--muted); font-size: 13px; font-weight: 700; min-height: 38px; }
+.comments-sort button { transition: background .18s, color .18s, transform .18s; padding: 0 18px; color: var(--muted); font-size: 13px; font-weight: 700; min-height: 38px; }
 .comments-sort button:hover { color: var(--ink); background: var(--soft); }
-.comments-sort button[aria-pressed=true] { color: white; background: var(--ink); box-shadow: inset 0 -3px var(--accent); }
+.comments-sort button[aria-pressed=true] { color: white; background: var(--ink); position: relative; }
+.comments-sort button:active { transform: translateY(2px); }
+.comments-sort button[aria-pressed=true]::after {
+  content: ""; position: absolute; inset: auto 0 0; height: 3px; background: var(--accent); animation: extend .28s var(--ease);
+}
 .comments-sort button:focus-visible { outline-offset: -5px; }
 
 /* 编辑器与访客入口 */

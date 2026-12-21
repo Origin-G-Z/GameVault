@@ -4,13 +4,13 @@ import { games, toggleFavorite, links, headerQuery, terminal, motion, user, open
 import { formatPlaytime } from '../services/playtime.js'
 import DiceIcon from '../components/library/DiceIcon.vue'
 import GameCard from '../components/library/GameCard.vue'
-import SortMenu from '../components/library/SortMenu.vue'
-import { useLibraryFilters } from '../components/library/useLibraryFilters.js'
+import FilterSelect from '../components/FilterSelect.vue'
+import { sortOptions, useLibraryFilters } from '../components/library/useLibraryFilters.js'
 import { useCardMotion } from '../components/library/useCardMotion.js'
 
 const {
   numbers, totalHours, twoWeeksMinutes, twoWeeksCount, recentGames, favoriteIds, visibleGames, query, filters, groups, chips,
-  genreLimit, view, filtersOpen, expanded, clearFilter, reset, applyFilter
+  counts, genreLimit, view, filtersOpen, expanded, clearFilter, reset, applyFilter
 } = useLibraryFilters()
 const library = ref(null)
 const toolbar = ref(null)
@@ -23,6 +23,7 @@ const exploreVisible = ref(false)
 const toolbarHidden = ref(false)
 const { showCover, pickRandom, focusCard } = useCardMotion(grid, toolbar, visibleGames, query, view)
 
+const filterCount = computed(() => ['platform', 'twoWeeks', 'genre'].filter(key => filters[key] !== '全部').length)
 const emptyFavorites = computed(() => filters.tab === 'fav' && !favoriteIds.value.size)
 const conditions = computed(() => chips.value.map(chip => `${chip.label || ''}「${chip.value}」`).join(' + '))
 
@@ -157,6 +158,11 @@ function shortcuts(event) {
     return
   }
   if (event.target.closest('input, textarea, select, [contenteditable]')) return
+  if (event.key === 'Escape' && filtersOpen.value) {
+    filtersOpen.value = false
+    toolbar.value.querySelector('#filter-toggle').focus({ preventScroll: true })
+    return
+  }
   if (event.key === '/') {
     event.preventDefault()
     focusSearch()
@@ -277,9 +283,10 @@ onBeforeUnmount(() => {
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
                     <path d="M2 7h3m5 0h12M2 17h12m5 0h3"/><circle cx="7.5" cy="7" r="2.5"/><circle cx="16.5" cy="17" r="2.5"/>
                   </svg>
-                  筛选
+                  筛选<span v-if="filterCount" class="filter-total">{{ filterCount }}</span>
                 </button>
-                <SortMenu v-model="filters.sort" @reveal="revealResults" @scroll="scrollToGames" />
+                <FilterSelect v-model="filters.sort" :options="sortOptions" :active="filters.sort !== 'default'"
+                              label="排序方式" @change="nextTick(revealResults)" />
               </div>
               <div class="view-switch" role="group" aria-label="游戏库工具">
                 <button type="button" class="toolbar-lucky" title="随机推荐" aria-label="随机推荐游戏"
@@ -300,6 +307,14 @@ onBeforeUnmount(() => {
             </div>
 
             <div id="filters" :hidden="!filtersOpen">
+              <div class="filter-overview">
+                <strong role="status">匹配 <b>{{ visibleGames.length }}</b> 款游戏</strong>
+                <button type="button" class="filter-reset" :disabled="!chips.length" @click="clearFilter('all')">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <path d="M4 10a8 8 0 1 1 2 8M4 4v6h6"/>
+                  </svg>清空筛选
+                </button>
+              </div>
               <p class="two-week-summary" role="note">
                 <span class="two-week-summary-kicker">近两周</span>
                 <template v-if="twoWeeksCount">共游玩 <b>{{ formatPlaytime(twoWeeksMinutes) }}</b>，{{ twoWeeksCount }} 款游戏有记录</template>
@@ -307,10 +322,12 @@ onBeforeUnmount(() => {
               </p>
               <div v-for="group in groups" :key="group.type" class="filter-group" :class="{ 'filter-group-genre': group.type === 'genre' }">
                 <span class="filter-label">{{ group.label }}</span>
-                <div class="filter-chips">
+                <div class="filter-chips" role="group" :aria-label="group.label">
                   <button v-for="tag in group.tags" :key="tag" class="filter-btn" :data-type="group.type" :data-val="tag"
                           :aria-pressed="filters[group.type] === tag" :class="{ active: filters[group.type] === tag }"
-                          @click="filters[group.type] = tag">{{ tag }}</button>
+                          @click="filters[group.type] = filters[group.type] === tag ? '全部' : tag">
+                    {{ tag }} <span>{{ counts[group.type]?.get(tag) || 0 }}</span>
+                  </button>
                   <button v-if="group.expandable" class="filter-more-btn" id="genre-more-btn" :class="{ expanded }"
                           :aria-expanded="expanded" @click="toggleGenres">
                     <span>{{ expanded ? '收起' : '更多 ' + group.hidden }}</span>
