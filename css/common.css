@@ -24,11 +24,11 @@
   .site-nav { position: absolute; inset-inline-start: 50%; transform: translateX(-50%); width: max-content; }
 }
 @media (min-width: 1001px) and (max-width: 1480px) {
-  .site-nav:has([data-page="user"]) { position: static; transform: none; gap: 1.65vw; }
-  .site-nav:has([data-page="user"]) + .header-right { margin-left: 0; }
+  .site-nav:has(a:nth-of-type(4)) { position: static; transform: none; gap: 1.65vw; }
+  .site-nav:has(a:nth-of-type(4)) + .header-right { margin-left: 0; }
 }
 @media (min-width: 741px) and (max-width: 890px) {
-  .header-inner .site-nav:has([data-page="user"]) { margin-left: 2vw; gap: 1.4vw; }
+  .header-inner .site-nav:has(a:nth-of-type(4)) { margin-left: 2vw; gap: 1.4vw; }
 }
 .brand, .footer-logo {
   gap: 10px;

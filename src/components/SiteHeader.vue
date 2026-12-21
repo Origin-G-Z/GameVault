@@ -16,8 +16,8 @@ const THEMES = [
 const home = page === 'home'
 const current = computed(() => home ? homeSection.value : page === 'stats' ? 2 : page === 'profile' ? 3 : 1)
 const entries = computed(() => home
-  ? [['home', '首页', '#top'], ['featured', '精选评测', '#featured'], ['journey', '游玩足迹', '#journey']]
-  : [['home', '首页', '../index.html'], ['library', '游戏库', links.library], ['stats', '数据看板', links.stats],
+  ? [['home', '首页', '#top'], ['featured', '精选评测', '#featured'], ['journey', '游玩足迹', '#journey'], ['library', '游戏库', links.libraries]]
+  : [['home', '首页', '../index.html'], ['library', '游戏库', links.libraries], ['stats', '数据看板', links.stats],
      ['user', '个人主页', links.profile]])
 
 const active = ref('')
@@ -108,7 +108,7 @@ onBeforeUnmount(() => events.abort())
           <SiteIcon name="compass" />导航
         </button>
         <a v-for="([icon, label, href], i) in entries" :key="icon" :href="href"
-           :data-page="!home && i ? icon : undefined" :data-icon="icon"
+           :data-page="(!home && i) || icon === 'library' ? icon : undefined" :data-icon="icon"
            :aria-current="i === current ? (home && i ? 'location' : 'page') : undefined">
           <SiteIcon :name="icon" />{{ label }}
         </a>
@@ -117,7 +117,7 @@ onBeforeUnmount(() => events.abort())
         <button type="button" class="search-toggle header-icon" aria-label="搜索游戏" aria-controls="header-search" :aria-expanded="active === 'search'" @click="toggle('search')" title="搜索游戏 (/)">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10.6" cy="10.6" r="7.5"/><path d="m16 16 5.2 5.2"/></svg>
         </button>
-        <form class="header-search" id="header-search" :action="home ? './pages/library.html' : './library.html'" method="get" role="search" :hidden="active !== 'search'">
+        <form class="header-search" id="header-search" :action="page === 'catalog' || page === 'libraries' ? links.catalog : home ? './pages/library.html' : './library.html'" method="get" role="search" :hidden="active !== 'search'">
           <input ref="input" v-model="headerQuery" type="search" id="header-search-input" name="q" placeholder="搜索游戏名称" autocomplete="off" aria-label="在游戏库中搜索">
           <button type="submit" class="header-icon" aria-label="查看搜索结果">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 12h17m-7-7 7 7-7 7"/></svg>

@@ -1,8 +1,19 @@
 import { Router } from 'express'
 import { query, jsonValue } from '../db.js'
 import { PENDING_INTRO, readCatalogGames, readViewerGames } from '../library.js'
+import { catalogPage, createCatalogCache } from '../steamCatalog.js'
 
 const router = Router()
+const readSteamCatalog = createCatalogCache()
+
+router.get('/steam-catalog', async (req, res) => {
+  const snapshot = await readSteamCatalog()
+  const owned = req.user && req.query.outside === '1'
+    ? await query('SELECT app_id FROM user_steam_games WHERE user_id = ?', [req.user.id]) : []
+  const aliases = req.query.q
+    ? await query('SELECT steam_appid, title, en FROM games WHERE steam_appid IS NOT NULL') : []
+  res.json(catalogPage(snapshot, req.query, new Set(owned.map(row => Number(row.app_id))), aliases))
+})
 
 router.get('/', async (req, res) => {
   if (req.query.scope === 'all') return res.json(await readCatalogGames(req.user))

@@ -62,6 +62,7 @@ export function createApi(baseURL, request = fetch) {
     revoke: () => send('/me/sessions', 'DELETE'),
     listGames: () => send('/games'),
     listCatalog: () => send('/games?scope=all'),
+    steamCatalog: params => send('/games/steam-catalog?' + new URLSearchParams(params), 'GET', undefined, 90000),
     loadReview: id => send(`/games/${encodeURIComponent(id)}/review`),
     readComments: id => send(`/games/${encodeURIComponent(id)}/comments`),
     addComment: (id, payload) => send(`/games/${encodeURIComponent(id)}/comments`, 'POST', payload),

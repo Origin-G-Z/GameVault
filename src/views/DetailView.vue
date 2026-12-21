@@ -23,11 +23,13 @@ const catalogOnly = Boolean(game) && !inLibrary
 const fromFeature = params.get('from') === 'featured'
 const fromCatalog = params.get('from') === 'catalog'
 const catalogContext = fromCatalog || catalogOnly
+const catalogQuery = new URLSearchParams(params.get('catalogQuery') || '').toString()
+const catalogSuffix = catalogQuery ? '&catalogQuery=' + encodeURIComponent(catalogQuery) : ''
 const back = fromFeature
   ? '../index.html?featured=' + encodeURIComponent(id) + '#featured'
-  : catalogContext ? links.catalog : links.library
-const backLabel = fromFeature ? '返回精选评测' : catalogContext ? '返回全部游戏' : '返回游戏库'
-const detailHref = gameId => links.review(gameId) + (catalogContext ? '&from=catalog' : '')
+  : catalogContext ? links.catalog + (catalogQuery ? '?' + catalogQuery : '') : links.library
+const backLabel = fromFeature ? '返回精选评测' : catalogContext ? '返回所有游戏库' : '返回游戏库'
+const detailHref = gameId => links.review(gameId) + (catalogContext ? '&from=catalog' + catalogSuffix : '')
 const liked = computed(() => favorites.value.includes(id))
 const neighbors = [
   { game: sequence[sequenceIndex - 1], direction: 'prev', label: '← 上一款' },
@@ -226,7 +228,7 @@ onBeforeUnmount(() => {
           </div>
         </header>
         <div v-if="catalogOnly" class="catalog-only-note" role="note">
-          <span class="catalog-only-tag">全部游戏目录</span>
+          <span class="catalog-only-tag">所有游戏库</span>
           <p>这款游戏不在你的 Steam 库存中，时长与资料为示例数据；你可以查看并参与评论，但评分只对自己的 Steam 库存游戏开放。</p>
         </div>
         <GameRating :game="game" :rating="ratingSummary.rating" :rating-count="ratingSummary.ratingCount"

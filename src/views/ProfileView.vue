@@ -208,7 +208,7 @@ onBeforeUnmount(() => window.removeEventListener('hashchange', handleLink))
               <button class="pf-secondary" @click="openSecurity"><SiteIcon name="shield" />账号安全</button>
             </template>
             <button v-else-if="onlineMode" class="pf-primary" @click="openAuth()">登录 / 注册<SiteIcon name="arrow" /></button>
-            <a v-else class="pf-primary" :href="links.library">探索游戏库<SiteIcon name="arrow" /></a>
+            <a v-else class="pf-primary" :href="links.libraries">探索游戏库<SiteIcon name="arrow" /></a>
           </div>
         </div>
         <div class="pf-bottom">

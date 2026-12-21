@@ -14,6 +14,7 @@ import SteamLibraryDialog from './components/steam/SteamLibraryDialog.vue'
 const Assistant = defineAsyncComponent(() => import('./components/Assistant.vue'))
 const loaders = {
   home: () => import('./views/HomeView.vue'),
+  libraries: () => import('./views/LibrariesView.vue'),
   library: () => import('./views/LibraryView.vue'),
   catalog: () => import('./views/CatalogView.vue'),
   stats: () => import('./views/StatsView.vue'),
@@ -55,7 +56,7 @@ onBeforeUnmount(() => stop?.())
 <template>
   <template v-if="view">
     <SiteHeader @navigate="dial.open()" />
-    <main v-if="libraryError && !['profile', 'catalog', 'detail'].includes(page)" class="steam-unavailable"
+    <main v-if="libraryError && !['profile', 'catalog', 'libraries', 'detail'].includes(page)" class="steam-unavailable"
           :class="{ 'steam-connect': !user?.steamVerified }">
       <p class="eyebrow" lang="en">STEAM LIBRARY SYNC</p>
       <h1>{{ user?.steamVerified ? 'Steam 游戏库暂未同步' : '连接 Steam 游戏库' }}</h1>
@@ -67,10 +68,11 @@ onBeforeUnmount(() => stop?.())
       <div v-if="user?.steamVerified" class="steam-unavailable-actions">
         <button type="button" @click="reloadPage">重试同步 ↗</button>
         <button type="button" class="secondary" @click="openSteam()">打开 Steam 游戏库</button>
+        <a :href="links.catalog">所有游戏库 ↗</a>
       </div>
       <div v-else class="steam-unavailable-actions">
         <a :href="links.profile + '#security'">前往验证 Steam ↗</a>
-        <a :href="links.catalog">浏览全部游戏 ↗</a>
+        <a :href="links.catalog">所有游戏库 ↗</a>
       </div>
     </main>
     <component v-else :is="view" />

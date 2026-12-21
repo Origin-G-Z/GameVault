@@ -9,7 +9,7 @@ const categories = [
   { value: 'bug', label: '问题反馈', hint: '做了哪些操作？实际发生了什么？你期望看到什么结果？' },
   { value: 'other', label: '其他', hint: '写下你想告诉我们的事…' },
 ]
-const pages = { home: '首页', library: '游戏库', catalog: '全部游戏', detail: '游戏详情', profile: '个人主页', stats: '数据看板' }
+const pages = { home: '首页', libraries: '游戏库', library: '我的游戏库', catalog: '所有游戏库', detail: '游戏详情', profile: '个人主页', stats: '数据看板' }
 const limit = 1000
 const modifier = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl'
 

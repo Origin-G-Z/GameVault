@@ -162,7 +162,7 @@ onBeforeUnmount(() => {
           <h1 class="hero-title" id="archive-title">GameVault</h1>
           <div class="hero-ident"><span>个人游戏档案</span><span lang="en">Personal Game Archive</span></div>
           <div class="hero-actions">
-            <a class="library-entry" :href="links.library">
+            <a class="library-entry" :href="links.libraries">
               <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M1 3h22v18H1z"/><path d="m5 8 4 4-4 4m6 0h7" fill="none" stroke="var(--accent)" stroke-width="2"/></svg>
               探索游戏库
               <svg class="action-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" aria-hidden="true"><path d="m4 5 7 7-7 7m9-14 7 7-7 7"/></svg>

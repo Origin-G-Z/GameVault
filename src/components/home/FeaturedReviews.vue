@@ -116,7 +116,7 @@ onBeforeUnmount(() => {
           <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="m11 1 2.4 8.6L22 12l-8.6 2.4L11 23l-2.4-8.6L0 12l8.6-2.4ZM20 1l.85 3.15L24 5l-3.15.85L20 9l-.85-3.15L16 5l3.15-.85Z"/></svg>
           精选评测
         </h2>
-        <a class="chapter-link" :href="links.library">全部游戏 <span aria-hidden="true">↗</span></a>
+        <a class="chapter-link" :href="links.catalog">所有游戏库 <span aria-hidden="true">↗</span></a>
       </div>
 
       <div v-if="game" class="feature-show">

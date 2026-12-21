@@ -10,7 +10,7 @@ const rail = 'M0 246Q25 243 48 261T100 277H139C203 277 190 342 264 342H334C412 3
 defineExpose({ open })
 const actions = [
   { icon: 'home', label: '首页', code: 'HOME', href: page === 'home' ? '#top' : '../index.html' },
-  { icon: 'library', label: '游戏库', code: 'LIBRARY', href: root + 'pages/library.html' },
+  { icon: 'library', label: '游戏库', code: 'LIBRARY', href: links.libraries },
   { icon: 'fav', label: '我喜欢的', code: 'FAVORITES', href: root + 'pages/library.html?tab=fav' },
   { icon: 'stats', label: '数据看板', code: 'STATS', get href() { return links.stats } },
   { icon: 'lucky', label: '随机推荐', code: 'RANDOM', run: () => page === 'library' ? terminal.browsePosters() : terminal.random() },

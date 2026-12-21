@@ -38,12 +38,13 @@ export const links = {
     }
     params.value = query.toString()
   },
+  get libraries() { return pages + 'libraries.html' },
   get library() { return pages + 'library.html' + (params.value ? '?' + params.value : '') },
   get catalog() { return pages + 'catalog.html' },
   get profile() { return pages + 'profile.html' },
   get stats() { return pages + 'stats.html' + (params.value ? '?' + params.value : '') },
 }
-if (page !== 'home' && page !== 'profile') links.update(new URLSearchParams(location.search))
+if (!['home', 'profile', 'catalog'].includes(page)) links.update(new URLSearchParams(location.search))
 
 // Web 构建始终连接后端；独立的离线构建仍保留内置数据，但账号与足迹只属于在线服务。
 const localBuild = import.meta.env.MODE === 'standalone'
@@ -101,7 +102,7 @@ export async function initialize() {
   let [list, profile] = await Promise.all([repository.listGames(), repository.readProfile()])
 
   // 注册用户首次进入时没有缓存：同步一次 Steam 库存，再按其 Steam 数据组装全站目录。
-  if (profile?.user?.steamVerified && !profile.steam?.synced && page !== 'profile') {
+  if (profile?.user?.steamVerified && !profile.steam?.synced && !['profile', 'catalog', 'libraries'].includes(page)) {
     try {
       await repository.syncSteamLibrary()
       list = await repository.listGames()
@@ -116,7 +117,7 @@ export async function initialize() {
   }
 
   let catalogList = []
-  if (profile?.user && repository.listCatalog) {
+  if (profile?.user && ['profile', 'catalog', 'detail'].includes(page) && repository.listCatalog) {
     try {
       catalogList = await repository.listCatalog()
     } catch (error) {

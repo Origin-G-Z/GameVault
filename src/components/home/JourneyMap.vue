@@ -25,7 +25,7 @@ const stops = computed(() => {
       name: '收录游戏', x: 22, y: 52, distance: 20,
       heading: '收录游戏', value: games.length, unit: '款',
       detail: platforms.size + ' 个平台  /  ' + genres.size + ' 个类型',
-      action: '探索游戏库', href: links.library,
+      action: '探索游戏库', href: links.libraries,
     },
     {
       name: '游玩时长', x: 53, y: 56, distance: 49.2,

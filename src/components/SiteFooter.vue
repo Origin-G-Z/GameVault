@@ -38,7 +38,7 @@ const feedback = ref(null)
             </svg>
             返回顶部
           </a>
-          <a v-if="page === 'home' || page === 'stats' || page === 'profile'" :href="links.library" data-page="library" class="footer-link">
+          <a v-if="page !== 'libraries'" :href="links.libraries" data-page="library" class="footer-link">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
               <path d="M2 4h6v16H2zM11 4h3v16h-3zM16 5l3-1 3 15-3 1Z"/>
             </svg>

@@ -8,7 +8,7 @@ import { pages } from '../vite.config.js'
 const root = new URL('../', import.meta.url)
 const entry = new URL('standalone/gamevault.js', root)
 
-test('从磁盘打开六个入口不依赖 Vite、磁盘根目录或预先生成的 dist 文件', async () => {
+test('从磁盘打开各页面入口不依赖 Vite、磁盘根目录或预先生成的 dist 文件', async () => {
   const script = await readFile(entry, 'utf8')
   const { version } = JSON.parse(await readFile(new URL('package.json', root), 'utf8'))
   assert.ok(script.startsWith(`/*! GameVault v${version} |`), '请运行 npm run build:offline 同步离线脚本')

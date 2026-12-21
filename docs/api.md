@@ -80,7 +80,8 @@ STEAM_API_KEY=……
 | --- | --- | --- |
 | GET | `/health` | 200，`{ "ok": true, "database": "connected" }` |
 | GET | `/games` | 200，按当前会话返回游戏数组：访客是示例账户 31 款；登录用户是自己的 Steam 库存映射结果（按时长倒序）；未同步时为空数组。每项含 `rating`（所有用户平均）、`ratingCount`、`myRating` |
-| GET | `/games?scope=all` | 200，返回「全部游戏」目录的 31 款示例游戏。登录用户每项带 `inLibrary: true/false`（是否在自己的 Steam 库存），自己库中的游戏使用自己的 Steam 时长，未拥有游戏使用示例资料与示例时长；访客返回 `inLibrary: false` |
+| GET | `/games/steam-catalog` | 200，公开 Steam 游戏目录，支持 `q`、`page`、`order` 和 `outside` |
+| GET | `/games?scope=all` | 200，返回站内 31 款示例游戏。登录用户每项带 `inLibrary: true/false`（是否在自己的 Steam 库存），自己库中的游戏使用自己的 Steam 时长，未拥有游戏使用示例资料与示例时长；访客返回 `inLibrary: false` |
 | GET | `/games/:id/review` | 200，返回一篇评测；登录用户的 `steam-<AppID>` 没有示例简介时返回 `pending: true` 的占位正文 |
 | GET | `/games/:id/comments` | 200，返回该 Steam AppID 的平铺评论树数据、点赞数与当前用户是否已赞；访客可读，登录用户可以评论任意示例游戏或自己库存独有的游戏 |
 | POST | `/games/:id/comments` | 登录后发表评论或回复（`{ "content": "…", "parentId": null }`），201 返回新评论 `{ id, parentId, depth }` |
@@ -371,14 +372,19 @@ X-Requested-With: GameVault
 
 `id` 可以是示例游戏 id（如 `ready-or-not`），也可以是 Steam 库存独有的 `steam-<AppID>`。该游戏必须在当前用户的游戏库中，否则返回 404「找不到这款游戏」；非法的分值返回 400「评分需为 0–10 分，以 0.5 分为步进」。详情页的 `GameRating.vue` 在提交 / 更新 / 清除成功后直接用响应里的 `rating`、`ratingCount`、`myRating` 更新 Hero 与评分面板；重新加载页面后会从 `GET /api/games` 取回同样的数值。
 
-### 全部游戏目录
+### Steam 商店目录和示例游戏
 
-`GET /api/games?scope=all` 返回「全部游戏」目录的 31 款示例游戏；它不改变默认的 `GET /api/games`（自己的 Steam 库）。该目录用于登录后的独立页面 `pages/catalog.html`。
+`GET /api/games/steam-catalog?page=1&q=Portal&order=desc&outside=1` 面向访客与登录玩家，供「所有游戏库」使用。
+
+- 服务端使用 `STEAM_API_KEY` 调用 [IStoreService/GetAppList](https://partner.steamgames.com/doc/webapi/IStoreService#GetAppList)，每批最多 50,000 条。仅请求游戏，忽略空名称，按 AppID 去重。进程内共享完整目录 6 小时，首次请求合并加载。过期后异步刷新，失败则沿用旧快照，等待 30 秒再接受刷新。没有快照时，缺少配置或连接失败返回 503，上游响应异常返回 502。
+- `q` 可传 Steam 名称、站内中文别名或 AppID。默认按 AppID 升序，`order=desc` 降序。页码从 1 开始，每页 24 款。登录时 `outside=1` 按本次会话的 Steam 库存排除已拥有游戏，访客忽略该参数。个人库存不会写入公共快照。
+- 返回 `{ items: [{ appId, name }], count, total, page, pages, updatedAt, stale }`。count 是全量条数，total 是筛选后条数，updatedAt 是毫秒时间戳，stale 标记最近一次后台刷新是否失败。
+- 浏览器按 AppID 匹配个人游戏和站内资料。其余条目链接至 Steam 商店。个人库继续使用 `GET /api/games`，`GET /api/games?scope=all` 保留站内的 31 款示例资料。
 
 - 访客调用时每项 `inLibrary: false`；登录用户每项带 `inLibrary: true/false`，表示该 AppID 是否在自己的 Steam 库存中。
 - 已在库存中的游戏使用自己的 Steam `hours` 与 `twoWeeksMinutes`；不在库存中的游戏保留示例资料与示例时长，同时仍带聚合后的 `rating`、`ratingCount`、`myRating`。
-- 目录页面支持前端搜索和「不在我的库存」筛选，卡片链接带 `from=catalog`；未拥有的游戏也能进入 `detail.html?id=...&from=catalog` 阅读评测与评论，顶部显示「不在你的 Steam 库存」，隐藏收藏按钮和评分滑块，仅展示评分均分。`GET /api/games/:id/review` 与评论接口对这类示例游戏正常可用；评分 `PUT /api/me/ratings/:id` 仍只接受自己库存里的游戏（未拥有返回 404）。
-- 登录用户自己 Steam 库存中独有的 `steam-<AppID>` 仍从个人游戏库进入，不在 31 款示例目录中，但同样可以评论。
+- 目录页面支持服务端搜索和「仅看未拥有」筛选，卡片链接带 `from=catalog`；未拥有的游戏也能进入 `detail.html?id=...&from=catalog` 阅读评测与评论，顶部显示「不在你的 Steam 库存」，隐藏收藏按钮和评分滑块，仅展示评分均分。`GET /api/games/:id/review` 与评论接口对这类示例游戏正常可用；评分 `PUT /api/me/ratings/:id` 仍只接受自己库存里的游戏（未拥有返回 404）。
+- 登录用户自己 Steam 库存中独有的 `steam-<AppID>` 可从个人游戏库或商店目录进入，不在 31 款示例目录中，但同样可以评论。
 
 ## 玩家评论
 
@@ -524,7 +530,7 @@ SELECT id, user_id, category, content, contact_email, page_url, mail_status, cre
 
 - 会话令牌是随机的 32 字节 base64url 字符串，只放在名为 `gv_session` 的 `HttpOnly`、`SameSite=Lax` Cookie 中；数据库只保存其 SHA-256 摘要与过期时间（`SESSION_TTL_DAYS`，默认 30 天）。生产 HTTPS 部署请设置 `COOKIE_SECURE=true`。
 - 写接口要求自定义请求头 `X-Requested-With: GameVault`，跨站表单无法设置它；这能与 `SameSite` Cookie 一起缓解 CSRF。个人记录路径不接受用户 ID，归属完全由当前会话决定；所有 SQL 使用参数绑定。
-- 前端 [`src/services/api.js`](../src/services/api.js) 提供 `listGames`、`listCatalog`、`loadReview`、`readComments`、`addComment`、`removeComment`、`likeComment`、`unlikeComment`、`submitFeedback`、`readProfile`、`setFavorite`、`recordVisit`、`setRating`、`clearRating`、`getSteamLibrary`、`syncSteamLibrary`，以及 `login`、`register`、`logout`。`GET /me` 对访客正常返回 `user: null` 的示例档案；`readProfile` 仍兼容 401 并转为 `null`。`initialize()` 会在登录账号 `steam.synced === false` 时自动调用同步，同步失败则展示 `libraryError` 页；登录账号还会读取 `GET /games?scope=all` 填充 `catalogGames`，供全部游戏目录与未拥有游戏详情使用；登录 / 注册 / 退出成功后整页刷新，以切换全站数据源。
+- 前端 [`src/services/api.js`](../src/services/api.js) 提供 `listGames`、`steamCatalog`、`listCatalog`、`loadReview`、`readComments`、`addComment`、`removeComment`、`likeComment`、`unlikeComment`、`submitFeedback`、`readProfile`、`setFavorite`、`recordVisit`、`setRating`、`clearRating`、`getSteamLibrary`、`syncSteamLibrary`，以及 `login`、`register`、`logout`。`GET /me` 对访客正常返回 `user: null` 的示例档案；`readProfile` 仍兼容 401 并转为 `null`。`initialize()` 会在登录账号 `steam.synced === false` 时自动调用同步，同步失败则展示 `libraryError` 页；登录账号还会读取 `GET /games?scope=all` 填充 `catalogGames`，供全部游戏目录与未拥有游戏详情使用；登录 / 注册 / 退出成功后整页刷新，以切换全站数据源。
 - 在线 Web 构建的数据源固定为 `/api`（可用 `VITE_API_BASE_URL` 改前缀）；`npm run build:offline` 的内置数据构建才使用本地数据。正常构建的产物不包含内置游戏目录和评测，只从 MySQL 读取。
 - 用户访问详情页时调用 `POST /me/recent/:id`，写入 `user_recent`；`GET /me` 返回该用户最近 5 条（访客得到示例账户的最近记录，但不会写入）。收藏是乐观更新、按游戏 ID 排队写入；失败会回滚已确认的状态并提示原因。同源标签页通过 `BroadcastChannel` 刷新个人记录；检测到登录身份变化时会刷新页面以切换游戏库。登录或退出后也会刷新。
 - 登录失败信息来自服务端 `{ error }`，`api.js` 会保留该说明（如“邮箱或密码不正确”）而不是只显示通用状态码。
