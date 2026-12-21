@@ -22,9 +22,9 @@
   --max: 1480px;
   --gutter: clamp(24px, 6.25vw, 132px);
   --header-h: 76px;
-  --sans: "Segoe UI", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
-  --display: Saira, Arial, var(--sans);
-  --mono: Consolas, "SFMono-Regular", "Liberation Mono", monospace;
+  --sans: system-ui, sans-serif;
+  --display: Saira, var(--sans);
+  --mono: ui-monospace, monospace;
   --shadow: 0 8px 26px rgb(22 26 31 / 14%);
   --cut: polygon(0 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%);
 }

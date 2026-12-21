@@ -134,7 +134,7 @@
 .pf-rack b { font-size: 13px; }
 .pf-rack small { font: 550 11px/1.3 var(--display); }
 .pf-hex, .pf-hex::before, .pf-hex::after { clip-path: polygon(50% 0,95% 22%,95% 75%,50% 100%,5% 75%,5% 22%); }
-.pf-hex { position: relative; isolation: isolate; display: grid; place-items: center; background: #93989e; color: #777e85; }
+.pf-hex { position: relative; isolation: isolate; overflow: clip; display: grid; place-items: center; background: #93989e; color: #777e85; }
 .pf-coin {
   position: relative;
   width: 52px;

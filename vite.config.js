@@ -1,6 +1,7 @@
 import { defineConfig, loadEnv } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import { resolve } from 'node:path'
+import { readFile } from 'node:fs/promises'
 
 export const pages = ['index.html', 'pages/libraries.html', 'pages/library.html', 'pages/catalog.html', 'pages/detail.html', 'pages/stats.html', 'pages/profile.html']
 
@@ -10,6 +11,11 @@ function webEntry() {
   return {
     name: 'gamevault-web-entry',
     enforce: 'pre',
+    // Vite 自动收集 CSS 引用的字体，另将对应的版权声明和许可证一起分发。
+    async generateBundle() {
+      const fileName = 'fonts/OFL.txt'
+      this.emitFile({ type: 'asset', fileName, source: await readFile(new URL(fileName, import.meta.url), 'utf8') })
+    },
     transformIndexHtml: {
       order: 'pre',
       handler(html) {

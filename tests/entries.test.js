@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { access, readFile } from 'node:fs/promises'
+import { createHash } from 'node:crypto'
 import { Script } from 'node:vm'
 import { build } from 'vite'
 import { pages } from '../vite.config.js'
@@ -43,6 +44,15 @@ test('从磁盘打开各页面入口不依赖 Vite、磁盘根目录或预先生
 
 test('Web 构建仅加载打包后的 Vue 模块，图标使用站点路径', async () => {
   const { output } = await build({ logLevel: 'silent', build: { write: false } })
+  const license = await readFile(new URL('fonts/OFL.txt', root), 'utf8')
+  assert.match(license, /Copyright 2020 The Saira Project Authors/)
+  assert.match(license, /SIL OPEN FONT LICENSE Version 1\.1/)
+  assert.equal(output.find(file => file.fileName === 'fonts/OFL.txt')?.source, license)
+  // 更换或新增 Web 字体时，需同步核对来源与随包许可。
+  const fonts = output.filter(file => /\.(woff2?|otf|ttf|ttc|eot)$/i.test(file.fileName))
+  assert.equal(fonts.length, 1)
+  assert.equal(createHash('sha256').update(fonts[0].source).digest('hex'),
+    '7eb811eb14b2ee22e3fba942b25c6cd062ff050bde10d29af1a4e16f99712e17')
   for (const name of pages) {
     const html = output.find(asset => asset.fileName === name).source
     assert.doesNotMatch(html, /standalone\/gamevault\.js|public\/image\//)

@@ -1,7 +1,7 @@
 <script setup>
 import { ref } from 'vue'
 import { version } from '../../package.json'
-import { page, links, onlineMode, user } from '../store.js'
+import { page, root, links, onlineMode, user } from '../store.js'
 import FeedbackDialog from './FeedbackDialog.vue'
 
 const feedback = ref(null)
@@ -78,7 +78,9 @@ const feedback = ref(null)
           <span>Vite</span>
         </p>
 
-        <p class="footer-copy">© 2026 GameVault · 保留所有权利</p>
+        <p class="footer-copy">© 2026 GameVault · 保留所有权利 ·
+          <a :href="root + 'fonts/OFL.txt'" target="_blank" rel="noopener" aria-label="查看 Saira 字体许可">字体许可 ↗</a>
+        </p>
       </div>
     </div>
   </footer>
