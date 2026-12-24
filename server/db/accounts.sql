@@ -18,3 +18,11 @@ CREATE TABLE IF NOT EXISTS account_challenges (
   UNIQUE KEY (token_hash),
   FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS user_steam_daily (
+  user_id BIGINT UNSIGNED NOT NULL,
+  sync_day DATE NOT NULL,
+  minutes BIGINT UNSIGNED NOT NULL,
+  PRIMARY KEY (user_id, sync_day),
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB;

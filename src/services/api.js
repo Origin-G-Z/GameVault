@@ -82,6 +82,7 @@ export function createApi(baseURL, request = fetch) {
     recordVisit: id => send(`/me/recent/${encodeURIComponent(id)}`, 'POST'),
     setRating: (id, score) => send(`/me/ratings/${encodeURIComponent(id)}`, 'PUT', { score }),
     clearRating: id => send(`/me/ratings/${encodeURIComponent(id)}`, 'DELETE'),
+    steamHistory: () => send('/me/steam/history'),
     getSteamLibrary: () => send('/me/steam'),
     achievements: appId => send('/me/steam/achievements/' + encodeURIComponent(appId), 'GET', undefined, 18000),
     // Steam 请求失败时服务端会超时重试一次，等待时间要覆盖两次上游请求。

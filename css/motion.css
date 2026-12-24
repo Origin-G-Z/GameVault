@@ -108,3 +108,4 @@ html[data-motion="off"]::view-transition-old(*), html[data-motion="off"]::view-t
   background: repeating-conic-gradient(var(--accent) 0 6deg, transparent 6deg 45deg);
   mask-image: radial-gradient(closest-side, transparent 64%,black 68% 93%,transparent 99%);
 }
+html[data-motion="on"] img.cover-landing { opacity: 0; animation: none; }

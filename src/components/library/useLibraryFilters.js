@@ -28,27 +28,27 @@ function tagsByCount(field) {
 }
 
 export function useLibraryFilters() {
-  const catalog = new Map(games.map(game => [game.id, game]))
-  const numbers = new Map(games.map(({ id }, index) => [id, String(index + 1).padStart(2, '0')]))
-  const hours = games.reduce((sum, game) => sum + (Number(game.hours) || 0), 0)
-  const totalHours = Number.isInteger(hours) ? String(hours) : hours.toFixed(1)
-  const twoWeeksMinutes = games.reduce((sum, game) => sum + (Number(game.twoWeeksMinutes) || 0), 0)
-  const twoWeeksCount = games.filter(game => (Number(game.twoWeeksMinutes) || 0) > 0).length
-  const recentGames = computed(() => recent.value.map(id => catalog.get(id)).filter(Boolean).slice(0, 5))
+  const catalog = computed(() => new Map(games.map(game => [game.id, game])))
+  const numbers = computed(() => new Map(games.map(({ id }, index) => [id, String(index + 1).padStart(2, '0')])))
+  const hours = computed(() => games.reduce((sum, game) => sum + (game.playtimeMinutes == null ? game.hours : game.playtimeMinutes / 60), 0))
+  const totalHours = computed(() => Number.isInteger(hours.value) ? String(hours.value) : hours.value.toFixed(1))
+  const twoWeeksMinutes = computed(() => games.reduce((sum, game) => sum + (Number(game.twoWeeksMinutes) || 0), 0))
+  const twoWeeksCount = computed(() => games.filter(game => (Number(game.twoWeeksMinutes) || 0) > 0).length)
+  const recentGames = computed(() => recent.value.map(id => catalog.value.get(id)).filter(Boolean).slice(0, 5))
   const favoriteIds = computed(() => new Set(favorites.value))
   const filters = reactive({})
   const query = computed(() => headerQuery.value.trim())
   const view = ref('grid')
   const filtersOpen = ref(false)
   const expanded = ref(false)
-  const platforms = ['全部', ...tagsByCount('platforms')]
-  const genres = tagsByCount('genres')
-  const allowed = new Map([
+  const platforms = computed(() => ['全部', ...tagsByCount('platforms')])
+  const genreTags = computed(() => tagsByCount('genres'))
+  const allowed = computed(() => new Map([
     ['tab', ['all', 'fav']],
     ['twoWeeks', TWO_WEEK_FILTERS],
-    ['genre', ['全部', ...genres]],
-    ['platform', platforms]
-  ])
+    ['genre', ['全部', ...genreTags.value]],
+    ['platform', platforms.value]
+  ]))
 
   function readParams() {
     const params = new URLSearchParams(location.search)
@@ -108,13 +108,14 @@ export function useLibraryFilters() {
   })
 
   const groups = computed(() => {
+    const genres = genreTags.value
     const visible = expanded.value ? genres : genres.slice(0, genreLimit)
     // 收起时仍展示选中的冷门类型，避免用户看不到生效的筛选条件。
     if (!expanded.value && genres.includes(filters.genre) && !visible.includes(filters.genre)) {
       visible.push(filters.genre)
     }
     return [
-      { type: 'platform', label: '平台', tags: platforms },
+      { type: 'platform', label: '平台', tags: platforms.value },
       { type: 'twoWeeks', label: '近两周', tags: TWO_WEEK_FILTERS },
       {
         type: 'genre', label: '类型', tags: ['全部', ...visible],
@@ -148,7 +149,7 @@ export function useLibraryFilters() {
   }
 
   function applyFilter(kind, value) {
-    if (!allowed.get(kind)?.includes(value)) return false
+    if (!allowed.value.get(kind)?.includes(value)) return false
     filters[kind] = value
     return true
   }

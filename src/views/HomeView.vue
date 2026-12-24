@@ -1,6 +1,6 @@
 <script setup>
-import { onBeforeUnmount, onMounted, ref } from 'vue'
-import { homeSection, motion, user } from '../store.js'
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { homeSection, motion, user, inventoryVersion } from '../store.js'
 import HeroStage from '../components/home/HeroStage.vue'
 import FeaturedReviews from '../components/home/FeaturedReviews.vue'
 import JourneyMap from '../components/home/JourneyMap.vue'
@@ -42,6 +42,8 @@ function trackMotion() {
   motion.watch(animated)
 }
 
+watch(inventoryVersion, trackMotion, { flush: 'post' })
+
 onMounted(() => {
   trackMotion()
   // 异步取得游戏库后，浏览器首次处理页面锚点时对应章节可能还没有挂载。
@@ -67,9 +69,9 @@ onBeforeUnmount(() => {
 <template>
   <main ref="main">
     <HeroStage />
-    <FeaturedReviews />
+    <FeaturedReviews :key="inventoryVersion" />
     <HomeLoginPrompt v-if="!user" />
-    <JourneyMap v-else />
+    <JourneyMap v-else :key="inventoryVersion" />
     <div class="fab-stack"></div>
   </main>
 </template>

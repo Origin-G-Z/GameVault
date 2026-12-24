@@ -52,7 +52,14 @@ export async function saveInventory(db, user, library) {
      ON DUPLICATE KEY UPDATE steam_id = incoming.steam_id, game_count = incoming.game_count,
        total_minutes = incoming.total_minutes, synced_at = UTC_TIMESTAMP(3)`,
     [user.id, user.steamId, library.gameCount, library.totalMinutes])
-  return { changes, gameCount: library.gameCount, totalMinutes: library.totalMinutes }
+  // 以同步日记账。首次导入和新增游戏已有的时间均不属于本次可观测增量。
+  const delta = changes.reduce((sum, item) => item.added ? sum : sum + item.minutes, 0)
+  await db.execute(
+    `INSERT INTO user_steam_daily (user_id, sync_day, minutes)
+     VALUES (?, DATE(UTC_TIMESTAMP() + INTERVAL 8 HOUR), ?) AS incoming
+     ON DUPLICATE KEY UPDATE minutes = user_steam_daily.minutes + incoming.minutes`,
+    [user.id, delta])
+  return { changed: Boolean(writes.length || removed.length), changes, gameCount: library.gameCount, totalMinutes: library.totalMinutes }
 }
 
 // 只合并进行中的同账号请求。完成后下次打开页面仍会向 Steam 查询。

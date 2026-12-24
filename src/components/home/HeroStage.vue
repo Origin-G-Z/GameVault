@@ -1,6 +1,6 @@
 <script setup>
 import { nextTick, onBeforeUnmount, reactive, ref } from 'vue'
-import { assetRoot, games, links, motion, terminal } from '../../store.js'
+import { assetRoot, games, inventoryVersion, links, motion, terminal } from '../../store.js'
 import { pad, usePlayback } from '../../composables/homeMotion.js'
 import CoastScene from './CoastScene.vue'
 import RecordPlot from './RecordPlot.vue'
@@ -175,7 +175,7 @@ onBeforeUnmount(() => {
           </div>
         </div>
         <a class="scroll-next" href="#featured">精选评测 <span aria-hidden="true">↓</span></a>
-        <RecordPlot />
+        <RecordPlot :key="inventoryVersion" />
       </div>
       <i ref="sweep" class="scene-sweep" aria-hidden="true"></i>
     </div>

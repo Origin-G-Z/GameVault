@@ -1,9 +1,10 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { links, assetRoot, notify, openAuth, openSteam, signOut, user } from '../../store.js'
+import { links, assetRoot, notify, openAuth, openSteam, signOut, user, syncingSteam, syncError } from '../../store.js'
 import { portrait } from '../../services/player.js'
 import SiteIcon from '../SiteIcon.vue'
 
+const syncLabel = computed(() => syncingSteam.value ? '后台同步中' : syncError.value ? '同步失败' : '已同步')
 const host = ref(null)
 const open = ref(false)
 const trigger = ref(null)
@@ -80,7 +81,9 @@ onBeforeUnmount(() => events.abort())
 
     <template v-else>
       <button type="button" ref="trigger" class="account-button account-signed" :aria-controls="open ? 'account-actions' : undefined"
-              :aria-expanded="open" :aria-label="'账户：' + displayName" @click="toggle">
+              :aria-expanded="open" :aria-label="'账户：' + displayName + (user.steamVerified ? '，Steam ' + syncLabel : '')" @click="toggle">
+        <i v-if="user.steamVerified" class="sync-lamp" :class="{ busy: syncingSteam, failed: syncError }"
+           :title="'Steam · ' + syncLabel" aria-hidden="true"></i>
         <span class="account-avatar" aria-hidden="true"><img v-if="avatar" :src="avatar" alt=""><template v-else>{{ initial }}</template></span>
         <span class="account-label account-name">{{ displayName }}</span>
         <SiteIcon name="chevron" class="account-chevron" />
@@ -112,7 +115,7 @@ onBeforeUnmount(() => events.abort())
         <a class="account-logout account-security" :href="links.profile + '#security'" @click="close"><SiteIcon name="shield" />账号安全</a>
         <button v-if="user.steamVerified || user.steamId" type="button" class="account-logout account-library" @click="close(); trigger.focus(); openSteam()">
           <SiteIcon name="library" />
-          <span>Steam 游戏库</span>
+          <span>Steam 游戏库</span><small v-if="user.steamVerified" role="status">{{ syncLabel }}</small>
         </button>
         <button type="button" class="account-logout" :disabled="busy" @click="logout">
           <SiteIcon name="logout" />

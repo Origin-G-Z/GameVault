@@ -1,12 +1,11 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
-import { closeSteam, fetchSteamLibrary, refreshSteamLibrary, user, links } from '../../store.js'
+import { closeSteam, fetchSteamLibrary, refreshSteamLibrary as sync, syncingSteam as syncing, syncError, user, links } from '../../store.js'
 import SiteIcon from '../SiteIcon.vue'
 
 const dialog = ref(null)
 const library = ref(null)
 const loading = ref(true)
-const syncing = ref(false)
 const errorMessage = ref('')
 const search = ref('')
 const visibleCount = ref(50)
@@ -39,30 +38,20 @@ function formatDuration(minutes) {
   return `${(value / 60).toLocaleString('zh-CN', { maximumFractionDigits: 1 })} 小时`
 }
 
-async function sync() {
-  if (syncing.value) return
-  syncing.value = true
-  errorMessage.value = ''
-  try {
-    await refreshSteamLibrary()
-  } catch (error) {
-    errorMessage.value = error?.message || 'Steam 同步失败，请稍后重试'
-  } finally {
-    syncing.value = false
-  }
-}
+let revision = 0
+watch(syncing, busy => { if (!busy && !syncError.value) loadInitial() })
 
 async function loadInitial() {
-  loading.value = true
+  const request = ++revision
+  loading.value = !library.value
   errorMessage.value = ''
   try {
     const data = await fetchSteamLibrary()
-    library.value = data
-    if ((!data.synced || !data.gameCount) && user.value?.steamVerified) await sync()
+    if (request === revision) library.value = data
   } catch (error) {
-    errorMessage.value = error?.message || '无法读取 Steam 游戏库'
+    if (request === revision) errorMessage.value = error?.message || '无法读取 Steam 游戏库'
   } finally {
-    loading.value = false
+    if (request === revision) loading.value = false
   }
 }
 
@@ -107,10 +96,10 @@ onBeforeUnmount(() => {
         </div>
 
         <template v-else>
-          <div v-if="errorMessage" class="steam-error" role="alert">
-            <p>{{ errorMessage }}</p>
-            <button type="button" class="steam-retry" :disabled="syncing" @click="sync()">
-              {{ syncing ? '正在同步…' : '重试同步' }}
+          <div v-if="errorMessage || syncError" class="steam-error" role="alert">
+            <p>{{ errorMessage || syncError }}</p>
+            <button type="button" class="steam-retry" :disabled="syncing" @click="errorMessage ? loadInitial() : sync()">
+              {{ syncing ? '正在同步…' : errorMessage ? '重新读取' : '重试同步' }}
             </button>
           </div>
 
@@ -173,7 +162,7 @@ onBeforeUnmount(() => {
             <p class="steam-footnote">按总游玩时长从高到低排序。数据来自 Steam，并缓存在本机 MySQL；点击「重新同步 Steam」会重新拉取。</p>
           </template>
 
-          <div v-else-if="!errorMessage" class="steam-empty">
+          <div v-else-if="!errorMessage && !syncError" class="steam-empty">
             <p>还没有同步 Steam 游戏数据。</p>
             <a v-if="!user?.steamVerified" :href="links.profile + '#security'" class="steam-retry" @click="dismiss">验证后同步 ↗</a>
             <button v-else type="button" class="steam-retry" :disabled="syncing" @click="sync()">

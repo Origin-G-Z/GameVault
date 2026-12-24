@@ -1,13 +1,13 @@
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { games, user, accountRepository } from '../../store.js'
 import FilterSelect from '../FilterSelect.vue'
 import SiteIcon from '../SiteIcon.vue'
 
 defineEmits(['security'])
-const gameOptions = games.map(game => ({
+const gameOptions = computed(() => games.map(game => ({
   value: game.id, label: game.title, keywords: [game.en, game.steamAppId].join(' '),
-}))
+})))
 const gameId = ref(games[0]?.id)
 const selected = computed(() => games.find(game => game.id === gameId.value))
 const loading = ref(false)
@@ -18,6 +18,11 @@ const filter = ref('all')
 const shown = ref(12)
 const filtered = computed(() => filter.value === 'all' ? list.value : list.value.filter(item => item.unlocked === (filter.value === 'unlocked')))
 const cache = new Map()
+watch(gameOptions, options => {
+  if (selected.value) return
+  gameId.value = options[0]?.value
+  list.value = null
+})
 async function load() {
   const id = selected.value.steamAppId
   loading.value = true
@@ -26,6 +31,7 @@ async function load() {
   filter.value = 'all'
   try {
     if (!cache.has(id)) cache.set(id, await accountRepository().achievements(id))
+    if (selected.value?.steamAppId !== id) return
     list.value = cache.get(id).sort((a,b) => b.unlocked - a.unlocked || b.time - a.time)
   } catch (e) { error.value = e.message }
   finally { loading.value = false }

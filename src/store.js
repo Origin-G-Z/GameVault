@@ -1,4 +1,4 @@
-import { ref, shallowRef } from 'vue'
+import { ref, shallowRef, shallowReactive } from 'vue'
 import { openingInventory } from './services/openingInventory.js'
 import { formatPlaytime } from './services/playtime.js'
 import { createApi } from './services/api.js'
@@ -11,7 +11,7 @@ export const page = document.body.dataset.page
 export const root = page === 'home' ? './' : '../'
 // Vite 将 public 目录映射到站点根路径，直接打开文件时保留实际目录名。
 export const assetRoot = root + (import.meta.env.MODE === 'standalone' ? 'public/' : '')
-export const games = []
+export const games = shallowReactive([])
 export const catalogGames = []
 export const catalogError = ref('')
 export const favorites = shallowRef([])
@@ -23,7 +23,8 @@ export const resumeAfterLogin = shallowRef(null)
 export const steamOpen = ref(false)
 export const libraryError = ref('')
 export const syncingSteam = ref(false)
-export const showCachedLibrary = shallowRef(null)
+export const syncError = ref('')
+export const inventoryVersion = ref(0)
 export const homeSection = ref(0)
 export const headerQuery = ref('')
 export const terminal = {}
@@ -103,24 +104,11 @@ export async function initialize() {
   libraryError.value = ''
   catalogError.value = ''
   repository = apiBase ? createApi(apiBase) : (await import('./services/builtin.js')).builtin
-  const manual = takeManualSync()
   const profile = await repository.readProfile()
-  const completed = profile?.user?.steamVerified && manual?.account === String(profile.user.id) ? manual : null
-  syncingSteam.value = !!(onlineMode && profile?.user?.steamVerified && !completed)
-  let timer
-  const skip = syncingSteam.value && profile.steam?.synced && new Promise(resolve => {
-    timer = setTimeout(() => { showCachedLibrary.value = () => resolve(null) }, 1600)
-  })
-  const { list, warning, changes } = await openingInventory(repository, profile, skip, completed).finally(() => {
-    clearTimeout(timer)
-    syncingSteam.value = false
-    showCachedLibrary.value = null
-  })
-  if (warning && !list.length) libraryError.value = warning
-  if (profile?.user && !libraryError.value && !list.length) {
-    libraryError.value = profile.user.steamVerified ? 'Steam 游戏库暂无数据，请打开账户菜单重新同步 Steam 游戏库' : '在个人主页完成 Steam 验证，即可同步自己的库存和游玩记录。'
-  }
-
+  const { list, sync } = openingInventory(repository, profile)
+  syncingSteam.value = !!sync
+  syncError.value = ''
+  const initial = await list
   let catalogList = []
   if (profile?.user && ['profile', 'catalog', 'detail'].includes(page) && repository.listCatalog) {
     try {
@@ -130,27 +118,68 @@ export async function initialize() {
     }
   }
 
-  const next = normalizeGames(list, assetRoot)
-  const nextCatalog = normalizeGames(catalogList, assetRoot)
-  knownIds.clear()
-  next.forEach(game => knownIds.add(game.id))
-  nextCatalog.forEach(game => knownIds.add(game.id))
+  catalogGames.splice(0, catalogGames.length, ...normalizeGames(catalogList, assetRoot))
+  replaceInventory(initial)
   applyProfile(profile)
   restoreSignIn()
-  if (warning && list.length) notify(warning)
-  if (completed && !changes.length) notify('Steam 游戏库已重新同步')
-  if (changes.length) {
-    const byId = new Map(changes.map(item => [item.appId, item]))
-    for (const game of next) game.steamChange = byId.get(game.steamAppId)
-    const added = changes.filter(item => item.added).length
-    const minutes = changes.reduce((sum, item) => sum + item.minutes, 0)
-    const summary = [added && '新入库 ' + added + ' 款', minutes && '游玩时长 +' + formatPlaytime(minutes)]
-    notify('Steam 已同步 · ' + summary.filter(Boolean).join(' · '))
+  updateEmptyState()
+  if (sync) finishSync(sync)
+}
+
+function updateEmptyState() {
+  libraryError.value = ''
+  if (!user.value || games.length) return
+  libraryError.value = !user.value.steamVerified
+    ? '在个人主页完成 Steam 验证，即可同步自己的库存和游玩记录。'
+    : syncingSteam.value ? '正在获取 Steam 库存和游玩记录，稍后会自动显示。'
+    : syncError.value || 'Steam 暂未返回任何游戏。'
+}
+
+function replaceInventory(list, changes = []) {
+  const byId = new Map(changes.map(item => [item.appId, item]))
+  const previous = new Map(games.map(game => [game.id, game]))
+  const next = normalizeGames(list, assetRoot).map(game => {
+    game.steamChange = byId.get(game.steamAppId)
+    // 详情页和卡片持有同一个对象，更新时保留选中状态和输入中的内容。
+    const old = previous.get(game.id)
+    return old ? Object.assign(old, game) : shallowReactive(game)
+  })
+  knownIds.clear()
+  for (const game of catalogGames) knownIds.add(game.id)
+  for (const game of next) knownIds.add(game.id)
+  games.splice(0, games.length, ...next)
+  inventoryVersion.value++
+}
+
+async function finishSync(request, manual = false) {
+  const account = user.value
+  const current = () => user.value?.id === account.id && user.value?.steamVerified && user.value.steamId === account.steamId
+  try {
+    const { summary, error } = await request
+    if (error) throw error
+    if (!current()) return
+    const changes = summary.changes || []
+    if (summary.changed !== false || summary.gameCount !== games.length || manual) {
+      const [list, profile] = await Promise.all([repository.listGames(), repository.readProfile()])
+      if (!current() || String(profile.user?.id) !== account.id || !profile.user?.steamVerified ||
+          (profile.user.steamId || '') !== account.steamId) return
+      replaceInventory(list, changes)
+      const records = normalizeProfile({ favorites: favorites.value, recent: recent.value }, knownIds)
+      favorites.value = records.favorites
+      recent.value = records.recent
+    }
+    if (changes.length) {
+      const added = changes.filter(item => item.added).length
+      const minutes = changes.reduce((sum, item) => item.added ? sum : sum + item.minutes, 0)
+      const labels = [added && '新入库 ' + added + ' 款', minutes && '游玩时长 +' + formatPlaytime(minutes)]
+      notify('Steam 已同步 · ' + labels.filter(Boolean).join(' · '))
+    } else if (manual) notify('Steam 游戏库已重新同步')
+  } catch (error) {
+    if (current()) syncError.value = (error?.message || 'Steam 同步失败') + (games.length ? '，已保留上次库存' : '')
+  } finally {
+    syncingSteam.value = false
+    updateEmptyState()
   }
-  games.length = 0
-  next.forEach(game => games.push(game))
-  catalogGames.length = 0
-  nextCatalog.forEach(game => catalogGames.push(game))
 }
 
 export function loadReview(id) {
@@ -346,22 +375,12 @@ export async function fetchSteamLibrary() {
   return steamRepository().getSteamLibrary()
 }
 
-// 手动同步后的程序刷新只消费一次结果，后续打开与用户刷新照常查询 Steam。
-function takeManualSync() {
-  if (typeof history === 'undefined' || !history.state?.steamSync) return null
-  const { steamSync, ...rest } = history.state
-  history.replaceState(rest, '')
-  if (performance.getEntriesByType('navigation')[0]?.type !== 'reload') return null
-  return Math.abs(performance.timeOrigin - steamSync.at) < 5000 ? steamSync : null
-}
-
-export async function refreshSteamLibrary() {
-  const account = user.value.id
-  const { changes = [] } = await steamRepository().syncSteamLibrary(true)
-  try {
-    history.replaceState({ ...history.state, steamSync: { account, changes, at: Date.now() } }, '')
-  } catch { /* 浏览器禁止写入历史时，刷新后正常重新同步。 */ }
-  window.location.reload()
+export function refreshSteamLibrary() {
+  if (syncingSteam.value || !user.value?.steamVerified) return
+  syncingSteam.value = true
+  syncError.value = ''
+  updateEmptyState()
+  return finishSync(steamRepository().syncSteamLibrary(true).then(summary => ({ summary })), true)
 }
 
 export async function rateGame(id, score) {

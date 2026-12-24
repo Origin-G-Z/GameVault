@@ -45,7 +45,7 @@ onBeforeUnmount(leave)
 </script>
 
 <template>
-  <article ref="card" class="index-card" :style="{ '--delay': (index % 6) * 32 + 'ms' }"
+  <article ref="card" class="index-card" :data-game="game.id" :style="{ '--delay': (index % 6) * 32 + 'ms' }"
            @pointermove="follow" @pointerleave="leave" @pointercancel="leave">
     <a class="index-main" :href="game.detail || game.store" :target="game.detail ? undefined : '_blank'"
        rel="noopener" :aria-label="game.title + (game.detail ? '，查看详情' : '，在 Steam 商店打开')">

@@ -43,6 +43,21 @@ router.get('/', async (req, res) => {
   res.json(await readLibrary(req.user))
 })
 
+router.get('/history', async (req, res) => {
+  if (!req.user.steamVerified) return res.status(403).json({ error: '请先验证 Steam 账号' })
+  const rows = await query(
+    `SELECT DATE_FORMAT(clock.today, '%Y-%m-%d') AS today,
+            DATE_FORMAT(d.sync_day, '%Y-%m-%d') AS day, d.minutes
+       FROM (SELECT DATE(UTC_TIMESTAMP() + INTERVAL 8 HOUR) AS today) clock
+       LEFT JOIN user_steam_daily d ON d.user_id = ?
+        AND d.sync_day BETWEEN clock.today - INTERVAL 29 DAY AND clock.today
+      ORDER BY d.sync_day`, [req.user.id])
+  res.json({
+    today: rows[0].today,
+    days: rows.filter(row => row.day).map(row => ({ date: row.day, minutes: Number(row.minutes) })),
+  })
+})
+
 router.get('/achievements/:id', rateLimit({ windowMs: 60000, limit: 30, message: { error: '请稍后再试' } }), async (req, res) => {
   if (!req.user.steamVerified) return res.status(403).json({ error: '请先验证 Steam 账号' })
   const appId = Number(req.params.id)

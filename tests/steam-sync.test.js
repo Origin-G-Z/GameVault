@@ -51,35 +51,47 @@ test('只合并同一账号和绑定进行中的同步，失败后仍能再次�
 })
 
 const verified = { user: { steamVerified: true }, steam: { synced: true } }
-test('每次打开已验证的在线账号都先同步再读库存，跳过访客、离线和未验证账号', async () => {
-  const log = []
-  const listGames = async () => { log.push('read'); return [] }
-  const repo = { listGames, syncSteamLibrary: async summary => {
-    assert.equal(summary, true)
-    log.push('sync')
-    return { changes: [{ appId: 10, added: true, minutes: 2 }] }
-  } }
-  await openingInventory(repo, verified)
-  assert.equal((await openingInventory(repo, verified)).changes[0].minutes, 2)
-  await openingInventory(repo, { user: null })
-  await openingInventory(repo, { user: { steamVerified: false } })
-  await openingInventory({ listGames }, verified)
-  assert.deepEqual(log, ['sync', 'read', 'sync', 'read', 'read', 'read', 'read'])
+test('每次打开均可先读库存，只有已验证在线账号发起后台同步', async () => {
+  let calls = 0
+  const repo = {
+    listGames: async () => [game(3, 11)],
+    syncSteamLibrary: async summary => { assert.equal(summary, true); return { count: ++calls } },
+  }
+  assert.equal((await openingInventory(repo, verified).sync).summary.count, 1)
+  assert.equal((await openingInventory(repo, verified).sync).summary.count, 2)
+  assert.equal(openingInventory(repo, { user: null }).sync, null)
+  assert.equal(openingInventory(repo, { user: { steamVerified: false } }).sync, null)
+  assert.equal(openingInventory({ listGames: repo.listGames }, verified).sync, null)
 })
 
-test('同步失败或主动跳过等待时仍显示旧库存', async () => {
-  const listGames = async () => [game(3, 11)]
-  const failed = await openingInventory({ listGames, syncSteamLibrary: async () => { throw Error('offline') } }, verified)
-  assert.match(failed.warning, /offline/)
-  const slow = await openingInventory({ listGames, syncSteamLibrary: () => new Promise(() => {}) }, verified, Promise.resolve(null))
-  assert.match(slow.warning, /后台/)
-  assert.deepEqual(slow.list, await listGames())
-  assert.deepEqual(failed.list, slow.list)
+test('Steam 长时间无响应或失败不会阻塞站内库存', async () => {
+  let fail
+  const repo = {
+    listGames: async () => [game(3, 11)],
+    syncSteamLibrary: () => new Promise((_, reject) => { fail = reject }),
+  }
+  const { list, sync } = openingInventory(repo, verified)
+  assert.deepEqual(await list, [game(3, 11)])
+  fail(Error('offline'))
+  assert.match((await sync).error.message, /offline/)
 })
 
-test('手动同步后的程序刷新复用摘要，仍从服务器读取实际库存', async () => {
-  const changes = [{ appId: 3, added: false, minutes: 1 }]
-  const repo = { syncSteamLibrary: assert.fail, listGames: async () => [game(3, 11)] }
-  const result = await openingInventory(repo, verified, null, { changes })
-  assert.deepEqual(result, { list: [game(3, 11)], changes, warning: '' })
+test('按日记录仅累加已拥有游戏的正增量，未变化也记录同步日', async () => {
+  const daily = []
+  let previous = []
+  const db = {
+    query: async () => {},
+    execute: async (sql, args) => {
+      if (sql.includes('FOR UPDATE')) return [[{ verified_steam: 'one' }]]
+      if (sql.includes('FROM user_steam_games')) return [previous]
+      if (sql.includes('user_steam_daily')) daily.push(args)
+    },
+  }
+  const save = games => saveInventory(db, { id: 3, steamId: 'one' }, { games })
+  assert.equal((await save([game(1, 200)])).changed, true)
+  previous = [row(1, 200)]
+  assert.equal((await save([game(1, 200)])).changed, false)
+  await save([game(1, 212), game(2, 900)])
+  assert.equal((await save([])).changed, true)
+  assert.deepEqual(daily, [[3, 0], [3, 0], [3, 12], [3, 0]])
 })

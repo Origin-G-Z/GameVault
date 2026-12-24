@@ -2,7 +2,7 @@
 import { defineAsyncComponent, nextTick, onBeforeUnmount, ref, shallowRef } from 'vue'
 import {
   authMode, closeAuth, games, initialize, libraryError, motion, notice, openSteam, page, steamOpen,
-  terminal, watchProfile, links, user, syncingSteam, showCachedLibrary,
+  terminal, watchProfile, links, user, syncingSteam, refreshSteamLibrary,
 } from './store.js'
 import SiteHeader from './components/SiteHeader.vue'
 import SiteFooter from './components/SiteFooter.vue'
@@ -45,8 +45,10 @@ async function boot() {
   motion.watch(document.querySelectorAll('.footer-inner > *'))
 }
 
-function reloadPage() {
-  window.location.reload()
+const detailId = new URLSearchParams(location.search).get('id')
+function viewKey() {
+  if (page === 'detail') return games.some(game => game.id === detailId)
+  return page
 }
 
 boot()
@@ -59,14 +61,14 @@ onBeforeUnmount(() => stop?.())
     <main v-if="libraryError && !['profile', 'catalog', 'libraries', 'detail'].includes(page)" class="steam-unavailable"
           :class="{ 'steam-connect': !user?.steamVerified }">
       <p class="eyebrow" lang="en">STEAM LIBRARY SYNC</p>
-      <h1>{{ user?.steamVerified ? 'Steam 游戏库暂未同步' : '连接 Steam 游戏库' }}</h1>
+      <h1>{{ syncingSteam ? '正在同步 Steam 游戏库' : user?.steamVerified ? 'Steam 游戏库暂未同步' : '连接 Steam 游戏库' }}</h1>
       <p class="steam-unavailable-reason">{{ libraryError }}</p>
-      <p v-if="user?.steamVerified" class="steam-unavailable-tip">
+      <p v-if="user?.steamVerified && !syncingSteam" class="steam-unavailable-tip">
         请确认该账号的 Steam「游戏详情」隐私设置为公开，并检查本机到 Steam API 的网络连接。
         同步成功后，游戏库、游玩时长与总览都会使用你的 Steam 数据。
       </p>
       <div v-if="user?.steamVerified" class="steam-unavailable-actions">
-        <button type="button" @click="reloadPage">重试同步 ↗</button>
+        <button v-if="!syncingSteam" type="button" @click="refreshSteamLibrary">重试同步 ↗</button>
         <button type="button" class="secondary" @click="openSteam()">打开 Steam 游戏库</button>
         <a :href="links.catalog">所有游戏库 ↗</a>
       </div>
@@ -75,7 +77,7 @@ onBeforeUnmount(() => stop?.())
         <a :href="links.catalog">所有游戏库 ↗</a>
       </div>
     </main>
-    <component v-else :is="view" />
+    <component v-else :is="view" :key="viewKey()" />
     <SiteFooter />
     <NavigationDial ref="dial" />
     <PosterDeck ref="deck" />
@@ -92,7 +94,6 @@ onBeforeUnmount(() => stop?.())
     <template v-else>
       <progress aria-label="正在载入游戏库"></progress>
       <span v-if="syncingSteam">正在同步 Steam 库存和游玩时长…</span>
-      <button v-if="showCachedLibrary" type="button" @click="showCachedLibrary()">先看上次库存 ↗</button>
     </template>
   </main>
   <div v-if="notice" class="vault-notice" role="status">{{ notice }}</div>

@@ -1,7 +1,7 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
 import {
-  assetRoot, games, catalogGames, favorites, toggleFavorite, recordVisit, links, loadReview, motion, onlineMode,
+  assetRoot, games, catalogGames, favorites, toggleFavorite, recordVisit, links, loadReview, motion, onlineMode, syncingSteam,
 } from '../store.js'
 import { formatPlaytime } from '../services/playtime.js'
 import ReviewBody from '../components/review/ReviewBody.vue'
@@ -165,7 +165,8 @@ onBeforeUnmount(() => {
   </div>
 
   <main id="app" ref="main" :aria-busy="loading">
-    <div v-if="!game" class="error" role="alert">
+    <div v-if="!game && syncingSteam" class="error" role="status">正在同步 Steam 游戏信息…</div>
+    <div v-else-if="!game" class="error" role="alert">
       找不到该游戏的基础信息，<a href="../index.html">返回首页</a>
     </div>
     <div v-else-if="loading" class="error" role="status">正在加载评测…</div>

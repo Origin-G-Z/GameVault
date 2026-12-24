@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onBeforeUnmount, ref, shallowRef } from 'vue'
+import { computed, watch, onBeforeUnmount, ref, shallowRef } from 'vue'
 import {
   accountRepository, catalogError, catalogGames, games, links, onlineMode, openAuth, user,
 } from '../store.js'
@@ -29,13 +29,13 @@ const allowedValue = (options, value) => options.some(option => option.value ===
 const formatPlayers = value => Number(value).toLocaleString('zh-CN')
 
 const params = new URLSearchParams(location.search)
-const owned = new Map((user.value ? games : []).map(game => [game.steamAppId, game]))
-const featured = new Map((user.value ? catalogGames : games).map(game => [game.steamAppId, game]))
+const owned = computed(() => new Map((user.value ? games : []).map(game => [game.steamAppId, game])))
+const featured = computed(() => new Map((user.value ? catalogGames : games).map(game => [game.steamAppId, game])))
 const query = ref((params.get('q') || '').slice(0, 100))
 const order = ref(allowedValue(ORDER_OPTIONS, params.get('order')))
 const minPlayers = ref(allowedValue(PLAYER_OPTIONS, params.get('minPlayers')))
 const topSellerMax = ref(allowedValue(SELLER_OPTIONS, params.get('topSellerMax')))
-const outside = ref(owned.size > 0 && params.get('outside') === '1')
+const outside = ref(owned.value.size > 0 && params.get('outside') === '1')
 const result = shallowRef(null)
 const loading = ref(false)
 const error = ref('')
@@ -78,15 +78,21 @@ const heatMeta = computed(() => {
 })
 
 const cards = computed(() => (result.value?.items || []).map(({ appId, name, currentPlayers, topSellerRank }) => {
-  const personal = owned.get(appId)
-  const local = personal || featured.get(appId)
+  const personal = owned.value.get(appId)
+  const local = personal || featured.value.get(appId)
   const store = 'https://store.steampowered.com/app/' + appId + '/'
   return {
-    appId, name, personal, store, title: local?.title || name, currentPlayers, topSellerRank,
+    id: local?.id, appId, name, personal, store, title: local?.title || name, currentPlayers, topSellerRank,
     cover: local?.hasIntro ? local.cover : 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/' + appId + '/header.jpg',
     detail: local && links.review(local.id) + '&from=catalog&catalogQuery=' + encodeURIComponent(pageQuery.value),
   }
 }))
+
+watch(owned, map => {
+  if (!outside.value) return
+  if (!map.size) outside.value = false
+  load(requestedPage)
+})
 
 async function load(page = 1, scroll = false) {
   clearTimeout(timer)

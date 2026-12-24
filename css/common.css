@@ -418,3 +418,16 @@
   position: fixed; z-index: 10000; left: 50%; transform: translateX(-50%); bottom: 8vh;
   width: max-content; max-width: 90vw; box-shadow: 4px 4px #15181b; overflow-wrap: anywhere; pointer-events: none;
 }
+.account-signed { position: relative; }
+.account-signed .sync-lamp {
+  position: absolute; z-index: 1; top: 4px; left: 4px;
+  width: 10px; height: 10px; border-radius: 50%;
+  background: #74e4bb; border: 2px solid var(--ink);
+}
+.account-signed .sync-lamp.failed { background: #ff875f; }
+.account-signed .sync-lamp.busy {
+  background: transparent; border-color: var(--accent); border-right-color: transparent;
+  animation: sync-rotate .8s linear infinite;
+}
+.account-library small { color: var(--accent); margin-left: auto; font-size: 11px; }
+@keyframes sync-rotate { to { transform: rotate(1turn); } }

@@ -29,14 +29,14 @@ const scene = ref(user.value?.scene || 'frontier')
 const name = computed(() => user.value?.displayName || '示例账户')
 const avatar = computed(() => portrait(user.value?.avatar, assetRoot))
 const sceneNames = Object.keys(scenes)
-const playtime = Math.round(games.reduce((sum, item) => sum + item.hours, 0) * 10) / 10
+const playtime = computed(() => Math.round(games.reduce((sum, item) => sum + item.hours, 0) * 10) / 10)
 const badges = computed(() => milestones(games, favorites.value.length, activity.value?.ratings || 0, activity.value?.comments || 0))
 const medals = computed(() => badges.value.filter(item => item.done).length)
 const stats = computed(() => [
-  [games.length, '库存游戏'], [playtime.toLocaleString('zh-CN'), '游玩小时'],
+  [games.length, '库存游戏'], [playtime.value.toLocaleString('zh-CN'), '游玩小时'],
   [favorites.value.length, '我的收藏'], [medals.value, '档案勋章'],
 ])
-const pool = new Map([...catalogGames, ...games].map(item => [item.steamAppId, item]))
+const pool = computed(() => new Map([...catalogGames, ...games].map(item => [item.steamAppId, item])))
 const highlights = computed(() => [...games].sort((a,b) => b.hours - a.hours).slice(0,3))
 const recordKind = computed(() => tab.value === 'ratings' ? 'ratings' : 'comments')
 const busyCover = ref(false)
@@ -78,7 +78,7 @@ async function load(more = false) {
     if (serial !== request) return
     activity.value = data
     records.value.push(...data.items.map(item => {
-      const game = pool.get(item.appId)
+      const game = pool.value.get(item.appId)
       const anchor = kind === 'ratings' ? '#rating' : '#comment-' + item.id
       return { ...item, game, href: game ? links.review(game.id) + anchor : null }
     }))
